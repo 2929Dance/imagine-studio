@@ -40,6 +40,14 @@ SERVICES=(
 
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
+# PIDs listening on a TCP port (ss, then lsof, then fuser)
+port_pids() {
+  { ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2
+    command -v ss >/dev/null 2>&1 || lsof -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null \
+      || fuser "$1/tcp" 2>/dev/null | tr -s ' ' '\n'
+  } | sort -u
+}
+
 started=()
 for entry in "${SERVICES[@]}"; do
   IFS='|' read -r name port dir cmd <<<"$entry"
@@ -49,7 +57,10 @@ for entry in "${SERVICES[@]}"; do
       kill -- "-$(cat "$pidfile")" 2>/dev/null || kill "$(cat "$pidfile")" 2>/dev/null || true
       echo "$name: stopped"
     elif listening "$port"; then
-      echo "$name: running on :$port but not started by this script; stop it manually"
+      # not started by this script (or the pid file is stale): stop whatever owns the port
+      pids="$(port_pids "$port" | tr '\n' ' ')"
+      if [ -n "${pids// /}" ] && kill $pids 2>/dev/null; then echo "$name: stopped (pid $pids)"
+      else echo "$name: running on :$port but could not be stopped; stop it manually"; fi
     fi
     rm -f "$pidfile"
     continue
