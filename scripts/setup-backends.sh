@@ -156,7 +156,10 @@ fi
 if [ "$SKIP_APP" = 0 ]; then
   step 'Backend and frontend dependencies'
   (cd "$ROOT/backend" && uv sync)
-  if command -v npm >/dev/null 2>&1; then (cd "$ROOT/frontend" && npm install); else warn 'npm not found; install Node.js to run the frontend'; fi
+  if command -v npm >/dev/null 2>&1; then
+    node_ok=0; command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=23||(a===22&&b>=12)||(a===20&&b>=19)?0:1)' && node_ok=1
+    if [ "$node_ok" = 1 ]; then (cd "$ROOT/frontend" && npm install); else warn "Node.js $(node -v 2>/dev/null || echo missing) is too old; Vite 8 needs 20.19+ or 22.12+ (e.g. via nvm or https://nodejs.org). Skipping the frontend install."; fi
+  else warn 'npm not found; install Node.js 22.12+ to run the frontend'; fi
 fi
 if [ "$VERIFY" = 1 ] && [ "$SKIP_COMFY" = 0 ]; then
   step 'Verifying workflow nodes against ComfyUI'
