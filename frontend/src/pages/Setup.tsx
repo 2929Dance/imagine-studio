@@ -17,7 +17,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [profile, setProfile] = useState<SetupProfile | null>(null)
   const [token, setToken] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState<string | null>(null)
+  // undefined = untouched: the first item starts expanded to show that rows can be opened
+  const [openId, setOpen] = useState<string | null | undefined>(undefined)
+  const open = openId === undefined ? st?.items[0]?.id ?? null : openId
 
   const refresh = useCallback((p?: SetupProfile) => api.setup(p).then((s) => { setSt(s); return s }).catch((e) => { setError((e as Error).message); return null }), [])
 
