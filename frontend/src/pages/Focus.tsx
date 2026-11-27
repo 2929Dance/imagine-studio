@@ -73,6 +73,12 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   }, [cur.type, cur.id, rootId])
   const source = root ? sourceFor(root, cur.type === 'asset' ? cur.id : null) : null
   const frame = root ? frameFor(root, source?.id ?? null) : null
+  // default the video's aspect ratio to the first frame's, so the picture is not cropped or stretched
+  const frameAspect = (frame ?? source)?.params.aspect_ratio as string | undefined
+  useEffect(() => {
+    if (!frameAspect || !caps?.aspect_ratios.includes(frameAspect)) return
+    setReq((r) => (r.video.aspect_ratio === frameAspect ? r : { ...r, video: { ...r.video, aspect_ratio: frameAspect } }))
+  }, [frameAspect, caps])
   // only images can be edited; anything else can only be animated
   const canEdit = source?.kind === 'image'
   const mode: Kind = canEdit && req.kind === 'edit' ? 'edit' : 'video'
