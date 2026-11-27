@@ -19,8 +19,9 @@ while [ $# -gt 0 ]; do
 done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [ "$STOP" = 0 ] && ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=23||(a===22&&b>=12)||(a===20&&b>=19)?0:1)' 2>/dev/null; then
-  echo "Node.js $(node -v 2>/dev/null || echo 'not found') is too old for the frontend (Vite 8 needs 20.19+ or 22.12+). Install a newer Node (e.g. nvm install 22) and re-run." >&2
+. "$ROOT/scripts/node-env.sh"
+if [ "$STOP" = 0 ] && ! ensure_node "$ROOT" 0; then
+  echo "Node.js $(node -v 2>/dev/null || echo 'not found') is too old for the frontend (Vite 8 needs 20.19+ or 22.12+). Run scripts/setup-backends.sh (installs it via nvm if available) or install a newer Node, then re-run." >&2
   exit 1
 fi
 if [ -f "$ROOT/.listen" ]; then UI_HOST=0.0.0.0; export IMAGINE_LISTEN_ALL=1; fi

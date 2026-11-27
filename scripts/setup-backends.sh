@@ -29,6 +29,7 @@ done
 
 export UV_LINK_MODE=copy
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$ROOT/scripts/node-env.sh"
 ENGINES="$ROOT/engines"
 COMFY_DIR="$ENGINES/ComfyUI"
 LLAMA_DIR="$ENGINES/llama.cpp"
@@ -156,10 +157,11 @@ fi
 if [ "$SKIP_APP" = 0 ]; then
   step 'Backend and frontend dependencies'
   (cd "$ROOT/backend" && uv sync)
-  if command -v npm >/dev/null 2>&1; then
-    node_ok=0; command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>=23||(a===22&&b>=12)||(a===20&&b>=19)?0:1)' && node_ok=1
-    if [ "$node_ok" = 1 ]; then (cd "$ROOT/frontend" && npm install); else warn "Node.js $(node -v 2>/dev/null || echo missing) is too old; Vite 8 needs 20.19+ or 22.12+ (e.g. via nvm or https://nodejs.org). Skipping the frontend install."; fi
-  else warn 'npm not found; install Node.js 22.12+ to run the frontend'; fi
+  if ensure_node "$ROOT" 1; then
+    info "Node.js $(node -v)"; (cd "$ROOT/frontend" && npm install)
+  else
+    warn "Node.js $(node -v 2>/dev/null || echo missing) cannot run Vite 8 (needs 20.19+ or 22.12+) and nvm was not found. Install Node 22+ (e.g. https://nodejs.org) and re-run. Skipping the frontend install."
+  fi
 fi
 if [ "$VERIFY" = 1 ] && [ "$SKIP_COMFY" = 0 ]; then
   step 'Verifying workflow nodes against ComfyUI'

@@ -68,7 +68,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 
 - Windows or Linux with an NVIDIA GPU (developed on a single 24 GB-class card; the video size cap of about 0.32 MP and 6 s default comes from sharing VRAM with the LLM)
 - Python 3.12+ with [uv](https://docs.astral.sh/uv/)
-- Node.js 22.12+ (required by Vite 8)
+- Node.js 22.12+ (required by Vite 8). On Linux with [nvm](https://github.com/nvm-sh/nvm) installed, `setup-backends.sh` installs the version in [`.nvmrc`](.nvmrc) (26) when your Node is too old, and `start.sh` switches to it automatically.
 - Git, and roughly 70 GB of disk for models
 
 ## Setup
