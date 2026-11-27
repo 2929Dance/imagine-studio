@@ -1,0 +1,47 @@
+{
+  "id": "fd20794c20f8",
+  "kind": "video",
+  "created_at": "2026-11-27T09:37:25.923772Z",
+  "job_id": "458c95db265b",
+  "parent_id": null,
+  "source_asset_id": "f01e3a8fe119",
+  "user_prompt": "the astronaut waters the plants while red dust drifts across the Martian sky",
+  "enhanced_prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, wide-angle shot. The scene begins with <Subject 1> standing in the Martian greenhouse, their gloved hand touching the iridescent leaf. As the camera slowly pushes in toward the plants, <Subject 1> reaches for a sleek, metallic watering canister resting on the workbench next to the holographic tablet. <Subject 1> tilts the canister, pouring a steady stream of shimmering, nutrient-rich water onto the base of the neon-green hydroponic lettuce, the water splashing softly into the dark synthetic loam. Through the translucent hexagonal panels of the dome, the exterior environment shifts as a massive cloud of oxidized red dust drifts slowly across the amber Martian sky, partially obscuring the distant horizon and casting a dim, diffused light over the greenhouse. The volumetric light beams shift as the dust thickens outside, while inside, the LED growth lamps flicker slightly, maintaining a cool-toned glow over the vibrant flora. The camera continues a slow, steady tracking motion, capturing the contrast between the steady flow of water and the chaotic drift of the red dust in the background.\n\noverall_soundscape: The rhythmic hiss of the greenhouse ventilation system blends with the soft, splashing sound of water hitting soil. Outside, a low, distant wind howl echoes against the glass panels. The faint metallic clink of the watering canister against the workbench is audible. Background music stays clearly audible under any speech: Ambient cinematic synth, slow tempo, ethereal and melancholic with deep bass drones and high-frequency shimmering textures.\n\nnon_diegetic_music: Ambient cinematic synth, slow tempo, ethereal and melancholic with deep bass drones and high-frequency shimmering textures.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "neon",
+    "fantasy",
+    "sci-fi",
+    "space"
+  ],
+  "system_prompt_hash": "1135b11e3d21e668",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 2109964900,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "h3_refmod_api.json",
+    "sha256": "a60a3493d954bd86"
+  },
+  "params": {
+    "seed": 2375184482,
+    "aspect_ratio": "3:2 (Photo)",
+    "megapixels": 0.32,
+    "duration": 6.0,
+    "steps": 8,
+    "fps": 24,
+    "frames": 158,
+    "mode": "I2VA",
+    "refmods": [],
+    "upscale": 1.0,
+    "interpolate": 1
+  },
+  "timings": {
+    "enhance_s": 4.69,
+    "render_s": 31.84
+  },
+  "file": "fd20794c20f8.mp4",
+  "thumbnail": "fd20794c20f8.thumb.png"
+}

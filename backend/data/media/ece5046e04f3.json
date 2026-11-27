@@ -1,0 +1,37 @@
+{
+  "id": "ece5046e04f3",
+  "kind": "image",
+  "created_at": "2026-11-27T09:28:55.700004Z",
+  "job_id": "c224de610ab3",
+  "parent_id": null,
+  "source_asset_id": null,
+  "user_prompt": "a red fox in a snowy birch forest at golden hour",
+  "enhanced_prompt": "A cinematic wide-angle shot of a vibrant red fox with a plush, thick orange-red coat and a white-tipped tail, prowling through a dense birch forest blanketed in deep, powdery white snow. The slender, white-bark birch trunks create a vertical rhythmic pattern against a soft-focus background. The scene is bathed in the warm, honey-colored glow of golden hour, with low-angle sunlight piercing through the canopy in sharp crepuscular rays (god rays), casting long, deep-blue shadows across the crystalline snow. Tiny ice crystals glisten on the fox's whiskers and fur. The fox's paws are partially submerged in the fresh snow, creating a textural contrast between the soft white powder and the coarse, dark soil visible in small patches. The lighting is a mix of warm amber highlights and cool violet shadows, captured with a shallow depth of field to emphasize the fox's sharp, intelligent amber eyes. High-resolution detail on the textures of the frosted birch bark and the fluffy fur of the fox.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "animals",
+    "winter"
+  ],
+  "system_prompt_hash": "72fb10623c0f4275",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 149387398,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "moss_image_api.json",
+    "sha256": "0737bec425534657"
+  },
+  "params": {
+    "seed": 1147996359,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 1.0
+  },
+  "timings": {
+    "enhance_s": 2.89,
+    "render_s": 10.47
+  },
+  "file": "ece5046e04f3.png",
+  "thumbnail": null
+}

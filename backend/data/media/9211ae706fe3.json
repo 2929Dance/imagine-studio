@@ -1,0 +1,37 @@
+{
+  "id": "9211ae706fe3",
+  "kind": "image",
+  "created_at": "2026-11-27T09:26:54.156737Z",
+  "job_id": "7a44ac97bb16",
+  "parent_id": null,
+  "source_asset_id": null,
+  "user_prompt": "a lighthouse on a cliff in a storm at dusk",
+  "enhanced_prompt": "A cinematic wide shot of a towering, weathered lighthouse constructed from rough-hewn granite and oxidized iron, perched precariously on a jagged basalt cliff. The scene is set at the fleeting moment of dusk, where the sky is a bruised gradient of deep violet and charcoal gray. A violent storm is in progress; massive, frothing turquoise waves crash against the cliff face, sending crystalline spray and white foam high into the air. \n\nLighting is defined by the high-contrast clash between the dim, moody twilight and the blinding, rhythmic amber beam of the lighthouse lantern cutting through the thick mist. Heavy rain creates a blurred, atmospheric haze, with streaks of water glistening on the dark, wet stone surfaces. Lightning flashes in the distance, illuminating silhouettes of distant churning waves. The composition follows a low-angle perspective to emphasize the scale of the cliffs, with the foreground featuring wet, slippery pebbles and salt-crusted tide pools reflecting the moody purple sky. Material textures include the coarse grain of the stone, the metallic sheen of the lighthouse railing, and the chaotic, churning movement of the ocean.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "seascape",
+    "storm"
+  ],
+  "system_prompt_hash": "72fb10623c0f4275",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 306814647,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "moss_image_api.json",
+    "sha256": "0737bec425534657"
+  },
+  "params": {
+    "seed": 1997766865,
+    "aspect_ratio": "3:2 (Photo)",
+    "megapixels": 1.0
+  },
+  "timings": {
+    "enhance_s": 2.56,
+    "render_s": 10.11
+  },
+  "file": "9211ae706fe3.png",
+  "thumbnail": null
+}

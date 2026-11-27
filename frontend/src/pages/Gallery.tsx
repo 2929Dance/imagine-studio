@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../lib/api'
+import type { Asset, AssetNode } from '../lib/api'
+import { ConfirmModal } from '../components/ConfirmModal'
+import { dayKey, dayLabel } from '../lib/dates'
+import { countFilters, FilterMenu, NO_FILTERS } from '../components/FilterMenu'
+import type { Filters } from '../components/FilterMenu'
+import { latest } from '../lib/presets'
+import { Tile } from '../components/Tile'
+
+interface GalleryProps {
+  items: AssetNode[]
+  onOpen: (a: AssetNode) => void
+  hasMore: boolean
+  loading: boolean
+  onMore: () => void
+  onChanged: () => void
+  onReelQuery?: (query: string) => void
+}
+
+export function Gallery({ items: rootItems, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const { rating: filter, kind, tag, character } = filters
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [confirm, setConfirm] = useState<number | null>(null)
+  const [version, setVersion] = useState(0)
+  const [view, setView] = useState<'stacked' | 'flat'>(() => (localStorage.getItem('galleryView') === 'flat' ? 'flat' : 'stacked'))
+  const [previewAll, setPreviewAll] = useState(false)
+  const [chars, setChars] = useState<{ name: string; count: number }[]>([])
+  useEffect(() => { api.characters().then(setChars).catch(() => {}) }, [version])
+  const [allTags, setAllTags] = useState<{ tag: string; count: number }[]>([])
+  useEffect(() => { api.tags().then(setAllTags).catch(() => {}) }, [version])
+  const [flat, setFlat] = useState<Asset[]>([])
+  const [flatMore, setFlatMore] = useState(false)
+  const [flatLoading, setFlatLoading] = useState(false)
+
+  // flat view (or a rating filter) lists every matching image/video on its own, derived ones included
+  const filtered = countFilters(filters) > 0
+  const flatMode = view === 'flat' || filtered
+  const ratingArg = filter === 'all' ? null : filter
+  const tagArg = tag || undefined
+  const charArg = character || undefined
+  // the reel is opened from the top bar, so it gets the filters the reel understands
+  useEffect(() => {
+    const q = new URLSearchParams()
+    if (ratingArg !== null) q.set('rating', String(ratingArg))
+    if (tagArg) q.set('tag', tagArg)
+    if (charArg) q.set('character', charArg)
+    onReelQuery?.(q.toString())
+  }, [ratingArg, tagArg, charArg, onReelQuery])
+  const kindArg = kind === 'all' ? undefined : kind
+  useEffect(() => {
+    if (!flatMode) return
+    let stale = false
+    setFlatLoading(true)
+    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg }).then((p) => { if (!stale) { setFlat(p); setFlatMore(p.length >= 50) } }).catch(() => {})
+      .finally(() => { if (!stale) setFlatLoading(false) })
+    return () => { stale = true }
+  }, [flatMode, ratingArg, kindArg, tagArg, charArg, version])
+  const moreFlat = () => {
+    if (!flatMode || flatLoading || !flat.length) return
+    setFlatLoading(true)
+    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg, before: flat[flat.length - 1].created_at })
+      .then((p) => { setFlat((f) => [...f, ...p]); setFlatMore(p.length >= 50) }).catch(() => {}).finally(() => setFlatLoading(false))
+  }
+
+  const items: AssetNode[] = flatMode ? flat.map((a) => ({ ...a, children: [] })) : rootItems
+  const hasMore = flatMode ? flatMore : rootHasMore
+  const loading = flatMode ? flatLoading : rootLoading
+  const onMore = flatMode ? moreFlat : rootMore
+
+  const toggle = (a: AssetNode) => setPicked((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n })
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()) }
+  const askDelete = async () => {
+    try { setConfirm((await api.deleteMany([...picked], true)).count) } catch { setConfirm(picked.size) }
+  }
+  const doDelete = async () => {
+    setConfirm(null)
+    try { await api.deleteMany([...picked]) } catch { return }
+    stopSelecting()
+    setVersion((v) => v + 1)
+    onChanged()
+  }
+  const [size, setSize] = useState(() => Number(localStorage.getItem('cardSize')) || 200)
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasMore || loading) return
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) onMore() }, { rootMargin: '600px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, loading, onMore, items.length])
+
+  const sections: { key: string; label: string; full: string; tiles: AssetNode[] }[] = []
+  for (const { a } of items.map((a) => ({ a, t: latest(a) })).sort((x, y) => y.t - x.t)) {
+    const t = latest(a)
+    const key = dayKey(t)
+    let s = sections[sections.length - 1]
+    if (!s || s.key !== key) sections.push((s = { key, label: dayLabel(t), full: new Date(t).toLocaleDateString(undefined, { dateStyle: 'full' }), tiles: [] }))
+    s.tiles.push(a)
+  }
+
+  return (
+    <div style={{ '--card': `${size}px` } as React.CSSProperties}>
+      <div className="gallery-tools">
+        <FilterMenu value={filters} onChange={(f) => { setFilters(f); setPicked(new Set()) }} characters={chars} tags={allTags} />
+        <div className="seg" role="group" aria-label="View" title={filtered ? 'Filtered results are always shown flat' : undefined}>
+          {([['stacked', 'Stacked'], ['flat', 'Flat']] as const).map(([v, label]) => (
+            <button type="button" key={v} className={(filtered ? 'flat' : view) === v ? 'on' : ''} disabled={filtered}
+              onClick={() => { setView(v); setPicked(new Set()); localStorage.setItem('galleryView', v) }}>{label}</button>
+          ))}
+        </div>
+        <button type="button" className={`chip ${previewAll ? 'open' : ''}`} title="Play every video preview (resource intensive)"
+          onClick={() => setPreviewAll((v) => !v)}>{previewAll ? 'Stop previews' : 'Preview all'}</button>
+        <div className="tool-group">
+          <button type="button" className={`chip ${selecting ? 'open' : ''}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            {selecting ? 'Cancel select' : 'Select'}
+          </button>
+          {selecting && (<>
+            <button type="button" className="chip" onClick={() => setPicked(new Set(items.map((a) => a.id)))}>Select all shown</button>
+            <button type="button" className="chip danger" disabled={!picked.size} onClick={askDelete}>Delete ({picked.size})</button>
+          </>)}
+        </div>
+        <label className="size-ctl">
+          <span>Size</span>
+          <input type="range" min={120} max={480} step={20} value={size} aria-label="Card size"
+            onChange={(e) => { const v = Number(e.target.value); setSize(v); localStorage.setItem('cardSize', String(v)) }} />
+        </label>
+      </div>
+      {!items.length && !loading && (<p className="hint empty">{flatMode ? 'Nothing matches this filter.' : 'Nothing yet. Write a prompt below to generate.'}</p>)}
+      {sections.map((s) => (
+        <section key={s.key} className="day">
+          <h2 title={s.full}>{s.label}</h2>
+          <div className="gallery">
+            {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} />)}
+          </div>
+        </section>
+      ))}
+      {confirm !== null && (
+        <ConfirmModal title={`Delete ${picked.size} selected item${picked.size > 1 ? 's' : ''}?`} confirmLabel="Delete" danger
+          onConfirm={doDelete} onCancel={() => setConfirm(null)}>
+          {confirm > picked.size ? `Everything derived from them is deleted too (${confirm} items in total). ` : ''}This can't be undone.
+        </ConfirmModal>
+      )}
+      {hasMore && (
+        <div ref={sentinel} className="more">
+          <button type="button" className="ghost" disabled={loading} onClick={onMore}>{loading ? 'Loading…' : 'Load more'}</button>
+        </div>
+      )}
+    </div>
+  )
+}

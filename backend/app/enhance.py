@@ -1,0 +1,127 @@
+"""Prompt enhancement: build LLM input, validate output, add the deterministic H3 parts."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .llm import LlmClient, system_prompt
+from .schemas import H3Mode, RefmodRef
+
+H3_KEYS = ("integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:")
+I2VA_LINE = "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced."
+
+
+class EnhanceError(Exception):
+    pass
+
+
+@dataclass
+class EnhanceResult:
+    prompt: str
+    attempts: int
+    seed: int  # LLM seed of the successful attempt
+    system_hash: str
+
+
+def _clean(text: str) -> str:
+    text = text.strip()
+    text = re.sub(r"^```\w*\s*\n", "", text)
+    text = re.sub(r"\n```\s*$", "", text)
+    return text.strip()
+
+
+def finalize_image(text: str) -> str:
+    text = _clean(text)
+    if len(text) < 10:
+        raise EnhanceError("empty or too short image prompt")
+    return text
+
+
+def _mention_music(body: str, starts: list[int]) -> str:
+    """The model drops the score when there is speech, so repeat it in the soundscape (the music field stays)."""
+    _, sound_at, music_at = starts
+    sound = body[sound_at + len(H3_KEYS[1]):music_at].strip()
+    music = body[music_at + len(H3_KEYS[2]):].strip()
+    if not music or music.upper().startswith("N/A"):
+        return body
+    sound = "" if sound.upper().startswith("N/A") else sound
+    merged = f"{sound} Background music stays clearly audible under any speech: {music}".strip()
+    return f"{body[:sound_at + len(H3_KEYS[1])]} {merged}\n\n{body[music_at:]}"
+
+
+def finalize_h3(text: str, mode: H3Mode) -> str:
+    """Keep the three required fields, drop anything the LLM put before them, add the alignment line."""
+    text = _clean(text)
+    start = text.find(H3_KEYS[0])
+    if start < 0:
+        raise EnhanceError(f"missing {H3_KEYS[0]}")
+    body = text[start:]
+    pos = -1
+    starts = []
+    for key in H3_KEYS:
+        found = body.find(key, pos + 1)
+        if found < 0:
+            raise EnhanceError(f"missing or misordered {key}")
+        starts.append(found)
+        pos = found
+    if "[Shot 1]" not in body:
+        raise EnhanceError("missing [Shot 1]")
+    body = _mention_music(body, starts)
+    return f"{I2VA_LINE}\n\n{body}" if mode is H3Mode.I2VA else body
+
+
+def h3_direct(text: str, mode: H3Mode) -> str:
+    """H3 prompt built without the LLM: the given description becomes the single shot."""
+    body = f"{H3_KEYS[0]} [Shot 1] {text.strip()}\n\n{H3_KEYS[1]} N/A\n\n{H3_KEYS[2]} N/A"
+    return f"{I2VA_LINE}\n\n{body}" if mode is H3Mode.I2VA else body
+
+
+def refmod_label(name: str) -> str:
+    return re.sub(r"_?refmod$", "", name, flags=re.IGNORECASE) or name
+
+
+def h3_user_message(prompt: str, mode: H3Mode, duration: float, refmods: list[RefmodRef], source_prompt: str | None) -> str:
+    lines = [f"Mode: {mode.value}", f"Duration: {duration:g} seconds"]
+    if refmods:
+        subjects = "; ".join(f"<Subject {i}> is the reference character '{refmod_label(r.name)}'" for i, r in enumerate(refmods, 1))
+        lines.append(f"Reference characters: {subjects}")
+    if source_prompt:
+        lines.append(f"The first-frame image was generated from this description; stay consistent with it: {source_prompt}")
+    return "\n".join(lines) + f"\n\nUser request: {prompt}"
+
+
+def image_ref_user_message(prompt: str, refmods: list[str]) -> str:
+    """Scene description for an image rendered from a reference picture of a character."""
+    names = ", ".join(f"'{refmod_label(n)}'" for n in refmods)
+    return (f"A reference picture of the character {names} is supplied separately and already defines the face, hair and body. "
+            "Do not invent or describe those; write only the scene, pose, expression, outfit, lighting and composition, "
+            f"referring to the character as she/he/they.\n\nUser request: {prompt}")
+
+
+async def enhance(
+    llm: LlmClient,
+    *,
+    kind: str,  # "image" | "video"
+    user_message: str,
+    seed: int,
+    temperature: float,
+    finalize: Callable[[str], str],
+    on_delta: Callable[[int, str], None] | None = None,
+    max_attempts: int = 2,
+) -> EnhanceResult:
+    system, sys_hash = system_prompt(kind)
+    last_error = "no attempts"
+    for attempt in range(max_attempts):
+        attempt_seed = seed + attempt
+        chunks: list[str] = []
+        async for chunk in llm.stream(system, user_message, attempt_seed, temperature):
+            chunks.append(chunk)
+            if on_delta:
+                on_delta(attempt, chunk)
+        try:
+            return EnhanceResult(finalize("".join(chunks)), attempt + 1, attempt_seed, sys_hash)
+        except EnhanceError as e:
+            last_error = str(e)
+    raise EnhanceError(f"LLM output invalid after {max_attempts} attempts: {last_error}")

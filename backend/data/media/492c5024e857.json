@@ -1,0 +1,46 @@
+{
+  "id": "492c5024e857",
+  "kind": "video",
+  "created_at": "2026-11-27T09:35:42.887889Z",
+  "job_id": "35ed1d524d7e",
+  "parent_id": null,
+  "source_asset_id": "5625065c3e1e",
+  "user_prompt": "the fox leaps through fresh powder as snow sprays around it",
+  "enhanced_prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, wide shot. Starting from the initial composition, the red fox begins to accelerate its stride, shifting from a steady walk into a powerful, athletic leap. The fox pushes off the crystalline snow, launching its body upward and forward. As its paws strike the fresh powder, clouds of white snow spray outward in detailed arcs and droplets, catching the golden hour light. The fox's fluffy red fur ripples with the muscle movement, and the white-tipped tail balances the leap. The camera performs a slow Tracking Shot to the right, maintaining the fox's position in the center of the frame while the white birch trees and shafts of sunlight drift past in the background. Tiny ice crystals and the fox's warm breath-mist swirl around the animal as it lands softly in the deep snow, creating a small plume of powder. The shallow depth of field keeps the fox in sharp focus while the dense forest remains a soft, blurred backdrop of white and amber.\n\noverall_soundscape: The crisp, rhythmic crunch of paws compressing powdery snow. The soft, rushing sound of snow spraying and splashing. The distant, ambient whistling of a cold winter wind through the birch canopy. Background music stays clearly audible under any speech: Ethereal orchestral strings, slow tempo, atmospheric and cinematic with a light, airy quality.\n\nnon_diegetic_music: Ethereal orchestral strings, slow tempo, atmospheric and cinematic with a light, airy quality.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "landscape",
+    "winter",
+    "animals"
+  ],
+  "system_prompt_hash": "1135b11e3d21e668",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 1217472451,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "h3_refmod_api.json",
+    "sha256": "a60a3493d954bd86"
+  },
+  "params": {
+    "seed": 912986065,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 0.32,
+    "duration": 6.0,
+    "steps": 8,
+    "fps": 24,
+    "frames": 158,
+    "mode": "I2VA",
+    "refmods": [],
+    "upscale": 1.0,
+    "interpolate": 1
+  },
+  "timings": {
+    "enhance_s": 4.19,
+    "render_s": 33.89
+  },
+  "file": "492c5024e857.mp4",
+  "thumbnail": "492c5024e857.thumb.png"
+}

@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, fileUrl, thumbUrl } from '../lib/api'
+import type { Asset } from '../lib/api'
+import { refmodLabel } from '../lib/presets'
+
+const BATCH = 20
+
+function Clip({ a, active, muted, onOpen, onTag }: { a: Asset; active: boolean; muted: boolean; onOpen: () => void; onTag: (t: string) => void }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
+  const rate = (r: -1 | 1) => {
+    const next = rating === r ? 0 : r
+    setRating(next)
+    api.rate(a.id, next).catch(() => setRating(rating))
+  }
+  const [showInfo, setShowInfo] = useState(false)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (active) {
+      v.currentTime = 0
+      v.play().catch(() => {})
+    } else {
+      v.pause()
+      setShowInfo(false)
+    }
+  }, [active])
+  return (
+    <section className="reel-item" data-id={a.id}>
+      <video ref={ref} src={active ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop playsInline muted={muted}
+        preload="none" onClick={() => setShowInfo((s) => !s)} />
+      <div className="reel-rate">
+        <button type="button" className={rating === 1 ? 'on' : ''} title="Like" onClick={() => rate(1)}>👍</button>
+        <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(-1)}>👎</button>
+      </div>
+      <div className={`reel-caption${showInfo ? ' shown' : ''}`}>
+        <div className="reel-text">
+          <a className="reel-prompt" href={`#/a/${a.id}`} onClick={(e) => { e.preventDefault(); onOpen() }}>{a.user_prompt}</a>
+          {!!a.tags?.length && (
+            <div className="reel-tags">
+              {a.tags.map((t) => <button key={t} type="button" className="chip" onClick={() => onTag(t)}>#{t}</button>)}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Full-screen vertical feed of random videos, one per screen. */
+export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
+  const [clips, setClips] = useState<Asset[]>([])
+  const [active, setActive] = useState(0)
+  const [muted, setMuted] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const [{ rating, tag, character }, setFilter] = useState<{ rating?: number; tag?: string; character?: string }>(() => {
+    const q = new URLSearchParams(window.location.hash.split('?')[1])
+    const r = q.get('rating')
+    return { rating: r === null ? undefined : Number(r), tag: q.get('tag') ?? undefined, character: q.get('character') ?? undefined }
+  })
+  const current = useRef({ rating, tag, character })
+  current.current = { rating, tag, character }
+
+  const more = useCallback(() => {
+    const asked = { rating, tag, character }
+    return api.reel(BATCH, rating, tag, character).then((c) => {
+      const now = current.current
+      if (now.rating === asked.rating && now.tag === asked.tag && now.character === asked.character) setClips((p) => [...p, ...c])
+    }).catch(() => {}).finally(() => setLoaded(true))
+  }, [rating, tag, character])
+  useEffect(() => { more() }, [more])
+
+  const jumpToTag = (t: string) => {
+    setClips([])
+    setActive(0)
+    setLoaded(false)
+    setFilter({ tag: t })
+  }
+
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) setActive(Array.from(el.children).indexOf(e.target))
+    }, { root: el, threshold: 0.6 })
+    Array.from(el.children).forEach((c) => io.observe(c))
+    return () => io.disconnect()
+  }, [clips.length])
+
+  useEffect(() => { if (clips.length && active >= clips.length - 3) more() }, [active, clips.length, more])
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = box.current
+      if (!el) return
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowDown' || e.key === 'j') el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })
+      else if (e.key === 'ArrowUp' || e.key === 'k') el.scrollBy({ top: -el.clientHeight, behavior: 'smooth' })
+      else if (e.key === 'm') setMuted((m) => !m)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [onClose])
+
+  return (
+    <div className="reel">
+      <div className="reel-bar">
+        <button type="button" className="ghost" onClick={onClose}>← Back</button>
+        {(tag || character) && (
+          <button type="button" className="ghost" title="Show all videos"
+            onClick={() => { setClips([]); setActive(0); setLoaded(false); setFilter({}) }}>{tag ? `#${tag}` : refmodLabel(character ?? '')} ✕</button>
+        )}
+        <button type="button" className="ghost" onClick={() => setMuted(!muted)}>{muted ? '🔇 Muted' : '🔊 Sound'}</button>
+      </div>
+      <div className="reel-scroll" ref={box}>
+        {clips.map((a, i) => (
+          <Clip key={`${a.id}-${i}`} a={a} active={i === active} muted={muted} onOpen={() => onOpen(a.id)} onTag={jumpToTag} />
+        ))}
+      </div>
+      {clips.length > 0 && (
+        <div className="reel-strip">
+          {clips.slice(Math.max(0, active - 2), active + 3).map((a, k) => {
+            const i = Math.max(0, active - 2) + k
+            return (
+              <button key={`${a.id}-${i}`} type="button" className={i === active ? 'cur' : i < active ? 'seen' : ''}
+                onClick={() => box.current?.children[i]?.scrollIntoView({ behavior: 'smooth' })}>
+                <img src={thumbUrl(a.id)} alt="" />
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {loaded && !clips.length && <p className="hint empty">No videos yet.</p>}
+    </div>
+  )
+}

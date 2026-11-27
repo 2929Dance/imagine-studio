@@ -1,0 +1,46 @@
+{
+  "id": "b3bd78308908",
+  "kind": "video",
+  "created_at": "2026-11-27T09:30:12.967080Z",
+  "job_id": "4ca3a0b3ae77",
+  "parent_id": null,
+  "source_asset_id": "454ed042d5f1",
+  "user_prompt": "waves crash against the rocks as the lighthouse beam sweeps the clouds",
+  "enhanced_prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, wide shot. The scene begins with the initial composition of the weathered red-and-white striped stone lighthouse on the basalt cliff. As the video progresses, massive charcoal-grey waves surge and crash violently against the base of the jagged cliffs, creating explosive bursts of iridescent white sea spray and salty foam that fly upward into the air. The warm amber beam from the lantern room rotates in a slow, sweeping arc, cutting through the thick rain and salty mist. This beam of light pierces through the bruised purple and indigo clouds, illuminating the falling raindrops and the swirling haze. The hardy green coastal grass in the foreground whips and bends frantically under the pressure of the gale. The camera performs a slow Push In, gradually moving closer to the lighthouse to emphasize the scale of the waves and the intensity of the storm. The stone walls of the lighthouse remain slick and glistening with rainwater throughout the movement.\n\noverall_soundscape: The roar of crashing ocean waves and the heavy, rhythmic thumping of water hitting stone. The whistling of a high-velocity gale and the constant hiss of sea spray. Background music stays clearly audible under any speech: Dramatic orchestral score, dark cinematic strings, slow tempo with high tension.\n\nnon_diegetic_music: Dramatic orchestral score, dark cinematic strings, slow tempo with high tension.",
+  "enhance_enabled": true,
+  "rating": 1,
+  "tags": [
+    "landscape",
+    "seascape",
+    "storm"
+  ],
+  "system_prompt_hash": "1135b11e3d21e668",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 1650886327,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "h3_refmod_api.json",
+    "sha256": "a60a3493d954bd86"
+  },
+  "params": {
+    "seed": 3246208826,
+    "aspect_ratio": "3:2 (Photo)",
+    "megapixels": 0.32,
+    "duration": 6.0,
+    "steps": 8,
+    "fps": 24,
+    "frames": 158,
+    "mode": "I2VA",
+    "refmods": [],
+    "upscale": 1.0,
+    "interpolate": 1
+  },
+  "timings": {
+    "enhance_s": 4.91,
+    "render_s": 38.81
+  },
+  "file": "b3bd78308908.mp4",
+  "thumbnail": "b3bd78308908.thumb.png"
+}

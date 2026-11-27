@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
+
+/** Chips for an asset's tags, with free-text add (suggesting existing tags) and LLM auto-tagging. */
+export function TagEditor({ id, initial, onChanged }: { id: string; initial: string[]; onChanged: () => void }) {
+  const [tags, setTags] = useState(initial)
+  const [known, setKnown] = useState<string[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  useEffect(() => { api.tags().then((t) => setKnown(t.map((x) => x.tag))).catch(() => {}) }, [tags])
+
+  const save = async (next: string[]) => {
+    const prev = tags
+    setTags(next)
+    try {
+      setTags((await api.setTags(id, next)).tags ?? [])
+      onChanged()
+    } catch (e) {
+      setTags(prev)
+      setNote((e as Error).message)
+    }
+  }
+  const add = () => {
+    const parts = text.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
+    setText('')
+    const next = [...new Set([...tags, ...parts])]
+    if (next.length !== tags.length) save(next)
+  }
+  const auto = async () => {
+    setBusy(true)
+    setNote('')
+    try {
+      const a = await api.autoTag(id)
+      const found = (a.tags ?? []).filter((t) => !tags.includes(t))
+      setTags(a.tags ?? [])
+      setNote(found.length ? `Added ${found.join(', ')}` : known.length ? 'No matching tags' : 'Add some tags first so there is a list to choose from')
+      onChanged()
+    } catch (e) {
+      setNote((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="tags">
+      {tags.map((t) => (
+        <span key={t} className="tag">{t}<button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}>×</button></span>
+      ))}
+      <input list={`tags-${id}`} value={text} placeholder="+ tag" onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} onBlur={add} />
+      <datalist id={`tags-${id}`}>{known.filter((k) => !tags.includes(k)).map((k) => <option key={k} value={k} />)}</datalist>
+      <button type="button" className="ghost" disabled={busy} onClick={auto} title="Let the LLM pick from the existing tags based on the prompt">
+        {busy ? 'Tagging…' : '✨ Auto-tag'}
+      </button>
+      {note && <small className="hint">{note}</small>}
+    </div>
+  )
+}

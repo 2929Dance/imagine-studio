@@ -1,0 +1,71 @@
+import asyncio
+import json
+
+import httpx
+
+from app.config import Settings
+from app.installer import Installer
+
+FILES = {
+    "/org/repo/resolve/main/a.bin": b"a" * 3000,
+    "/api/download/models/1": b"c" * 100,
+}
+MANIFEST = [
+    {"repo": "org/repo", "file": "a.bin", "dest": "sub/a.bin", "note": "base"},
+    {"profile": "nsfw", "url": "https://civitai.com/api/download/models/1", "dest": "c.bin", "note": "civitai"},
+    {"profile": "sfw", "repo": "org/repo", "file": "missing.bin", "dest": "s.bin", "note": "sfw only"},
+]
+
+
+def make(tmp_path, seen):
+    (tmp_path / "models.json").write_text(json.dumps(MANIFEST))
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, req.headers.get("authorization"), req.headers.get("range")))
+        body = FILES.get(req.url.path)
+        if body is None:
+            return httpx.Response(404)
+        if rng := req.headers.get("range"):
+            start = int(rng.split("=")[1].rstrip("-"))
+            return httpx.Response(206, content=body[start:])
+        return httpx.Response(200, content=body)
+
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", models_manifest=tmp_path / "models.json")
+    return Installer(s, httpx.MockTransport(handler)), s
+
+
+async def finish(inst):
+    await asyncio.wait_for(inst._task, 5)
+
+
+async def test_profiles_and_resume(tmp_path, monkeypatch):
+    monkeypatch.delenv("CIVITAI_TOKEN", raising=False)
+    seen = []
+    inst, s = make(tmp_path, seen)
+    assert [i.id for i in inst.status("sfw").items] == ["sub/a.bin", "s.bin"]
+    assert [i.id for i in inst.status("nsfw").items] == ["sub/a.bin", "c.bin"]
+    assert inst.status("nsfw").items[1].needs_token
+
+    part = s.models_dir / "sub" / "a.bin.part"
+    part.parent.mkdir(parents=True)
+    part.write_bytes(b"a" * 1000)  # an interrupted download is resumed
+    inst.start("nsfw")
+    await finish(inst)
+
+    st = {i.id: i for i in inst.status().items}
+    assert (s.models_dir / "sub" / "a.bin").read_bytes() == FILES["/org/repo/resolve/main/a.bin"]
+    assert st["sub/a.bin"].status == "present"
+    assert st["c.bin"].status == "error" and "token" in st["c.bin"].error  # no request was made without a token
+    assert ("/org/repo/resolve/main/a.bin", None, "bytes=1000-") in seen
+    assert not any(p.startswith("/api/download") for p, *_ in seen)
+    assert inst.profile() == "nsfw" and not inst.status().ready
+
+
+async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
+    monkeypatch.delenv("CIVITAI_TOKEN", raising=False)
+    seen = []
+    inst, s = make(tmp_path, seen)
+    inst.start("nsfw", civitai_token=" secret ")
+    await finish(inst)
+    assert ("/api/download/models/1", "Bearer secret", None) in seen
+    assert inst.status().ready

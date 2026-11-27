@@ -1,0 +1,521 @@
+{
+  "5488": {
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5489": {
+    "inputs": {
+      "vae_name": "minimax_h3_sol_vae_int8_convrot.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5490": {
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5491": {
+    "inputs": {
+      "value": [
+        "5510:568",
+        0
+      ]
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Float (Duration)",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5494": {
+    "inputs": {
+      "noise_seed": 290330138638624
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "RandomNoise",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5495": {
+    "inputs": {
+      "shift_video": 12,
+      "shift_audio": 3,
+      "model": [
+        "5601",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3SigmaShift",
+    "_meta": {
+      "title": "ModelSamplingMiniMaxH3",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5496": {
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "KSamplerSelect",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5497": {
+    "inputs": {
+      "samples": [
+        "5504",
+        0
+      ],
+      "vae": [
+        "5490",
+        0
+      ]
+    },
+    "class_type": "VAEDecodeAudio",
+    "_meta": {
+      "title": "VAE Decode Audio",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5500": {
+    "inputs": {
+      "model": [
+        "5495",
+        0
+      ],
+      "conditioning": [
+        "5612",
+        0
+      ]
+    },
+    "class_type": "BasicGuider",
+    "_meta": {
+      "title": "Basic Guider",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5501": {
+    "inputs": {
+      "scheduler": "simple",
+      "steps": 8,
+      "denoise": 1,
+      "model": [
+        "5495",
+        0
+      ]
+    },
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "BasicScheduler",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5504": {
+    "inputs": {
+      "noise": [
+        "5494",
+        0
+      ],
+      "guider": [
+        "5500",
+        0
+      ],
+      "sampler": [
+        "5496",
+        0
+      ],
+      "sigmas": [
+        "5501",
+        0
+      ],
+      "latent_image": [
+        "5645",
+        1
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "SamplerCustomAdvanced",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5508": {
+    "inputs": {
+      "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
+      "values.a": [
+        "5491",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5509": {
+    "inputs": {
+      "unet_name": "MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5525": {
+    "inputs": {
+      "max_resolution": 512,
+      "jpeg_quality": 80,
+      "suppress_default_preview": true,
+      "preview_frames": 24,
+      "preview_fps": 12,
+      "tiny_vae": "taeh3.safetensors",
+      "model": [
+        "5651",
+        0
+      ]
+    },
+    "class_type": "ModelPreviewOverrideKJ",
+    "_meta": {
+      "title": "Model Preview Override",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "4d46ac107c33ed8a3d181b8776ede66498583380"
+    }
+  },
+  "5596": {
+    "inputs": {
+      "samples": [
+        "5504",
+        0
+      ],
+      "vae": [
+        "5489",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.35.0"
+    }
+  },
+  "5597": {
+    "inputs": {
+      "selection": "sla",
+      "selection.keep_percent": 40,
+      "start_percent": 0.1,
+      "end_percent": 0.9,
+      "dense_blocks": "",
+      "min_tokens": 12288,
+      "extra_tokens": 256,
+      "sink_conditioning": "exact_kv_and_rows",
+      "verbose": false,
+      "model": [
+        "5525",
+        0
+      ]
+    },
+    "class_type": "BlockSparseAttention",
+    "_meta": {
+      "title": "Model Sparse Attention",
+      "cnr_id": "comfy-core",
+      "ver": "0.37.0"
+    }
+  },
+  "5601": {
+    "inputs": {
+      "head_chunks": 4,
+      "model": [
+        "5605",
+        0
+      ]
+    },
+    "class_type": "MiniMaxLowVRAMAttention",
+    "_meta": {
+      "title": "MiniMax H3 Low VRAM Attention",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "d3cfe21625e5170126ce06fbfcfe1d88108688c3"
+    }
+  },
+  "5605": {
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "5597",
+        0
+      ]
+    },
+    "class_type": "ModelAttentionBackend",
+    "_meta": {
+      "title": "Model Attention Backend",
+      "cnr_id": "comfy-core",
+      "ver": "0.37.0"
+    }
+  },
+  "5612": {
+    "inputs": {
+      "conditioning": [
+        "5646",
+        0
+      ],
+      "clip": [
+        "5488",
+        0
+      ]
+    },
+    "class_type": "ImagineEvictTextEncoder",
+    "_meta": {
+      "title": "Evict Text Encoder (unload after encode)"
+    }
+  },
+  "5640": {
+    "inputs": {
+      "image": "MossImage110015_00001_.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5641": {
+    "inputs": {
+      "filename_prefix": "work/2026-11-22/H3_163249",
+      "format": "mp4",
+      "format.codec": "h264",
+      "format.codec.encoding": "re-encode",
+      "format.codec.encoding.crf": 19,
+      "codec": "auto",
+      "video": [
+        "5643",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save Video",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5643": {
+    "inputs": {
+      "fps": 24,
+      "bit_depth": "auto",
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none",
+      "images": [
+        "5596",
+        0
+      ],
+      "audio": [
+        "5497",
+        0
+      ]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Create Video",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5645": {
+    "inputs": {
+      "prompt": [
+        "5510:523",
+        0
+      ],
+      "width": [
+        "5510:380",
+        0
+      ],
+      "height": [
+        "5510:380",
+        1
+      ],
+      "length": [
+        "5508",
+        1
+      ],
+      "ref_image_size": "match",
+      "also_ref_first_frame": false,
+      "clip": [
+        "5488",
+        0
+      ],
+      "vae": [
+        "5489",
+        0
+      ],
+      "audio_vae": [
+        "5490",
+        0
+      ],
+      "first_frame": [
+        "5640",
+        0
+      ]
+    },
+    "class_type": "MiniMaxH3HybridRefAndKeyframe",
+    "_meta": {
+      "title": "MiniMax H3 Hybrid Cond (R2V + I2V)",
+      "aux_id": "kitsune123150/minimax-h3-hybrid-cond",
+      "ver": "a1f20e01831de84243f672285611ba9b89e4f249"
+    }
+  },
+  "5646": {
+    "inputs": {
+      "use_video": true,
+      "use_audio": true,
+      "strength": 1,
+      "conditioning": [
+        "5645",
+        0
+      ],
+      "mods": [
+        "5647",
+        0
+      ]
+    },
+    "class_type": "H3RefModApplySimple",
+    "_meta": {
+      "title": "Apply H3 RefMod Simple",
+      "aux_id": "FranckyB/ComfyUI-H3RefModPicker",
+      "ver": "c732f8b8893bf4f00c6974c9b9941c763496fe48"
+    }
+  },
+  "5647": {
+    "inputs": {
+      "show_info": false,
+      "stack_data": "[{\"on\":false,\"mod\":\"mio_refMod\",\"str\":1,\"copies\":1,\"components\":\"All\",\"vstr\":1,\"astr\":1},{\"on\":false,\"mod\":\"runa_refMod\",\"str\":1,\"copies\":1,\"components\":\"All\",\"vstr\":1,\"astr\":1}]",
+      "max_total_tokens": 0,
+      "refmod_ui": ""
+    },
+    "class_type": "H3_refmod_loader",
+    "_meta": {
+      "title": "RefMod Loader Stack ( MiniMax H3 RefMods )",
+      "cnr_id": "plaguekind-nodes",
+      "ver": "cc944b5064d1b15fc77664c7138d9752bba66302"
+    }
+  },
+  "5648": {
+    "inputs": {
+      "batch_index": 0,
+      "length": 1,
+      "image": [
+        "5596",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "Get Image from Batch",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5649": {
+    "inputs": {
+      "filename_prefix": "work/2026-11-22/H3_163249",
+      "images": [
+        "5648",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5651": {
+    "inputs": {
+      "lora_name": "placeholder_lora.safetensors",
+      "strength_model": 1,
+      "model": [
+        "5509",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "Load LoRA",
+      "cnr_id": "comfy-core",
+      "ver": "0.45.0"
+    }
+  },
+  "5510:380": {
+    "inputs": {
+      "aspect_ratio": "2:3 (Portrait Photo)",
+      "megapixels": 0.31999999999999995,
+      "multiple": 32
+    },
+    "class_type": "ResolutionSelector",
+    "_meta": {
+      "title": "Resolution Selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5510:568": {
+    "inputs": {
+      "value": 6
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Duration",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  },
+  "5510:523": {
+    "inputs": {
+      "value": "integrated_multimodal_description: [Shot 1] Live-action, cinematic, medium shot, low angle. A sleek, reddish-brown fox with a fluffy tail is in a sprinting posture on a lush green meadow. The fox accelerates with explosive power, muscles rippling under its fur, and launches itself high into the air. Directly beneath the fox, a fat, lazy bloodhound dog is lying flat on its belly, chin resting on the grass with a vacant, sleepy expression. The fox clears the dog's back by a few inches, its paws stretching out in mid-air. The camera performs a slow-motion Tracking Shot, following the fox's arc from left to right as it lands softly on the other side. The dog doesn't even blink, remaining completely motionless and indifferent to the chaos above. Sunlight filters through the canopy of nearby trees, creating dappled shadows across the scene.\n\noverall_soundscape: The rhythmic thumping of paws hitting the earth, the rustle of tall grass, and the heavy, rhythmic snoring of the lazy dog. A soft wind whistles through the leaves.\n\nnon_diegetic_music: Orchestral, whimsical and light-hearted, featuring pizzicato strings and a flute, upbeat tempo."
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (Multiline)",
+      "cnr_id": "comfy-core",
+      "ver": "0.30.0"
+    }
+  }
+}

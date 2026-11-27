@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../lib/api'
+import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
+
+const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
+
+const label = (i: SetupItem) => {
+  if (i.status === 'present') return '✓ installed'
+  if (i.status === 'downloading') return i.total ? `${Math.floor((i.bytes / i.total) * 100)}% · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
+  if (i.status === 'queued') return 'queued'
+  if (i.status === 'error') return i.error ?? 'failed'
+  return i.needs_token ? 'needs Civitai token' : 'missing'
+}
+
+export function Setup({ onDone }: { onDone: () => void }) {
+  const [st, setSt] = useState<SetupStatus | null>(null)
+  const [profile, setProfile] = useState<SetupProfile | null>(null)
+  const [token, setToken] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback((p?: SetupProfile) => api.setup(p).then((s) => { setSt(s); return s }).catch((e) => { setError((e as Error).message); return null }), [])
+
+  useEffect(() => { refresh().then((s) => s && setProfile((p) => p ?? s.profile)) }, [refresh])
+  useEffect(() => {
+    if (!st?.running) return
+    const t = setInterval(() => refresh(), 1000)
+    return () => clearInterval(t)
+  }, [st?.running, refresh])
+
+  const pick = (p: SetupProfile) => { setProfile(p); refresh(p) }
+  const start = () => {
+    setError(null)
+    api.startSetup(profile ?? 'sfw', token.trim() || null).then(setSt).catch((e) => setError((e as Error).message))
+  }
+  const cancel = () => api.cancelSetup().then(setSt).catch((e) => setError((e as Error).message))
+
+  const missing = st?.items.filter((i) => i.status !== 'present') ?? []
+  const needsToken = missing.some((i) => i.needs_token)
+  const failed = missing.some((i) => i.status === 'error')
+
+  return (
+    <main className="setup">
+      <h2>Set up models</h2>
+      <p className="hint">Downloads go to <code>backend/models</code>. Files you already have are kept and interrupted downloads resume.</p>
+      <div className="setup-profile">
+        {(['sfw', 'nsfw'] as const).map((p) => (
+          <button key={p} className={profile === p ? 'on' : ''} disabled={st?.running} onClick={() => pick(p)}>{p.toUpperCase()}</button>
+        ))}
+        <span className="hint">{profile === 'nsfw' ? 'Moody Moss Mix and the unlocked H3 LoRAs' : 'The stock Moss Image model'}</span>
+      </div>
+      {needsToken && (
+        <label className="setup-token">
+          <span className="hint">Civitai API token (kept in memory only; or download those files yourself)</span>
+          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Civitai API token" autoComplete="off" />
+        </label>
+      )}
+      <ul className="setup-items">
+        {st?.items.map((i) => (
+          <li key={i.id} className={i.status}>
+            <div className="setup-row">
+              <span className="setup-name" title={i.id}>{i.note || i.id}</span>
+              <span className={i.status === 'error' || i.needs_token ? 'error' : 'hint'}>{label(i)}</span>
+            </div>
+            {i.status === 'downloading' && <progress value={i.total ? i.bytes / i.total : undefined} max={1} />}
+          </li>
+        ))}
+      </ul>
+      {error && <p className="error">{error}</p>}
+      <div className="setup-actions">
+        {st?.running
+          ? <button onClick={cancel}>Cancel</button>
+          : st?.ready
+            ? <button className="primary" onClick={onDone}>Continue</button>
+            : <>
+                <button className="primary" disabled={!st || !missing.length} onClick={start}>{failed ? 'Retry' : 'Download'} {missing.length} file{missing.length === 1 ? '' : 's'}</button>
+                <button className="ghost" onClick={onDone}>Skip for now</button>
+              </>}
+      </div>
+    </main>
+  )
+}

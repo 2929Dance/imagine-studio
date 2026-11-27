@@ -1,0 +1,9 @@
+models/
+development/
+engines/
+backend/data/__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+*.part

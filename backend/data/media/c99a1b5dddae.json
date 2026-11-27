@@ -1,0 +1,37 @@
+{
+  "id": "c99a1b5dddae",
+  "kind": "image",
+  "created_at": "2026-11-27T09:29:14.808183Z",
+  "job_id": "1cdb7038bbdc",
+  "parent_id": null,
+  "source_asset_id": null,
+  "user_prompt": "floating islands with waterfalls above the clouds",
+  "enhanced_prompt": "A wide-angle cinematic shot of a cluster of colossal floating islands drifting in a cerulean sky, positioned high above a dense, billowing layer of white cumulus clouds. The islands are composed of jagged obsidian rock and lush, emerald-green moss, with colossal ancient cedar trees clinging to the edges. Massive, crystalline waterfalls plunge from the cliff edges, the water transforming into a shimmering mist and iridescent spray as it falls through the open air, creating vibrant circular rainbows in the light. \n\nThe lighting is the golden hour of a late afternoon, with warm, amber sunlight piercing through the atmosphere, casting long shadows and highlighting the translucent quality of the falling water. In the distance, other smaller landmasses float in a tiered composition, creating a sense of immense scale and verticality. The textures include the coarse, porous grain of volcanic stone, the velvety softness of the moss, and the reflective, mirror-like surfaces of hidden lagoons on the island summits. The air is filled with floating pollen and drifting petals, adding a layer of atmospheric depth and ethereal motion to the scene.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "fantasy",
+    "landscape"
+  ],
+  "system_prompt_hash": "72fb10623c0f4275",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 1410934778,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "moss_image_api.json",
+    "sha256": "0737bec425534657"
+  },
+  "params": {
+    "seed": 1738050661,
+    "aspect_ratio": "16:9 (Widescreen)",
+    "megapixels": 1.0
+  },
+  "timings": {
+    "enhance_s": 3.08,
+    "render_s": 10.56
+  },
+  "file": "c99a1b5dddae.png",
+  "thumbnail": null
+}

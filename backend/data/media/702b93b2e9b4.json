@@ -1,0 +1,40 @@
+{
+  "id": "702b93b2e9b4",
+  "kind": "image",
+  "created_at": "2026-11-27T09:31:52.456376Z",
+  "job_id": "932ac7fe2ccb",
+  "parent_id": null,
+  "source_asset_id": "53782a64a657",
+  "user_prompt": "make it snow instead of rain",
+  "enhanced_prompt": "make it snow instead of rain",
+  "enhance_enabled": false,
+  "rating": 1,
+  "tags": [
+    "city",
+    "storm",
+    "winter"
+  ],
+  "system_prompt_hash": null,
+  "llm": {
+    "temperature": 1.0,
+    "seed": 875632666,
+    "attempts": 0
+  },
+  "workflow": {
+    "file": "moss_edit_api.json",
+    "sha256": "da14490764179117"
+  },
+  "params": {
+    "seed": 1561293440,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 1.0,
+    "op": "edit",
+    "edit_model": "hq"
+  },
+  "timings": {
+    "enhance_s": 0.0,
+    "render_s": 14.36
+  },
+  "file": "702b93b2e9b4.png",
+  "thumbnail": null
+}

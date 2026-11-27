@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { api, defaultRequest } from './lib/api'
+import type { AssetNode, Capabilities, Job, JobCreate } from './lib/api'
+import { Focus } from './pages/Focus'
+import { Gallery } from './pages/Gallery'
+import { JobCard } from './components/JobCard'
+import { PromptBar } from './components/PromptBar'
+import { Reel } from './pages/Reel'
+import { Setup } from './pages/Setup'
+import { jobPrompt } from './lib/presets'
+import { useDismissed } from './hooks/useDismissed'
+import './App.css'
+
+const GALLERY_PAGE = 30 // matches the server's default page size in api.gallery
+
+const parseRoute = () => /^#\/a\/([\w-]+)/.exec(window.location.hash)?.[1] ?? null
+const parseFocusJob = () => /^#\/a\/[\w-]+\?j=([\w-]+)/.exec(window.location.hash)?.[1] ?? null
+const parseJobRoute = () => /^#\/j\/([\w-]+)/.exec(window.location.hash)?.[1] ?? null
+const parseReel = () => window.location.hash.split('?')[0] === '#/reel'
+const parseSetup = () => window.location.hash === '#/setup'
+
+export default function App() {
+  const [route, setRoute] = useState<string | null>(parseRoute)
+  const [jobRoute, setJobRoute] = useState<string | null>(parseJobRoute)
+  const [focusJob, setFocusJob] = useState<string | null>(parseFocusJob)
+  const [reel, setReel] = useState(parseReel)
+  const [setup, setSetup] = useState(parseSetup)
+  const [modelsMissing, setModelsMissing] = useState(false)
+  const [reelQuery, setReelQuery] = useState('')
+  const mainRef = useRef<HTMLElement>(null)
+  const galleryScroll = useRef(0)
+  const [caps, setCaps] = useState<Capabilities | null>(null)
+  const [req, setReq] = useState<JobCreate>(() => defaultRequest('image'))
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [dismissed, dismiss] = useDismissed()
+  const [pct, setPct] = useState<Record<string, number>>({})
+  const [items, setItems] = useState<AssetNode[]>([])
+  const [older, setOlder] = useState<AssetNode[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [tick, setTick] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const refreshJobs = useCallback(() => api.listJobs().then(setJobs).catch(() => {}), [])
+  const gallerySeq = useRef(0)
+  const olderLoaded = useRef(false)
+  const refreshGallery = useCallback(() => {
+    const seq = ++gallerySeq.current
+    return api.gallery().then((g) => {
+      if (seq !== gallerySeq.current) return // a newer request is in flight; drop the stale response
+      setItems(g)
+      if (!olderLoaded.current) setHasMore(g.length >= GALLERY_PAGE)
+      setTick((t) => t + 1)
+    }).catch(() => {})
+  }, [])
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return
+    const all = [...items, ...older]
+    const last = all[all.length - 1]
+    if (!last) return
+    setLoadingMore(true)
+    try {
+      const page = await api.gallery(last.activity ?? last.created_at)
+      olderLoaded.current = true
+      setOlder((o) => [...o, ...page])
+      setHasMore(page.length >= GALLERY_PAGE)
+    } catch { /* keep the button so the user can retry */ } finally { setLoadingMore(false) }
+  }, [items, older, hasMore, loadingMore])
+
+  // items that also appear in the first page (e.g. a re-fetched root) are shown once
+  const shown = (() => {
+    const ids = new Set(items.map((a) => a.id))
+    return [...items, ...older.filter((a) => !ids.has(a.id))]
+  })()
+
+  useEffect(() => {
+    const onHash = () => { setRoute(parseRoute()); setJobRoute(parseJobRoute()); setFocusJob(parseFocusJob()); setReel(parseReel()); setSetup(parseSetup()) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // missing models: send the user to the setup page once per session, then keep a reminder in the header
+  useEffect(() => {
+    if (setup) return
+    api.setup().then((s) => {
+      setModelsMissing(!s.ready)
+      if (!s.ready && !sessionStorage.getItem('setup-skipped') && window.location.hash.replace('#', '') in { '': 1, '/': 1 }) window.location.hash = '#/setup'
+    }).catch(() => {})
+  }, [setup])
+
+  useEffect(() => {
+    const loadCaps = () => api.capabilities().then(setCaps).catch(() => setCaps(null))
+    loadCaps()
+    refreshJobs()
+    refreshGallery()
+    const t = setInterval(loadCaps, 10000)
+    const es = new EventSource('/api/events')
+    es.addEventListener('asset', refreshGallery)
+    es.addEventListener('job', refreshJobs)
+    // events are lost while the stream is down, so resync whenever it (re)connects
+    es.onopen = () => { refreshJobs(); refreshGallery() }
+    es.addEventListener('progress', (e) => {
+      const d = JSON.parse((e as MessageEvent).data) as { id: string; pct: number }
+      setPct((p) => ({ ...p, [d.id]: d.pct }))
+    })
+    return () => { clearInterval(t); es.close() }
+  }, [refreshJobs, refreshGallery])
+
+  const open = (id: string | null) => { window.location.hash = id ? `#/a/${id}` : '#/' }
+
+  // also resync when a job finishes, in case its asset event was missed
+  const finishedKey = jobs.filter((j) => j.status === 'done' || j.status === 'failed').map((j) => j.id).join()
+  useEffect(() => { refreshGallery() }, [finishedKey, refreshGallery])
+
+  const submit = async (r: JobCreate = req) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const job = await api.createJob({ ...r, source_asset_id: null })
+      setReq({ ...req, reuse_enhanced_prompt: null, parent_id: null })
+      await refreshJobs()
+      window.location.hash = `#/j/${job.id}`
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const goToJob = (j: Job) => {
+    window.location.hash = j.request.source_asset_id ? `#/a/${j.request.source_asset_id}?j=${j.id}` : `#/j/${j.id}`
+  }
+
+  const visible = jobs
+    .filter((j) => j.status === 'queued' || j.status === 'running' || (j.status === 'failed' && !dismissed.has(j.id)))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+
+  // a job started from the top page: show it live, then jump to its first result
+  const watched = jobRoute ? jobs.find((j) => j.id === jobRoute) ?? null : null
+  const firstResult = watched?.status === 'done' ? watched.renders.flatMap((r) => r.asset_ids)[0] : undefined
+  useEffect(() => {
+    if (firstResult) window.location.replace(`#/a/${firstResult}`)
+  }, [firstResult])
+
+  const onGallery = !reel && !jobRoute && !route && !setup
+  // the gallery stays mounted (hidden) while another view is open, so its filters, pages and scroll position survive
+  useLayoutEffect(() => {
+    if (onGallery && mainRef.current) mainRef.current.scrollTop = galleryScroll.current
+  }, [onGallery])
+
+  return (
+    <div className="shell">
+      <header>
+        <h1 onClick={() => open(null)}>Imagine Studio</h1>
+        <div className="active-jobs">
+          {visible.map((j) => (
+            <div key={j.id} className={`job-chip ${j.status}`}>
+              <button className="ghost" title={jobPrompt(j)} onClick={() => goToJob(j)}>
+                <span className="kind">{j.request.kind}</span>
+                <span className="job-prompt">{jobPrompt(j)}</span>
+                <span className="stage">{j.status === 'running' ? `${j.stage} ${Math.round((pct[j.id] ?? j.progress) * 100)}%` : j.status}</span>
+              </button>
+              {(j.status === 'queued' || j.status === 'running') && (
+                <button className="ghost" title="Cancel" onClick={() => api.cancel(j.id).catch(() => {})}>✕</button>
+              )}
+              {j.status === 'failed' && (
+                <button className="ghost" title="Dismiss" onClick={() => dismiss(j.id)}>✕</button>
+              )}
+            </div>
+          ))}
+        </div>
+        <button type="button" className="reel-btn" title="Watch random videos" onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}>▶ Reel</button>
+        <div className="health">
+          {modelsMissing && !setup && <a className="btn setup-link" href="#/setup" title="Some model files are missing">Models missing</a>}
+          <span className={caps?.comfy_ok && caps.llm_ok ? 'ok' : 'bad'} title={`ComfyUI: ${caps?.comfy_ok ? 'up' : 'down'} · LLM: ${caps?.llm_ok ? 'up' : 'down'}`}>
+            {!caps ? 'Backend offline' : !caps.comfy_ok ? 'ComfyUI down' : !caps.llm_ok ? 'LLM down' : 'Backend ready'}
+          </span>
+        </div>
+      </header>
+
+      {setup ? (
+        <Setup onDone={() => { sessionStorage.setItem('setup-skipped', '1'); window.location.hash = '#/' }} />
+      ) : reel ? (
+        <Reel onClose={() => open(null)} onOpen={open} />
+      ) : jobRoute ? (
+        <div className="focus">
+          <div className="focus-body">
+            <nav className="derived"><button className="ghost back" onClick={() => open(null)}>← All</button></nav>
+            <section className="stage-pane">
+              {watched
+                ? <JobCard job={watched} onFinished={() => { refreshJobs(); refreshGallery() }} part="media" />
+                : <p className="hint">Loading job…</p>}
+              {watched?.status === 'failed' && <button className="ghost" onClick={() => open(null)}>Back</button>}
+            </section>
+            <aside className="side">
+              {watched && <JobCard key={watched.id} job={watched} onFinished={() => {}} part="info" />}
+            </aside>
+          </div>
+        </div>
+      ) : route ? (
+        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery}
+          onRemixToHome={(r) => { setReq(r); setError(null); open(null) }} />
+      ) : null}
+      {(
+        <div style={{ display: onGallery ? 'contents' : 'none' }}>
+          <main ref={mainRef} onScroll={(e) => { if (onGallery) galleryScroll.current = e.currentTarget.scrollTop }}>
+            <Gallery items={shown} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+          </main>
+          <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
+            onSubmit={submit} busy={busy} error={error} />
+        </div>
+      )}
+    </div>
+  )
+}

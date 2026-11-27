@@ -1,0 +1,77 @@
+import { api, thumbUrl } from '../lib/api'
+import type { Job } from '../lib/api'
+import { useJobLive } from '../hooks/useJobLive'
+import { jobPrompt } from '../lib/presets'
+
+const STAGE: Record<string, string> = {
+  queued: 'Queued', enhancing: 'Enhancing prompt', rendering: 'Rendering', saving: 'Saving',
+}
+
+export function JobCard({ job, onFinished, frameId, part = 'all' }: {
+  job: Job; onFinished: () => void; frameId?: string
+  /** 'media' = previews only, 'info' = progress and prompts only (for a side panel) */
+  part?: 'all' | 'media' | 'info'
+}) {
+  const live = useJobLive(job, onFinished)
+  const n = job.request.variants
+  const active = live.status === 'queued' || live.status === 'running'
+  const label = live.status === 'running' ? STAGE[live.stage] ?? live.stage : live.status
+
+  if (part === 'info') {
+    return (
+      <div className={`job job-info ${live.status}`}>
+        {live.error && <div className="error">{live.error}</div>}
+        <div className="details">
+          <div className="field"><b>Prompt</b><p>{jobPrompt(job)}</p></div>
+          {Array.from({ length: n }, (_, i) => live.renders[i]?.prompt ? (
+            <div key={i} className="field"><b>Enhanced{n > 1 ? ` ${i + 1}` : ''}</b><p className="enh">{live.renders[i].prompt}</p></div>
+          ) : null)}
+        </div>
+        {active && (
+          <div className="job-foot">
+            <div className="job-head"><span className="kind">{job.request.kind}</span><span className="stage">{label}</span></div>
+            <div className="bar striped"><div style={{ width: `${Math.round(live.progress * 100)}%` }} /></div>
+            <div className="actions">
+              <button className="danger" onClick={() => api.cancel(job.id).catch(() => {})}>⏹️ Cancel</button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className={`job ${live.status}`}>
+      {part === 'all' && (
+        <>
+          <div className="job-head">
+            <span className="kind">{job.request.kind}</span>
+            <span className="job-prompt">{jobPrompt(job)}</span>
+            <span className="stage">{label}</span>
+            {active && <button className="ghost" onClick={() => api.cancel(job.id).catch(() => {})}>Cancel</button>}
+          </div>
+          {active && <div className="bar"><div style={{ width: `${Math.round(live.progress * 100)}%` }} /></div>}
+          {live.error && <div className="error">{live.error}</div>}
+        </>
+      )}
+      <div className="job-renders">
+        {Array.from({ length: n }, (_, i) => {
+          const r = live.renders[i]
+          return (
+            <div key={i} className="job-render">
+              {r?.preview ? (r.preview.mime.startsWith('video') ? (
+                <video src={r.preview.src} autoPlay loop muted playsInline />
+              ) : (
+                <img src={r.preview.src} alt="preview" />
+              )) : (frameId ?? job.request.source_asset_id) && (
+                <img src={thumbUrl((frameId ?? job.request.source_asset_id)!)} alt="first frame" />
+              )}
+              {r?.preview?.total ? <div className="step">{r.preview.step}/{r.preview.total}</div> : null}
+              {part === 'all' && r?.prompt && <p className="enh">{r.prompt}</p>}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

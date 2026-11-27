@@ -1,0 +1,373 @@
+import asyncio
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.enhance import I2VA_LINE, finalize_h3
+from app.main import create_app
+from app.schemas import H3Mode
+from app.workflows import h3_frame_count
+
+H3_TEXT = "intro\n[Subject] a\n[Style] b\n[Audio] c\n[Shot 1] d"
+
+
+def test_frame_count():
+    assert h3_frame_count(6, 24) == 144 + (5 - 144 % 17) % 17
+    assert h3_frame_count(0, 24) >= 5
+
+
+def test_png_metadata_embedding():
+    import json
+    import struct
+    import zlib
+
+    from app import metadata as md
+
+    def chunk(t, body):
+        return struct.pack(">I", len(body)) + t + body + struct.pack(">I", zlib.crc32(t + body))
+
+    graph = {"1": {"class_type": "KSampler", "inputs": {"steps": 25, "cfg": 1, "sampler_name": "euler", "scheduler": "simple"}}}
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 32, 8, 2, 0, 0, 0))
+           + chunk(b"tEXt", b"prompt\x00" + json.dumps(graph).encode()) + chunk(b"IDAT", zlib.compress(b"\0" * 3)) + chunk(b"IEND", b""))
+    size, g = md.png_info(png)
+    assert size == (64, 32) and g == graph
+    text = md.parameters_text("detailed fox 狐", "fox", seed=7, size=size, details=md.graph_details(g))
+    assert text.splitlines()[0] == "detailed fox 狐"  # the enhanced prompt is primary
+    assert "Original prompt: fox" in text and "Steps: 25" in text and "Sampler: Euler" in text and "Size: 64x32" in text
+    out = md.embed_png(md.embed_png(png, "old"), text)  # re-embedding replaces the chunk
+    assert out.count(b"parameters\x00") == 1 and md.png_info(out) == (size, graph)
+
+    old = md.IMAGE_RESOURCES + [("urn:air:minimaxh3:lora:civitai:1@2+3", 0.5)]
+    stale = md.embed_png(png, md.parameters_text("p", None, seed=1, size=size, details={}, resources=old),
+                         md.compat_graph("p", seed=1, size=size, details={}, resources=old))
+    new = [("urn:air:minimaxh3:lora:civitai:9@8+7", 1.1)]
+    fresh = md.refresh_png(stale, new)
+    _, g2 = md.png_info(fresh)
+    assert fresh.count(b"Civitai resources") == 1 and b"civitai:9@8" in fresh and b"civitai:1@2" not in fresh
+    assert [n["inputs"]["lora_name"] for n in g2.values() if n["class_type"] == "LoraLoaderModelOnly"] == ["urn:air:minimaxh3:lora:civitai:9@8+7"]
+    assert not any(n["class_type"] == "UNETLoader" for n in g2.values())
+    assert md.refresh_png(png, new) == png  # no parameters: untouched
+
+
+def test_finalize_h3_modes():
+    from app.enhance import H3_KEYS
+
+    text = "preamble\n" + "\n".join(f"{k} x" for k in H3_KEYS) + "\n[Shot 1] y"
+    assert finalize_h3(text, H3Mode.T2VA).startswith(H3_KEYS[0])
+    assert finalize_h3(text, H3Mode.I2VA).startswith(I2VA_LINE)
+
+
+def test_finalize_h3_repeats_music_in_soundscape():
+    text = ("integrated_multimodal_description: [Shot 1] a\n\noverall_soundscape: Rain.\n\n"
+            "non_diegetic_music: Slow piano.")
+    out = finalize_h3(text, H3Mode.T2VA)
+    assert "overall_soundscape: Rain. Background music stays clearly audible under any speech: Slow piano.\n\nnon_diegetic_music: Slow piano." in out
+    silent = text.replace("Slow piano.", "N/A")
+    assert finalize_h3(silent, H3Mode.T2VA) == silent
+    only_music = text.replace("Rain.", "N/A")
+    assert "overall_soundscape: Background music stays" in finalize_h3(only_music, H3Mode.T2VA)
+
+
+class FakeLlm:
+    def __init__(self):
+        self.calls = []
+
+    async def ok(self):
+        return True
+
+    async def stream(self, system, user, seed, temperature):
+        self.calls.append((user, seed))
+        if "Mode:" in user:
+            from app.enhance import H3_KEYS
+
+            yield "\n".join(f"{k} v{seed}" for k in H3_KEYS) + "\n[Shot 1] s"
+        else:
+            yield f"a detailed image prompt, variant seed {seed}"
+
+    async def aclose(self):
+        pass
+
+
+class FakeComfy:
+    def __init__(self):
+        self.graphs, self.uploads, self.uploaded = [], [], []
+        self.delay = 0.0
+
+    async def ok(self):
+        return True
+
+    async def upload_image(self, name, data, mime="image/png"):
+        if mime == "image/png":
+            self.uploads.append(name)
+            self.uploaded.append(data)
+        return name
+
+    async def interrupt(self):
+        pass
+
+    async def fetch(self, filename, subfolder="", type_="output"):
+        return filename.encode()  # o.png = rendered image, p.png = video poster
+
+    async def run(self, graph):
+        self.graphs.append(graph)
+        await asyncio.sleep(self.delay)
+        yield {"type": "preview", "mime": "image/jpeg", "data": b"jpg", "step": 1, "total": 2}
+        yield {"type": "progress", "node": "18:7", "value": 1, "max": 2}
+        yield {
+            "type": "done",
+            "outputs": {
+                "9": {"images": [{"filename": "o.png", "subfolder": "", "type": "output"}]},
+                "5641": {"videos": [{"filename": "o.mp4", "subfolder": "", "type": "output"}]},
+                "5649": {"images": [{"filename": "p.png", "subfolder": "", "type": "output"}]},
+                "save": {"videos": [{"filename": "post.mp4", "subfolder": "", "type": "output"}]},
+            },
+        }
+
+    async def aclose(self):
+        pass
+
+
+@pytest.fixture
+def ctx(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    (tmp_path / "models" / "refmods").mkdir(parents=True)
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
+    llm, comfy = FakeLlm(), FakeComfy()
+    with TestClient(create_app(s, comfy, llm)) as c:
+        yield c, llm, comfy
+
+
+def wait(c, job_id, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        j = c.get(f"/api/jobs/{job_id}").json()
+        if j["status"] in ("done", "failed", "cancelled"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("timeout")
+
+
+def test_image_two_variants(ctx):
+    c, llm, comfy = ctx
+    graphs_at_enhance = []
+    orig = llm.stream
+
+    async def spy(system, user, seed, temperature):
+        graphs_at_enhance.append(len(comfy.graphs))
+        async for chunk in orig(system, user, seed, temperature):
+            yield chunk
+
+    llm.stream = spy
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat", "variants": 2})
+    assert r.status_code == 202, r.text
+    j = wait(c, r.json()["id"])
+    assert j["status"] == "done", j
+    assert graphs_at_enhance == [0, 0]  # both prompts are written before the first render
+    prompts = {g["18:17"]["inputs"]["value"] for g in comfy.graphs}
+    assert len(prompts) == 2
+    assets = c.get("/api/assets").json()
+    assert len(assets) == 2
+    a = assets[0]
+    assert c.get(f"/api/assets/{a['id']}/file").status_code == 200
+    assert c.get(f"/api/assets/{a['id']}/thumbnail").status_code == 200
+
+
+def test_video_i2va_with_source(ctx):
+    c, llm, comfy = ctx
+    j = wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
+    src = c.get("/api/assets").json()[0]["id"]
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "it jumps", "source_asset_id": src})
+    assert r.status_code == 202, r.text
+    j = wait(c, r.json()["id"])
+    assert j["status"] == "done", j
+    assert comfy.uploads
+    video = [a for a in c.get("/api/assets").json() if a["kind"] == "video"][0]
+    assert video["enhanced_prompt"].startswith(I2VA_LINE)
+    assert video["params"]["mode"] == H3Mode.I2VA.value
+    tree = c.get("/api/gallery").json()
+    assert len(tree) == 1 and tree[0]["id"] == src
+    assert [k["id"] for k in tree[0]["children"]] == [video["id"]]
+    assert c.get(f"/api/gallery/{src}").json()["children"][0]["id"] == video["id"]
+    assert c.get(f"/api/gallery/{video['id']}").json()["id"] == src  # a child resolves to its root
+    # a video's first frame can seed another video
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "again", "source_asset_id": video["id"]})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert comfy.uploaded[-1] == b"o.png"  # first frame comes from the original image, not the video's poster
+    video2 = [a for a in c.get("/api/assets").json() if a["kind"] == "video" and a["id"] != video["id"]][0]
+    # ...and a video of a text-only video falls back to its poster
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "t2v"})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    t2v = [a for a in c.get("/api/assets").json() if a["kind"] == "video" and not a["source_asset_id"]][0]
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "from t2v", "source_asset_id": t2v["id"]})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert comfy.uploaded[-1] == b"p.png"
+    assert video2["source_asset_id"] == src  # flattened under the original image
+    # deleting the image removes the derived video
+    assert c.delete(f"/api/assets/{src}").status_code == 204
+    assert c.get(f"/api/assets/{video['id']}").status_code == 404
+
+
+def test_empty_prompt_skips_the_llm(ctx):
+    c, llm, comfy = ctx
+    assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])["status"] == "done"
+    src = c.get("/api/assets").json()[0]
+    calls = len(llm.calls)
+    r = c.post("/api/jobs", json={    "kind": "video", "prompt": "", "enhance": False, "source_asset_id": src["id"], "use_source_context": True})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    video = [a for a in c.get("/api/assets").json() if a["kind"] == "video"][0]
+    assert src["enhanced_prompt"] in video["enhanced_prompt"] and video["enhanced_prompt"].startswith(I2VA_LINE)
+    assert len(llm.calls) == calls
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "", "source_asset_id": src["id"], "use_source_context": True})
+    assert wait(c, r.json()["id"])["status"] == "done" and len(llm.calls) == calls + 1
+    assert c.post("/api/jobs", json={"kind": "edit", "prompt": "", "source_asset_id": src["id"]}).status_code == 422
+
+
+def test_next_job_is_enhanced_while_rendering(ctx):
+    c, llm, comfy = ctx
+    comfy.delay = 0.6
+    a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
+    while not comfy.graphs:
+        time.sleep(0.02)
+    b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
+    time.sleep(0.3)
+    assert len(llm.calls) == 2 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
+    assert c.get(f"/api/jobs/{b}").json()["status"] == "queued" and len(comfy.graphs) == 1
+    assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
+    assert len(comfy.graphs) == 2 and len(llm.calls) == 2
+
+
+def test_cancel_prefetched_job(ctx):
+    c, llm, comfy = ctx
+    comfy.delay = 0.6
+    c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1})
+    while not comfy.graphs:
+        time.sleep(0.02)
+    b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
+    time.sleep(0.2)
+    assert c.post(f"/api/jobs/{b}/cancel").status_code == 200
+    time.sleep(1.0)
+    assert c.get(f"/api/jobs/{b}").json()["status"] == "cancelled" and len(comfy.graphs) == 1
+
+
+def test_inline_post_previews_the_raw_clip(ctx):
+    c, _, comfy = ctx
+    j = wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"upscale": 2, "interpolate": 3}}).json()["id"])
+    assert j["status"] == "done" and len(comfy.graphs) == 2
+    last = c.app.state.deps.bus.last_preview[j["id"]]  # post-processing must not replace it with sampler frames
+    assert last["mime"] == "video/mp4" and last["final"]
+
+
+def test_video_post_processing(ctx):
+    c, _, comfy = ctx
+    assert wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "x"}).json()["id"])["status"] == "done"
+    assert len(comfy.graphs) == 1  # post-processing is off by default
+    src = [a for a in c.get("/api/assets").json() if a["kind"] == "video"][0]
+    assert c.post(f"/api/assets/{src['id']}/postprocess", json={"upscale": 1, "interpolate": 1}).status_code == 422
+    r = c.post(f"/api/assets/{src['id']}/postprocess", json={"upscale": 2, "interpolate": 3})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    post = comfy.graphs[-1]
+    assert len(comfy.graphs) == 2 and post["interp"]["inputs"]["multiplier"] == 3
+    assert post["rtx"]["inputs"]["upscale_method"] == "nvidia_rtx_vsr" and post["video"]["inputs"]["fps"] == 72
+    new = [a for a in c.get("/api/assets").json() if a["kind"] == "video" and a["id"] != src["id"]][0]
+    assert new["parent_id"] == src["id"] and new["source_asset_id"] == src["id"]
+    assert new["enhanced_prompt"] == src["enhanced_prompt"] and new["params"]["fps"] == 72
+    assert new["params"]["upscale"] == 2 and new["thumbnail"]
+    assert c.get(f"/api/assets/{new['id']}/file").content == b"post.mp4"  # the post-processed file is the new asset
+    assert c.post("/api/assets/nope/postprocess", json={}).status_code == 404
+
+
+def test_video_limits_and_unknown_refmod(ctx):
+    c, *_ = ctx
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 30}}).status_code == 422
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"refmods": [{"name": "nope"}]}})
+    assert r.status_code == 422
+
+
+def test_remix_and_events_replay(ctx):
+    c, *_ = ctx
+    jid = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"]
+    wait(c, jid)
+    asset = c.get("/api/assets").json()[0]
+    faithful = c.post(f"/api/assets/{asset['id']}/remix?reuse_prompt=true").json()
+    assert faithful["reuse_enhanced_prompt"] == asset["enhanced_prompt"]
+    assert faithful["image"]["seed"] == asset["params"]["seed"]
+    fresh = c.post(f"/api/assets/{asset['id']}/remix").json()
+    assert fresh["reuse_enhanced_prompt"] is None and fresh["image"]["seed"] is None
+    with c.stream("GET", f"/api/jobs/{jid}/events") as s:
+        body = "".join(s.iter_text())
+    assert "event: result" in body
+
+
+def test_cancel_finished_conflicts_and_delete(ctx):
+    c, *_ = ctx
+    jid = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"]
+    wait(c, jid)
+    assert c.post(f"/api/jobs/{jid}/cancel").status_code == 409
+    aid = c.get("/api/assets").json()[0]["id"]
+    assert c.delete(f"/api/assets/{aid}").status_code == 204
+    assert c.get(f"/api/assets/{aid}").status_code == 404
+
+
+def test_edit_job(ctx):
+    c, llm, comfy = ctx
+    assert c.post("/api/jobs", json={"kind": "edit", "prompt": "make it red"}).status_code == 422  # needs a source
+    wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
+    src = c.get("/api/assets").json()[0]["id"]
+    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "make the cat red", "variants": 2, "source_asset_id": src})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    g = comfy.graphs[-1]
+    assert g["14"]["inputs"]["prompt"] == "make the cat red"  # verbatim, not LLM-enhanced
+    assert g["4"]["inputs"]["lora_name"] == "moss_edit_hq_armV5.safetensors"
+    assert g["14"]["inputs"]["edit_format"] == g["15"]["inputs"]["edit_format"] == "ai-toolkit"
+    assert g["10"]["inputs"]["image"].endswith(".png")
+    assert comfy.graphs[-1]["16"]["inputs"]["seed"] != comfy.graphs[-2]["16"]["inputs"]["seed"]
+    edits = [a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit"]
+    assert len(edits) == 2
+    assert all(a["kind"] == "image" and a["source_asset_id"] == src and not a["enhance_enabled"] for a in edits)
+    assert len(c.get("/api/gallery").json()[0]["children"]) == 2
+
+
+
+def test_parse_tags_keeps_only_known():
+    from app.tagging import parse_tags
+
+    vocab = ["portrait", "夜", "cat"]
+    assert parse_tags("Sure! [1, 2, 9]", vocab) == ["portrait", "夜"]  # numbers are positions; out of range is dropped
+    assert parse_tags('["Portrait", "dog", " 夜 "]', vocab) == ["portrait", "夜"]  # names still work
+    assert parse_tags("[3, 3]", vocab) == ["cat"]
+    assert parse_tags("[]", vocab) == []
+
+def test_tags_filter_and_autotag(ctx):
+    c, llm, _ = ctx
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat", "variants": 2})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    a, b = c.get("/api/assets").json()[:2]
+    assert c.put(f"/api/assets/{a['id']}/tags", json={"tags": ["Cat ", "cat", "Night"]}).json()["tags"] == ["cat", "night"]
+    assert [t["tag"] for t in c.get("/api/tags").json()] == ["cat", "night"]
+    assert [x["id"] for x in c.get("/api/assets?tag=cat").json()] == [a["id"]]
+
+    async def complete(system, user, seed, temperature=1.0):
+        return '[1, 7]'
+
+    llm.complete = complete
+    assert c.post(f"/api/assets/{b['id']}/autotag").json()["tags"] == ["cat"]
+    assert len(c.get("/api/assets?tag=cat").json()) == 2
+
+def test_auto_tag_pages_accumulate():
+    from app.tagging import auto_tag
+
+    seen = []
+
+    class L:
+        async def complete(self, system, user, seed, temperature=1.0):
+            seen.append(user)
+            return "[1]"  # the first tag of every page
+
+    assert asyncio.run(auto_tag(L(), "x", ["a", "b", "c", "d", "e"], page_size=2)) == ["a", "c", "e"]
+    assert len(seen) == 3 and "1. e" in seen[2]

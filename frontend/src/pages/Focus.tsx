@@ -1,0 +1,250 @@
+import { useEffect, useMemo, useState } from 'react'
+import { api, defaultRequest, downloadUrl, fileUrl, thumbUrl } from '../lib/api'
+import type { Asset, AssetNode, Capabilities, Job, JobCreate, Kind } from '../lib/api'
+import { AssetInfo } from '../components/AssetInfo'
+import { JobCard } from '../components/JobCard'
+import { ConfirmModal } from '../components/ConfirmModal'
+import { TagEditor } from '../components/TagEditor'
+import { countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
+import { PromptBar } from '../components/PromptBar'
+import { ZoomImage } from '../components/ZoomImage'
+import { useDismissed } from '../hooks/useDismissed'
+
+interface Props {
+  rootId: string
+  initialJob?: string | null
+  tick: number
+  caps: Capabilities | null
+  jobs: Job[]
+  onBack: () => void
+  onJobsChanged: () => void
+  onAssetsChanged: () => void
+  onRemixToHome: (r: JobCreate) => void
+}
+
+type Sel = { type: 'asset' | 'job'; id: string }
+
+export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onRemixToHome }: Props) {
+  const [root, setRoot] = useState<AssetNode | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [sel, setSel] = useState<Sel>(initialJob ? { type: 'job', id: initialJob } : { type: 'asset', id: rootId })
+  const [req, setReq] = useState<JobCreate>(() => defaultRequest('video'))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [dismissed, dismiss] = useDismissed()
+  const [confirmDelete, setConfirmDelete] = useState<Asset | null>(null)
+  const [ratings, setRatings] = useState<Record<string, -1 | 0 | 1>>({})
+  const ratingOf = (a: Asset) => ratings[a.id] ?? a.rating ?? 0
+  const rate = async (a: Asset, r: -1 | 1) => {
+    const next = ratingOf(a) === r ? 0 : r
+    setRatings((m) => ({ ...m, [a.id]: next }))
+    try {
+      await api.rate(a.id, next)
+      onAssetsChanged()
+    } catch (e) {
+      setRatings((m) => { const { [a.id]: _, ...rest } = m; return rest })
+      setError((e as Error).message)
+    }
+  }
+  const [showPost, setShowPost] = useState(false)
+  const [postUp, setPostUp] = useState(2)
+  const [postFps, setPostFps] = useState(3)
+
+  useEffect(() => {
+    let stale = false
+    api.tree(rootId).then((t) => { if (!stale) setRoot(t) }).catch(() => { if (!stale) setMissing(true) })
+    return () => { stale = true }
+  }, [rootId, tick])
+
+  const rows = useMemo(() => (root ? flattenTree(root) : []), [root])
+  const ids = useMemo(() => new Set(rows.map((r) => r.node.id)), [rows])
+
+  // once a followed job finishes, show its result (as soon as the tree contains it)
+  const followed = sel.type === 'job' ? jobs.find((j) => j.id === sel.id) ?? null : null
+  const result = followed?.status === 'done' ? followed.renders.flatMap((r) => r.asset_ids).find((id) => ids.has(id)) : undefined
+  const cur: Sel = result ? { type: 'asset', id: result } : sel
+
+  const selected = cur.type === 'asset' ? rows.find((r) => r.node.id === cur.id)?.node ?? null : null
+
+  // keep the address in step with the selection without remounting (replaceState fires no hashchange)
+  useEffect(() => {
+    const h = cur.type === 'asset' ? `#/a/${cur.id}` : `#/a/${rootId}?j=${cur.id}`
+    if (window.location.hash !== h) window.history.replaceState(null, '', h)
+  }, [cur.type, cur.id, rootId])
+  const source = root ? sourceFor(root, cur.type === 'asset' ? cur.id : null) : null
+  const frame = root ? frameFor(root, source?.id ?? null) : null
+  // only images can be edited; anything else can only be animated
+  const canEdit = source?.kind === 'image'
+  const mode: Kind = canEdit && req.kind === 'edit' ? 'edit' : 'video'
+
+  // jobs that animate/derive from something in this tree
+  const pending = jobs
+    .filter((j) => { const s = j.request.post_of ?? j.request.source_asset_id; return s && ids.has(s) })
+    .filter((j) => j.status === 'queued' || j.status === 'running' || (j.status === 'failed' && !dismissed.has(j.id)))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const selJob = cur.type === 'job' ? followed : null
+  const jobSrc = selJob ? selJob.request.post_of ?? selJob.request.source_asset_id : null
+  const jobFrame = root && jobSrc ? frameFor(root, jobSrc)?.id : undefined
+
+  const postprocess = async (a: Asset) => {
+    setError(null)
+    try {
+      const job = await api.postprocess(a.id, postUp, postFps)
+      setShowPost(false)
+      onJobsChanged()
+      setSel({ type: 'job', id: job.id })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const submit = async (r: JobCreate = req) => {
+    if (!source) return
+    setBusy(true)
+    setError(null)
+    try {
+      const job = await api.createJob({ ...r, kind: mode, source_asset_id: source.id })
+      setReq({ ...req, reuse_enhanced_prompt: null, parent_id: null })
+      onJobsChanged()
+      setSel({ type: 'job', id: job.id })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remix = async (a: Asset, exact: boolean) => {
+    try {
+      const r = await api.remix(a.id, exact)
+      if (r.source_asset_id && ids.has(r.source_asset_id)) {
+        setSel({ type: 'asset', id: r.source_asset_id })
+        setReq(r)
+        setError(null)
+      } else {
+        onRemixToHome(r)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const remove = async (a: Asset) => {
+    setConfirmDelete(null)
+    try {
+      await api.deleteAsset(a.id)
+    } catch (e) {
+      setError((e as Error).message)
+      return
+    }
+    onAssetsChanged()
+    if (a.id === root?.id) onBack()
+    else setSel({ type: 'asset', id: root?.id ?? rootId })
+  }
+  const deleting = confirmDelete ? rows.find((r) => r.node.id === confirmDelete.id)?.node : undefined
+  const derivedCount = deleting ? countDescendants(deleting) : 0
+
+  if (missing) return <div className="focus-empty"><button onClick={onBack}>← Back</button><p className="hint">Not found.</p></div>
+  if (!root) return <div className="focus-empty hint">Loading…</div>
+
+  return (
+    <div className="focus">
+      <div className="focus-body">
+        <nav className="derived">
+          <button className="ghost back" onClick={onBack}>← All</button>
+          {rows.map(({ node, depth }) => (
+            <button key={node.id} className={`row ${cur.type === 'asset' && cur.id === node.id ? 'on' : ''}`}
+              style={{ marginLeft: depth * 14 }} onClick={() => setSel({ type: 'asset', id: node.id })}>
+              <img src={thumbUrl(node.id)} alt="" />
+              <span>
+                <b>{node.kind === 'video' ? videoLabel(node.params) : depth === 0 ? 'Original' : node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
+                <small>{ratingOf(node) === 1 ? '👍 ' : ratingOf(node) === -1 ? '👎 ' : ''}{promptWithMentions(node.user_prompt, node.params.refmods)}</small>
+              </span>
+            </button>
+          ))}
+          {pending.map((j) => (
+            <button key={j.id} className={`row pending ${cur.type === 'job' && cur.id === j.id ? 'on' : ''}`}
+              onClick={() => setSel({ type: 'job', id: j.id })}>
+              <div className="ph">{j.status === 'failed' ? '!' : '…'}</div>
+              <span><b>{j.status === 'running' ? j.stage : j.status}</b><small>{jobPrompt(j)}</small></span>
+            </button>
+          ))}
+        </nav>
+
+        <section className="stage-pane">
+          {selected && (
+            <>
+              <div className="viewer">
+                {selected.kind === 'video'
+                  ? <video key={selected.id} src={fileUrl(selected.id)} poster={thumbUrl(selected.id)} controls autoPlay loop playsInline />
+                  : <ZoomImage key={selected.id} src={fileUrl(selected.id)} alt={selected.user_prompt} />}
+              </div>
+            </>
+          )}
+          {selJob && (
+            <>
+              <JobCard job={selJob} frameId={jobFrame} onFinished={onJobsChanged} part="media" />
+              {selJob.status === 'failed' && (
+                <button className="ghost" onClick={() => { dismiss(selJob.id); setSel({ type: 'asset', id: root?.id ?? rootId }) }}>Dismiss</button>
+              )}
+            </>
+          )}
+        </section>
+
+        <aside className="side">
+          {selJob && <JobCard key={selJob.id} job={selJob} onFinished={() => {}} part="info" />}
+          {selected && (
+            <>
+              <AssetInfo a={selected} />
+              <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} />
+              <div className="actions">
+                <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" onClick={() => rate(selected, 1)}>👍</button>
+                <button className={ratingOf(selected) === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(selected, -1)}>👎</button>
+                <button onClick={() => remix(selected, false)}>🔀 Remix</button>
+                <button onClick={() => remix(selected, true)} title="Same prompt and seed">🎯 Exact remix</button>
+                {selected.kind === 'video' && (
+                  <div className="post-wrap">
+                    <button className={showPost ? 'on' : ''} onClick={() => setShowPost(!showPost)}
+                      title="Upscale and/or interpolate frames into a new video">✨ Upscale / FPS</button>
+                    {showPost && (
+                      <div className="popover postbox">
+                        <label>Resolution
+                          <select value={postUp} onChange={(e) => setPostUp(+e.target.value)}>
+                            <option value={1}>Keep</option><option value={1.5}>1.5x (RTX VSR)</option><option value={2}>2x (RTX VSR)</option>
+                          </select>
+                        </label>
+                        <label>Frame rate
+                          <select value={postFps} onChange={(e) => setPostFps(+e.target.value)}>
+                            {[1, 2, 3, 4].map((m) => <option key={m} value={m}>{m === 1 ? 'Keep' : `${m}x (RIFE)`}</option>)}
+                          </select>
+                        </label>
+                        <button disabled={postUp === 1 && postFps === 1} onClick={() => postprocess(selected)}>Run</button>
+                        <small className="hint">Creates a new video; the original is kept.</small>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <a className="btn" href={downloadUrl(selected.id)} download>⬇️ Download</a>
+                <button className="danger" onClick={() => setConfirmDelete(selected)}>🗑️ Delete</button>
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
+
+      {source ? (
+        <PromptBar req={{ ...req, kind: mode }} setReq={setReq} caps={caps} source={source} frameId={frame?.id}
+          kinds={canEdit ? ['video', 'edit'] : ['video']}
+          onSubmit={submit} busy={busy} error={error} />
+      ) : (
+        <div className="promptbar hint">Videos can't be a first frame. Select an image to animate it.</div>
+      )}
+      {confirmDelete && (
+        <ConfirmModal title="Delete this item?" confirmLabel="Delete" danger
+          onConfirm={() => remove(confirmDelete)} onCancel={() => setConfirmDelete(null)}>
+          {derivedCount > 0 ? `Its ${derivedCount} derived item${derivedCount > 1 ? 's' : ''} will be deleted too. ` : ''}This can't be undone.
+        </ConfirmModal>
+      )}
+    </div>
+  )
+}

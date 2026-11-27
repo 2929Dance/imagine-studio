@@ -1,0 +1,76 @@
+import { useCallback, useRef, useState } from 'react'
+import { refmodLabel } from '../lib/presets'
+import { useClickAway } from '../hooks/useClickAway'
+
+export type Rating = 'all' | 1 | -1 | 0
+export interface Filters { rating: Rating; kind: 'all' | 'image' | 'video'; tag: string; character: string }
+export const NO_FILTERS: Filters = { rating: 'all', kind: 'all', tag: '', character: '' }
+
+export const countFilters = (f: Filters) => [f.rating !== 'all', f.kind !== 'all', f.tag !== '', f.character !== ''].filter(Boolean).length
+
+const RATINGS: [Rating, string, string][] = [['all', 'All', 'All'], [1, '👍', 'Liked'], [-1, '👎', 'Disliked'], [0, 'Unrated', 'Unrated']]
+const KINDS: [Filters['kind'], string, string][] = [['all', 'All', 'All'], ['image', '🖼️', 'Images'], ['video', '🎬', 'Videos']]
+
+function Seg<T extends string | number>({ label, options, value, onChange }: {
+  label: string; options: [T, string, string][]; value: T; onChange: (v: T) => void
+}) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([v, text, title]) => (
+        <button type="button" key={String(v)} className={value === v ? 'on' : ''} title={title} aria-label={title} onClick={() => onChange(v)}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+/** "Filter" button with an active-filter count, a quick clear button and a popover to configure the filters. */
+export function FilterMenu({ value, onChange, characters, tags }: {
+  value: Filters
+  onChange: (f: Filters) => void
+  characters: { name: string; count: number }[]
+  tags: { tag: string; count: number }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  useClickAway(box, open, close)
+  const active = countFilters(value)
+  const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch })
+  const clear = () => onChange(NO_FILTERS)
+
+  return (
+    <div className="menu" ref={box}>
+      <div className="filter-btn">
+        <button type="button" className={`chip ${open || active ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          Filter{active > 0 && <span className="count">{active}</span>} <span className="caret">▾</span>
+        </button>
+        {active > 0 && <button type="button" className="chip clear-x" title="Clear filters" aria-label="Clear filters" onClick={clear}>✕</button>}
+      </div>
+      {open && (
+        <div className="popover down filters">
+          <div className="frow"><span>Rating</span><Seg label="Rating" options={RATINGS} value={value.rating} onChange={(rating) => set({ rating })} /></div>
+          <div className="frow"><span>Type</span><Seg label="Type" options={KINDS} value={value.kind} onChange={(kind) => set({ kind })} /></div>
+          {characters.length > 0 && (
+            <div className="frow">
+              <span>Character</span>
+              <select value={value.character} aria-label="Character" onChange={(e) => set({ character: e.target.value })}>
+                <option value="">All characters</option>
+                {characters.map((c) => <option key={c.name} value={c.name}>{refmodLabel(c.name) || c.name} ({c.count})</option>)}
+              </select>
+            </div>
+          )}
+          {tags.length > 0 && (
+            <div className="frow">
+              <span>Tag</span>
+              <select value={value.tag} aria-label="Tag" onChange={(e) => set({ tag: e.target.value })}>
+                <option value="">All tags</option>
+                {tags.map((t) => <option key={t.tag} value={t.tag}>{t.tag} ({t.count})</option>)}
+              </select>
+            </div>
+          )}
+          <button type="button" className="ghost" disabled={!active} onClick={clear}>Clear filters</button>
+        </div>
+      )}
+    </div>
+  )
+}

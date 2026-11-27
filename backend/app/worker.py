@@ -1,0 +1,575 @@
+"""Single-consumer FIFO worker: enhance -> render -> save, one ComfyUI prompt at a time."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import logging
+import secrets
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from . import enhance as en
+from . import metadata as md
+from . import workflows as wf
+from .comfy import ComfyClient, ComfyError
+from .config import Settings
+from .db import Database
+from .events import EventBus
+from .llm import LlmClient
+from .tagging import auto_tag
+from .schemas import clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage
+
+log = logging.getLogger("worker")
+
+SAMPLER_NODES = {"18:7", "5504", wf.E_SAMPLER}  # Moss KSampler, H3 SamplerCustomAdvanced, edit KSampler
+# Share of one render's progress bar per stage.
+ENHANCE_SHARE, SAMPLE_SHARE = 0.1, 0.8
+H3_FPS = 24
+OUTPUT_KEYS = ("images", "videos", "gifs", "video")
+
+
+class _Cancelled(Exception):
+    pass
+
+
+@dataclass
+class Deps:
+    settings: Settings
+    db: Database
+    bus: EventBus
+    comfy: ComfyClient
+    llm: LlmClient
+
+
+async def starts_from_image(db, anchor_id: str | None) -> bool:
+    """True when the chain of source assets behind a video ends in a generated image."""
+    seen = set()
+    asset = await db.get_asset(anchor_id) if anchor_id else None
+    while asset is not None and asset.kind is JobKind.video and asset.source_asset_id and asset.id not in seen:
+        seen.add(asset.id)
+        asset = await db.get_asset(asset.source_asset_id)
+    return asset is not None and asset.kind is not JobKind.video
+
+
+def _workflow(settings: Settings, name: str) -> tuple[dict, dict]:
+    path = settings.workflows_dir / name
+    return wf.load(path), {"file": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()[:16]}
+
+
+def _video_size(data: bytes) -> tuple[int, int]:
+    import io
+
+    import av
+
+    with av.open(io.BytesIO(data)) as c:
+        v = c.streams.video[0]
+        return v.width, v.height
+
+
+class Worker:
+    def __init__(self, deps: Deps):
+        self.d = deps
+        self._wake = asyncio.Event()
+        self._task: asyncio.Task | None = None
+        self._cancel: set[str] = set()
+        self._prep_task: asyncio.Task | None = None
+        self.current: str | None = None
+        self._rendering = False
+        self._prep: tuple[Job, asyncio.Task] | None = None
+        self._probe: asyncio.Task | None = None
+        self._flows = {
+            JobKind.image: _workflow(deps.settings, "moss_image_api.json"),
+            JobKind.video: _workflow(deps.settings, "h3_refmod_api.json"),
+            JobKind.edit: _workflow(deps.settings, "moss_edit_api.json"),
+        }
+
+    # ---- lifecycle
+    def start(self) -> None:
+        self._task = asyncio.create_task(self._loop())
+
+    async def stop(self) -> None:
+        if self._prep:
+            self._prep[1].cancel()
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+
+    def wake(self) -> None:
+        self._wake.set()
+        self._maybe_prefetch()
+
+    async def cancel(self, job: Job) -> bool:
+        """Cancel a queued or running job. Returns False if it already finished."""
+        if job.status is JobStatus.queued:
+            if self._prep and self._prep[0].id == job.id:
+                self._prep[1].cancel()
+                self._prep = None
+            await self._finish(job, JobStatus.cancelled)
+            return True
+        if job.status is JobStatus.running and self.current == job.id:
+            self._cancel.add(job.id)
+            if self._prep_task and not self._prep_task.done():
+                self._prep_task.cancel()  # drops the LLM stream, so llama-server stops generating
+            await self.d.comfy.interrupt()
+            return True
+        return False
+
+    async def _loop(self) -> None:
+        while True:
+            self._wake.clear()
+            if self._probe:
+                await self._probe
+            prep, self._prep = self._prep, None
+            if prep:
+                job, task = prep
+                fresh = await self.d.db.get_job(job.id)
+                if fresh is None or fresh.status is not JobStatus.queued:  # cancelled meanwhile
+                    task.cancel()
+                    continue
+            else:
+                job, task = await self.d.db.next_queued(), None
+            if job is None:
+                await self._wake.wait()
+                continue
+            await self._run(job, task)
+
+    # ---- helpers
+    def _emit(self, job: Job, name: str, data: dict) -> None:
+        self.d.bus.publish(job.id, name, data)
+
+    async def _status(self, job: Job, *, stage: Stage | None = None, progress: float | None = None) -> None:
+        if stage is not None:
+            job.stage = stage
+        if progress is not None:
+            job.progress = progress
+        await self.d.db.save_job(job)
+        payload = {"id": job.id, "status": job.status.value, "stage": job.stage.value, "progress": job.progress, "error": job.error}
+        self._emit(job, "status", payload)
+        self.d.bus.publish_global("job", payload)
+
+    async def _finish(self, job: Job, status: JobStatus, error: str | None = None) -> None:
+        job.status, job.error = status, error
+        job.finished_at = datetime.now(UTC)
+        if status is JobStatus.done:
+            job.progress = 1.0
+        await self._status(job)
+
+    def _check_cancel(self, job: Job) -> None:
+        if job.id in self._cancel:
+            raise _Cancelled
+
+    # ---- job execution
+    async def _run(self, job: Job, prep: asyncio.Task | None = None) -> None:
+        self.current = job.id
+        try:
+            await self._process(job, prep)
+            self._emit(job, "result", {"asset_ids": [a for r in job.renders for a in r.asset_ids]})
+            await self._finish(job, JobStatus.done)
+        except _Cancelled:
+            await self._finish(job, JobStatus.cancelled)
+        except ComfyError as e:
+            if job.id in self._cancel:
+                await self._finish(job, JobStatus.cancelled)
+            else:
+                await self._fail(job, str(e))
+        except Exception as e:  # noqa: BLE001 - any failure must end the job, not kill the worker
+            log.exception("job %s failed", job.id)
+            await self._fail(job, f"{type(e).__name__}: {e}")
+        finally:
+            self.current = None
+            self._rendering = False
+            self._cancel.discard(job.id)
+
+    async def _fail(self, job: Job, message: str) -> None:
+        self._emit(job, "error", {"message": message})
+        await self._finish(job, JobStatus.failed, message)
+
+    async def _process(self, job: Job, prep: asyncio.Task | None = None) -> None:
+        req = job.request
+        if req.post_of:
+            return await self._process_post(job)
+        job.status = JobStatus.running
+        # prompts may already have been enhanced while the previous job was rendering
+        ctx_task = prep or asyncio.create_task(self._prepare(job))
+        self._prep_task = ctx_task
+        try:
+            ctx = await ctx_task
+        except asyncio.CancelledError:
+            if job.id in self._cancel:  # cancelled while the LLM was writing prompts
+                raise _Cancelled from None
+            raise
+        finally:
+            self._prep_task = None
+        await self._status(job)
+        self._rendering = True
+        self._maybe_prefetch()
+        n = len(job.renders)
+        for r, info in zip(job.renders, ctx["enhanced"]):
+            self._check_cancel(job)
+            await self._render(job, r, ctx["first_frame"], {**info, "anchor_id": ctx["anchor_id"]}, n)
+
+    @staticmethod
+    def _prefetchable(job: Job) -> bool:
+        req = job.request
+        return (not req.post_of and req.kind is not JobKind.edit and req.enhance and not req.reuse_enhanced_prompt
+                and bool(req.prompt.strip()))
+
+    def _maybe_prefetch(self) -> None:
+        """While a job renders on ComfyUI, enhance the next queued job's prompts on the LLM."""
+        if self._rendering and self._prep is None and self._probe is None:
+            self._probe = asyncio.create_task(self._start_prefetch())
+
+    async def _start_prefetch(self) -> None:
+        try:
+            job = await self.d.db.next_queued()
+            if job and self._prefetchable(job):
+                self._prep = (job, asyncio.create_task(self._prepare(job)))
+        except Exception:  # noqa: BLE001 - prefetching is an optimisation only
+            log.exception("prefetch failed")
+        finally:
+            self._probe = None
+
+    async def _prepare(self, job: Job) -> dict:
+        """Resolve the first frame and enhance every prompt (LLM only; no ComfyUI render)."""
+        req = job.request
+        is_video = req.kind is JobKind.video
+        params = req.video if is_video else req.image
+        job.renders = [
+            Render(
+                index=i,
+                seed=(params.seed + i) if params.seed is not None else secrets.randbelow(2**32),
+                llm_seed=secrets.randbelow(2**31),
+            )
+            for i in range(req.variants)
+        ]
+        await self._status(job, stage=Stage.enhancing, progress=0.0)
+
+        first_frame: str | None = None
+        source_prompt: str | None = None
+        anchor_id: str | None = None
+        if req.source_asset_id:
+            src = await self.d.db.get_asset(req.source_asset_id)
+            if src is None:
+                raise ValueError("source asset not found")
+            # a video's first frame is that of its source: walk up to the original image if there is one
+            frame_src = src
+            while frame_src.kind is JobKind.video and frame_src.source_asset_id:
+                parent = await self.d.db.get_asset(frame_src.source_asset_id)
+                if parent is None:
+                    break
+                frame_src = parent
+            frame = frame_src.thumbnail if frame_src.kind is JobKind.video and frame_src.thumbnail else frame_src.file
+            anchor_id = frame_src.id  # derived videos hang off the original, not off another video
+            data = (self.d.settings.media_dir / frame).read_bytes()
+            first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
+            if req.use_source_context:
+                source_prompt = frame_src.enhanced_prompt if frame_src.kind is not JobKind.video else src.user_prompt
+        elif req.reference_refmod:
+            data = (self.d.settings.refmod_dir / f"{req.reference_refmod}.png").read_bytes()
+            first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
+
+        n = len(job.renders)
+        enhanced = []
+        for r in job.renders:
+            self._check_cancel(job)
+            enhanced.append(await self._enhance(job, r, n, first_frame, source_prompt))
+        return {"first_frame": first_frame, "anchor_id": anchor_id, "enhanced": enhanced}
+
+    def _progress(self, job: Job, r: Render, base: float, share: float, frac: float, **extra) -> None:
+        job.progress = base + share * frac
+        self._emit(job, "progress", {"render": r.index, "stage": job.stage.value, "pct": round(job.progress, 4), **extra})
+        self.d.bus.publish_global("progress", {"id": job.id, "stage": job.stage.value, "pct": round(job.progress, 4)})
+
+    async def _enhance(self, job: Job, r: Render, n: int, first_frame: str | None, source_prompt: str | None) -> dict:
+        s, req = self.d.settings, job.request
+        is_video = req.kind is JobKind.video
+        mode = H3Mode.I2VA if first_frame else H3Mode.T2VA
+        sys_hash, attempts = None, 0
+
+        job.stage = Stage.enhancing
+        self._progress(job, r, 0.0, ENHANCE_SHARE, r.index / n)
+        t = time.monotonic()
+        if req.reuse_enhanced_prompt:
+            r.enhanced_prompt = req.reuse_enhanced_prompt
+        elif not req.prompt.strip() and not req.is_edit and not (req.enhance and source_prompt):
+            # empty prompt without enhancement: the source image's prompt is passed through when context was asked for
+            text = source_prompt or ""
+            r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
+        elif req.enhance and req.kind is not JobKind.edit:
+            request = req.prompt.strip() or (source_prompt or "")
+            if is_video:
+                user = en.h3_user_message(request, mode, req.video.duration, req.video.refmods, source_prompt)
+                finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
+            elif req.reference_refmod:
+                user, finalize = en.image_ref_user_message(request, [req.reference_refmod]), en.finalize_image
+            else:
+                user, finalize = request, en.finalize_image
+
+            def on_delta(attempt: int, text: str) -> None:
+                self._emit(job, "enhance.delta", {"render": r.index, "attempt": attempt, "text": text})
+
+            res = await en.enhance(
+                self.d.llm, kind=req.kind.value, user_message=user, seed=r.llm_seed,
+                temperature=req.llm_temperature or s.llm_temperature, finalize=finalize, on_delta=on_delta,
+            )
+            r.enhanced_prompt, r.enhance_attempts, r.llm_seed, sys_hash = res.prompt, res.attempts, res.seed, res.system_hash
+            attempts = res.attempts
+        else:
+            r.enhanced_prompt = req.prompt
+        timings = {"enhance_s": round(time.monotonic() - t, 2)}
+        self._emit(job, "enhance.done", {"render": r.index, "prompt": r.enhanced_prompt})
+        self._progress(job, r, 0.0, ENHANCE_SHARE, (r.index + 1) / n)
+        return {"timings": timings, "sys_hash": sys_hash, "attempts": attempts, "mode": mode}
+
+    async def _render(self, job: Job, r: Render, first_frame: str | None, info: dict, n: int) -> None:
+        timings = info["timings"]
+        rest = 1 - ENHANCE_SHARE
+        share = rest / n
+        base = ENHANCE_SHARE + r.index * share
+        sample = SAMPLE_SHARE / rest
+
+        # --- render
+        job.stage = Stage.rendering
+        await self._status(job)
+        self._progress(job, r, base, share, 0.0)
+        v = job.request.video
+        post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
+        graph = self._graph(job, r, first_frame)
+        t = time.monotonic()
+        outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
+        if post:
+            raw = await self._fetch_output(outputs, wf.H_SAVE_VIDEO)
+            if raw is None:
+                raise ComfyError("workflow produced no output file")
+            raw_path = self.d.settings.media_dir / f"{job.id}.{r.index}.raw.mp4"
+            raw_path.parent.mkdir(parents=True, exist_ok=True)
+            raw_path.write_bytes(raw[0])
+            try:
+                info["h3_graph"] = md.mp4_info(raw_path)[1]
+            except Exception:
+                log.exception("could not read the generation graph")
+            finally:
+                raw_path.unlink(missing_ok=True)
+            # show the finished low-res / low-fps clip while it is being upscaled
+            self._emit(job, "preview", {
+                "render": r.index, "mime": "video/mp4", "step": None, "total": None, "final": True,
+                "data": base64.b64encode(raw[0]).decode("ascii"),
+            })
+            outputs[wf.H_SAVE_VIDEO] = await self._postprocess(job, r, raw[0], H3_FPS, base, share, sample, 0.35, previews=False)
+        timings["render_s"] = round(time.monotonic() - t, 2)
+
+        # --- save
+        job.stage = Stage.saving
+        self._progress(job, r, base, share, sample)
+        await self._save_assets(job, r, outputs, timings, info)
+        self._progress(job, r, base, share, 1.0)
+
+    async def _postprocess(self, job: Job, r: Render, video: bytes, fps: float, base, share, sample, lo, previews: bool = True) -> dict:
+        """Upscale / interpolate a finished video in ComfyUI; returns the output entry of its save node."""
+        s, v = self.d.settings, job.request.video
+        name = await self.d.comfy.upload_image(f"{job.id}-{r.index}.mp4", video, "video/mp4")
+        pg = wf.build_post(
+            video=name, fps=fps, upscale=v.upscale, size=_video_size(video), interpolate=v.interpolate,
+            prefix=wf.sanitize_prefix(f"imagine/{job.id}/{r.index}-post"), interp_model=s.interp_model,
+        )
+        wf.assert_valid(pg)
+        self._check_cancel(job)
+        return (await self._exec(job, r, pg, base, share, sample, lo, 1.0, wf.P_WEIGHTS, previews))[wf.P_SAVE]
+
+    async def _process_post(self, job: Job) -> None:
+        """Post-process an existing video asset into a new one (no LLM, no generation)."""
+        req = job.request
+        src = await self.d.db.get_asset(req.post_of)
+        if src is None or src.kind is not JobKind.video:
+            raise ValueError("source video not found")
+        path = self.d.settings.media_dir / src.file
+        r = Render(index=0, seed=src.params.get("seed", 0), llm_seed=(src.llm or {}).get("seed", 0), enhanced_prompt=src.enhanced_prompt)
+        job.status, job.renders = JobStatus.running, [r]
+        job.stage = Stage.rendering
+        await self._status(job, progress=0.0)
+        fps = src.params.get("fps", H3_FPS)
+        try:
+            graph = md.mp4_info(path)[1]
+        except Exception:
+            graph = None
+        thumb = None
+        if src.thumbnail:
+            thumb = ((self.d.settings.media_dir / src.thumbnail).read_bytes(), src.thumbnail.rsplit(".", 1)[-1])
+        t = time.monotonic()
+        out = await self._postprocess(job, r, path.read_bytes(), fps, 0.0, 1.0, 0.9, 0.0)
+        job.stage = Stage.saving
+        self._progress(job, r, 0.0, 1.0, 0.9)
+        info = {
+            "timings": {**src.timings, "post_s": round(time.monotonic() - t, 2)}, "sys_hash": src.system_prompt_hash,
+            "attempts": (src.llm or {}).get("attempts", 0), "mode": H3Mode(src.params.get("mode", "T2VA")),
+            "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
+            "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
+            "workflow": {"file": "post (RTX VSR + RIFE)"},
+        }
+        await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
+
+    async def _exec(self, job, r: Render, graph: dict, base, share, sample, lo, hi, weights, previews: bool = True) -> dict:
+        """Run one ComfyUI graph, mapping its sampler progress onto [lo, hi] of the render's sampling share."""
+        outputs: dict = {}
+        async for ev in self.d.comfy.run(graph):
+            kind = ev["type"]
+            if kind == "progress":
+                if weights is None:
+                    f = ev["value"] / ev["max"] if ev["node"] in SAMPLER_NODES else 0
+                else:
+                    off, w = weights.get(ev["node"], (0.0, 0.0))
+                    f = off + w * ev["value"] / ev["max"]
+                frac = sample * (lo + (hi - lo) * f)
+                self._progress(job, r, base, share, frac, node=ev["node"], step=ev["value"], total=ev["max"])
+            elif kind == "preview" and previews and job.id not in self._cancel:
+                self._emit(job, "preview", {
+                    "render": r.index, "mime": ev["mime"], "step": ev.get("step"), "total": ev.get("total"),
+                    "data": base64.b64encode(ev["data"]).decode("ascii"),
+                })
+            elif kind == "done":
+                outputs = ev["outputs"]
+        return outputs
+
+    def _edit_model(self, req) -> str:
+        return "charref" if req.reference_refmod else self.d.settings.edit_model
+
+    def _graph(self, job: Job, r: Render, first_frame: str | None) -> dict:
+        req = job.request
+        graph_src, _ = self._flows[JobKind.edit if req.is_edit else req.kind]
+        prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
+        unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
+        if req.is_edit:
+            g = wf.build_edit(graph_src, instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                              megapixels=req.image.megapixels, source=first_frame, model=self._edit_model(req),
+                              aspect_ratio=req.image.aspect_ratio if req.reference_refmod else None, unet=unet)
+        elif req.kind is JobKind.image:
+            g = wf.build_moss(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                              aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
+        else:
+            v = req.video
+            g = wf.build_h3(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                            aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
+                            first_frame=first_frame, refmods=v.refmods, steps=v.steps,
+                            loras=wf.available_loras(self.d.settings.loras_dir))
+        wf.assert_valid(g)
+        return g
+
+    async def _fetch_output(self, outputs: dict, node: str) -> tuple[bytes, str] | None:
+        out = outputs.get(node) or {}
+        for key in OUTPUT_KEYS:
+            if out.get(key):
+                f = out[key][0]
+                data = await self.d.comfy.fetch(f["filename"], f.get("subfolder", ""), f.get("type", "output"))
+                return data, f["filename"].rsplit(".", 1)[-1].lower()
+        return None
+
+    async def _starts_from_image(self, anchor_id: str | None) -> bool:
+        """True when a video's first frame is a generated image (directly, or via the video being post-processed)."""
+        return await starts_from_image(self.d.db, anchor_id)
+
+    async def _auto_tags(self, prompt: str) -> list[str]:
+        """Best-effort: tags from the existing vocabulary that fit the prompt. Never fails a render."""
+        if not self.d.settings.auto_tag:
+            return []
+        try:
+            vocabulary = [t for t, _ in await self.d.db.tag_counts()]
+            return await asyncio.wait_for(auto_tag(self.d.llm, prompt, vocabulary), 180)
+        except Exception:
+            log.warning("auto-tagging failed", exc_info=True)
+            return []
+
+    async def _save_assets(self, job, r: Render, outputs, timings, info: dict) -> None:
+        mode: H3Mode = info["mode"]
+        sys_hash, attempts, anchor_id, h3_graph = info["sys_hash"], info["attempts"], info["anchor_id"], info.get("h3_graph")
+        s, req = self.d.settings, job.request
+        is_video = req.kind is JobKind.video
+        media = s.media_dir
+        media.mkdir(parents=True, exist_ok=True)
+
+        if is_video:
+            files = [(await self._fetch_output(outputs, wf.H_SAVE_VIDEO),
+                      info.get("thumb") or await self._fetch_output(outputs, wf.H_SAVE_POSTER))]
+        else:
+            out = outputs.get(wf.M_SAVE, {}).get("images", [])
+            files = []
+            for f in out:  # batch size is 1, but accept more
+                data = await self.d.comfy.fetch(f["filename"], f.get("subfolder", ""), f.get("type", "output"))
+                files.append(((data, f["filename"].rsplit(".", 1)[-1].lower()), None))
+        if not files or files[0][0] is None:
+            raise ComfyError("workflow produced no output file")
+
+        _, wf_info = self._flows[req.kind]
+        wf_info = info.get("workflow", wf_info)
+        base_fps = info.get("base_fps", H3_FPS)
+        prev_up, prev_ip = info.get("prev", (1, 1))
+        names = [x.name for x in req.video.refmods] if is_video else [req.reference_refmod] if req.reference_refmod else []
+        tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
+        video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir))
+        if is_video and await self._starts_from_image(anchor_id):
+            video_resources = md.IMAGE_RESOURCES + video_resources  # the first frame was made by the Moss Image checkpoint
+        for main, thumb in files:
+            asset_id = uuid.uuid4().hex[:12]
+            data, ext = main
+            if ext == "png" and not is_video and data[:8] == b"\x89PNG\r\n\x1a\n":
+                size, graph = md.png_info(data)
+                details = md.graph_details(graph or {})
+                extra = {"Edit model": self._edit_model(req) if req.is_edit else None, "Software": "imagine-studio"}
+                text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size or None,
+                                          details=details, extra=extra, resources=md.IMAGE_RESOURCES)
+                data = md.embed_png(data, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size or None,
+                                                                details=details, resources=md.IMAGE_RESOURCES))
+            path = media / f"{asset_id}.{ext}"
+            path.write_bytes(data)
+            if is_video and ext == "mp4":
+                v = req.video
+                up, ip = prev_up * v.upscale, prev_ip * v.interpolate  # cumulative over earlier post-processing
+                try:  # metadata is best-effort; never fail a finished render over it
+                    size, graph = md.mp4_info(path)
+                    details = md.graph_details(h3_graph or graph or {})  # post-processing changes the file's own graph
+                    text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size, details=details, extra={
+                        "Aspect ratio": v.aspect_ratio, "Megapixels": v.megapixels, "Duration": v.duration,
+                        "FPS": base_fps * v.interpolate, "Mode": mode.value,
+                        "Upscale": f"RTX VSR x{up:g}" if up > 1 else None,
+                        "Frame interpolation": f"RIFE x{ip}" if ip > 1 else None,
+                        "Refmods": ", ".join(x.name for x in v.refmods) or None, "Software": "imagine-studio",
+                    }, resources=video_resources)
+                    md.embed_mp4(path, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size, details=details,
+                                                             resources=video_resources))
+                except Exception:
+                    log.exception("video metadata embedding failed")
+            thumb_name = None
+            if thumb:
+                thumb_name = f"{asset_id}.thumb.{thumb[1]}"
+                (media / thumb_name).write_bytes(thumb[0])
+
+            p = req.video if is_video else req.image
+            params = {"seed": r.seed, "aspect_ratio": p.aspect_ratio, "megapixels": p.megapixels}
+            if is_video:
+                params.update(
+                    duration=p.duration, steps=p.steps, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
+                    refmods=[x.model_dump() for x in p.refmods], upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
+                )
+            if req.is_edit:
+                params["op"] = "edit"
+                params["edit_model"] = self._edit_model(req)
+                if req.reference_refmod:
+                    params["reference_refmod"] = req.reference_refmod
+            meta = AssetMeta(
+                id=asset_id, kind=JobKind.video if is_video else JobKind.image, created_at=datetime.now(UTC), job_id=job.id,
+                parent_id=req.parent_id, source_asset_id=anchor_id,
+                user_prompt=req.prompt, enhanced_prompt=r.enhanced_prompt, enhance_enabled=req.enhance,
+                system_prompt_hash=sys_hash,
+                llm={"temperature": req.llm_temperature or s.llm_temperature, "seed": r.llm_seed, "attempts": attempts},
+                workflow=wf_info, params=params, timings=timings, file=f"{asset_id}.{ext}", thumbnail=thumb_name, tags=tags,
+            )
+            (media / f"{asset_id}.json").write_text(meta.model_dump_json(indent=2), encoding="utf8")
+            await self.d.db.insert_asset(meta)
+            r.asset_ids.append(asset_id)
+            self.d.bus.publish_global("asset", meta.model_dump(mode="json"))

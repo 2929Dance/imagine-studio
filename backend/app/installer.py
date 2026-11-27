@@ -1,0 +1,173 @@
+"""Downloads the model files listed in models.json into the models directory, with progress for the setup page."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from pydantic import BaseModel
+
+from .config import Settings
+
+log = logging.getLogger("imagine.installer")
+
+Profile = Literal["sfw", "nsfw"]
+CHUNK = 1 << 20
+
+
+@dataclass
+class Item:
+    dest: str
+    note: str
+    url: str
+    profile: str | None = None
+    civitai: bool = False
+
+
+class ItemStatus(BaseModel):
+    id: str
+    note: str
+    profile: str | None
+    status: Literal["present", "missing", "queued", "downloading", "error"]
+    bytes: int = 0
+    total: int | None = None
+    error: str | None = None
+    needs_token: bool = False
+
+
+class SetupStatus(BaseModel):
+    profile: Profile
+    running: bool
+    ready: bool  # every file of the profile is present
+    items: list[ItemStatus]
+
+
+def load_items(manifest: Path) -> list[Item]:
+    items = []
+    for m in json.loads(manifest.read_text(encoding="utf8")):
+        url = m.get("url") or f"https://huggingface.co/{m['repo']}/resolve/main/{m['file']}"
+        items.append(Item(m["dest"], m.get("note", ""), url, m.get("profile"), "civitai.com" in url))
+    return items
+
+
+class Installer:
+    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+        self.settings = settings
+        self.items = load_items(settings.models_manifest)
+        self._transport = transport
+        self._state: dict[str, dict] = {}
+        self._task: asyncio.Task | None = None
+        self._token: str | None = None  # kept in memory only
+
+    @property
+    def _profile_file(self) -> Path:
+        return self.settings.data_dir / "setup.json"
+
+    def profile(self) -> Profile:
+        try:
+            p = json.loads(self._profile_file.read_text(encoding="utf8")).get("profile")
+        except (OSError, ValueError):
+            p = None
+        if p in ("sfw", "nsfw"):
+            return p
+        # an existing install keeps the profile it was set up with
+        return "nsfw" if any((self.settings.models_dir / i.dest).exists() for i in self.items if i.profile == "nsfw") else "sfw"
+
+    def _path(self, item: Item) -> Path:
+        return self.settings.models_dir / item.dest
+
+    def status(self, profile: Profile | None = None) -> SetupStatus:
+        profile = profile or self.profile()
+        out = []
+        for i in self.items:
+            if i.profile and i.profile != profile:
+                continue
+            st = self._state.get(i.dest, {})
+            present = self._path(i).exists()
+            out.append(ItemStatus(
+                id=i.dest, note=i.note, profile=i.profile,
+                status="present" if present else st.get("status", "missing"),
+                bytes=st.get("bytes", 0), total=st.get("total"), error=None if present else st.get("error"),
+                needs_token=i.civitai and not present and not self._token_for(i),
+            ))
+        return SetupStatus(profile=profile, running=self.running, ready=all(x.status == "present" for x in out), items=out)
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    def _token_for(self, item: Item) -> str | None:
+        return self._token or os.environ.get("CIVITAI_TOKEN") if item.civitai else os.environ.get("HF_TOKEN")
+
+    def start(self, profile: Profile, civitai_token: str | None = None) -> None:
+        if self.running:
+            raise RuntimeError("a download is already running")
+        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
+        self._profile_file.write_text(json.dumps({"profile": profile}), encoding="utf8")
+        if civitai_token and civitai_token.strip():
+            self._token = civitai_token.strip()
+        todo = [i for i in self.items if (not i.profile or i.profile == profile) and not self._path(i).exists()]
+        for i in todo:
+            self._state[i.dest] = {"status": "queued"}
+        self._task = asyncio.create_task(self._run(todo))
+
+    async def cancel(self) -> None:
+        if self.running:
+            self._task.cancel()
+            await asyncio.gather(self._task, return_exceptions=True)
+        for st in self._state.values():
+            if st.get("status") in ("queued", "downloading"):
+                st["status"] = "missing"
+
+    async def _run(self, todo: list[Item]) -> None:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=httpx.Timeout(30, read=None), transport=self._transport) as client:
+            for item in todo:
+                st = self._state[item.dest]
+                if item.civitai and not self._token_for(item):
+                    st.update(status="error", error="needs a Civitai API token")
+                    continue
+                try:
+                    st.update(status="downloading", error=None)
+                    await self._download(client, item, st)
+                    st.update(status="present")
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:  # keep going so one bad file does not block the rest
+                    log.warning("download of %s failed: %s", item.dest, e)
+                    st.update(status="error", error=str(e) or type(e).__name__)
+
+    async def _download(self, client: httpx.AsyncClient, item: Item, st: dict) -> None:
+        dest = self._path(item)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        have = part.stat().st_size if part.exists() else 0
+        headers = {}
+        if token := self._token_for(item):
+            headers["Authorization"] = f"Bearer {token}"
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        async with client.stream("GET", item.url, headers=headers) as r:
+            if r.status_code in (401, 403):
+                raise RuntimeError("access denied" + (" - check the Civitai API token" if item.civitai else " (gated repo? set HF_TOKEN)"))
+            if r.status_code == 416:  # the partial file is already complete
+                part.replace(dest)
+                return
+            r.raise_for_status()
+            resumed = r.status_code == 206
+            if not resumed:
+                have = 0
+            length = int(r.headers.get("content-length", 0)) or None
+            st.update(bytes=have, total=have + length if length else None)
+            with part.open("ab" if resumed else "wb") as f:
+                async for chunk in r.aiter_bytes(CHUNK):
+                    f.write(chunk)
+                    st["bytes"] += len(chunk)
+        if st.get("total") and st["bytes"] < st["total"]:
+            raise RuntimeError("download was cut short; run it again to resume")
+        part.replace(dest)

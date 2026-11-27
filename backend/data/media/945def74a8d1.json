@@ -1,0 +1,46 @@
+{
+  "id": "945def74a8d1",
+  "kind": "video",
+  "created_at": "2026-11-27T09:33:53.830083Z",
+  "job_id": "69877e2f5d4e",
+  "parent_id": null,
+  "source_asset_id": "702b93b2e9b4",
+  "user_prompt": "snowflakes drift past the lanterns as the steam curls up",
+  "enhanced_prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Cinematic, medium shot, static composition. The scene begins with the first-frame image where several traditional red lanterns hang in a dimly lit alleyway. As the video progresses, a soft, steady flurry of white snowflakes drifts slowly and vertically across the frame, passing in front of the warm, glowing lanterns. Thick, white steam curls upward in undulating ribbons from the ground and unseen heat sources, swirling slowly and blending with the falling snow. The warm orange light from the lanterns casts a soft glow on the drifting flakes. The camera remains static, capturing the contrast between the cold winter air and the warm light as the steam continues to rise and dissipate into the dark sky.\n\noverall_soundscape: The distant, muffled sound of wind whistling through a narrow corridor. Soft, rhythmic thuds of snow landing on wooden surfaces and the faint, atmospheric hiss of rising steam. Background music stays clearly audible under any speech: Ambient, ethereal cinematic score with slow-tempo strings and a soft piano melody in a minor key.\n\nnon_diegetic_music: Ambient, ethereal cinematic score with slow-tempo strings and a soft piano melody in a minor key.",
+  "enhance_enabled": true,
+  "rating": 1,
+  "tags": [
+    "city",
+    "night",
+    "winter"
+  ],
+  "system_prompt_hash": "1135b11e3d21e668",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 1224564890,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "h3_refmod_api.json",
+    "sha256": "a60a3493d954bd86"
+  },
+  "params": {
+    "seed": 3665269231,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 0.32,
+    "duration": 6.0,
+    "steps": 8,
+    "fps": 24,
+    "frames": 158,
+    "mode": "I2VA",
+    "refmods": [],
+    "upscale": 1.0,
+    "interpolate": 1
+  },
+  "timings": {
+    "enhance_s": 3.33,
+    "render_s": 31.03
+  },
+  "file": "945def74a8d1.mp4",
+  "thumbnail": "945def74a8d1.thumb.png"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "231f812d84f7",
+  "kind": "image",
+  "created_at": "2026-11-27T09:27:57.339767Z",
+  "job_id": "533a2c7148fd",
+  "parent_id": null,
+  "source_asset_id": null,
+  "user_prompt": "a ramen stall in a rainy neon alley at night",
+  "enhanced_prompt": "A cinematic, wide-angle shot of a traditional Japanese ramen stall tucked into a narrow, rain-slicked alleyway in Shinjuku. The ground is composed of dark, reflective asphalt and cobblestones, mirroring the vibrant neon signage. The atmosphere is thick with volumetric fog and a light drizzle of rain.\n\nThe stall is constructed from weathered light-colored cedar wood and topped with a corrugated plastic awning. A singular, warm-toned incandescent bulb hangs from the ceiling, casting a golden glow over a polished wooden counter. On the counter, three steaming bowls of ramen with glossy pork broth, bright orange Naruto fish cakes, and deep green scallions are positioned next to porcelain spoons.\n\nIn the background, towering neon signs in electric blue and magenta cast vivid streaks of color across the wet surfaces. A vertical wooden sign hangs beside the stall with the hand-painted white text \"匠の麺 - Master Ramen\" written in bold, traditional calligraphy. \n\nThe lighting is a high-contrast interplay between the cozy, warm amber of the stall and the cold, futuristic cyan and violet of the surrounding cityscape. Tiny droplets of water cling to the surface of the wooden counter, and wisps of white steam rise vertically from the bowls, backlit by the neon glow. 8k resolution, photorealistic, shot on 35mm lens, deep depth of field.",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [
+    "city",
+    "neon",
+    "night"
+  ],
+  "system_prompt_hash": "72fb10623c0f4275",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 522151197,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "moss_image_api.json",
+    "sha256": "0737bec425534657"
+  },
+  "params": {
+    "seed": 2675031948,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 1.0
+  },
+  "timings": {
+    "enhance_s": 3.75,
+    "render_s": 10.5
+  },
+  "file": "231f812d84f7.png",
+  "thumbnail": null
+}
