@@ -39,6 +39,7 @@ class ItemStatus(BaseModel):
     total: int | None = None
     error: str | None = None
     needs_token: bool = False
+    url: str = ""
 
 
 class SetupStatus(BaseModel):
@@ -91,7 +92,7 @@ class Installer:
             st = self._state.get(i.dest, {})
             present = self._path(i).exists()
             out.append(ItemStatus(
-                id=i.dest, note=i.note, profile=i.profile,
+                id=i.dest, note=i.note, profile=i.profile, url=i.url,
                 status="present" if present else st.get("status", "missing"),
                 bytes=st.get("bytes", 0), total=st.get("total"), error=None if present else st.get("error"),
                 needs_token=i.civitai and not present and not self._token_for(i),

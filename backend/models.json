@@ -1,5 +1,5 @@
 [
-  { "repo": "unsloth/gemma-4-31B-it-GGUF", "file": "gemma-4-31B-it-UD-IQ2_M.gguf", "dest": "gemma-4-31B-it-UD-IQ2_M.gguf", "note": "prompt enhancement / tagging LLM (10.8 GB)" },
+  { "repo": "unsloth/gemma-4-31B-it-GGUF", "file": "gemma-4-31B-it-UD-IQ2_M.gguf", "dest": "gemma-4-31B-it-UD-IQ2_M.gguf", "note": "Prompt enhancement / tagging LLM (10.8 GB)" },
 
   { "repo": "Comfy-Org/MOSS-Image", "file": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "dest": "text_encoders/qwen3.5_9b_w4a8_gptq.safetensors", "note": "Moss Image text encoder (7.3 GB)" },
   { "repo": "Comfy-Org/MOSS-Image", "file": "vae/flux2-vae_small.safetensors", "dest": "vae/flux2-vae_small.safetensors", "note": "Moss Image VAE (0.25 GB)" },
@@ -10,13 +10,13 @@
   { "repo": "t8star/Taeh3-Comfy", "file": "models/vae_approx/taeh3_2d_kijai.safetensors", "dest": "vae_approx/taeh3.safetensors", "note": "H3 live preview decoder (10 MB)" },
   { "repo": "xmarre/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-ComfyUI", "file": "MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "dest": "diffusion_models/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "note": "H3 diffusion model (21 GB)" },
 
-  { "repo": "lightx2v/Minimax-h3-Turbo", "file": "minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "note": "H3 Turbo1 LoRA, strength 1.1 (2 GB)" },
-  { "repo": "t8star/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert", "file": "minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "note": "H3 Turbo2 LoRA, strength 0.7" },
-  { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3478361?fileId=3384137", "dest": "loras/M3_Unlocked_V3.1_B.safetensors", "note": "H3 Theme LoRA (MiniMax H3 NSFW Unlocked V3.1 B), strength 0.65 (0.6 GB; needs CIVITAI_TOKEN)" },
-  { "profile": "nsfw", "repo": "RunningHubAI/rh-h3-lora-2097509723998736385", "file": "BoobSlider_V2.safetensors", "dest": "loras/BoobSlider_V2.safetensors", "note": "H3 Adjustment LoRA (BoobSlider v2.0), strength -1.0 (37 MB)" },
+  { "repo": "lightx2v/Minimax-h3-Turbo", "file": "minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "note": "H3 Turbo1 LoRA (2 GB)" },
+  { "repo": "t8star/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert", "file": "minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "note": "H3 Turbo2 LoRA" },
+  { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3478361?fileId=3384137", "dest": "loras/M3_Unlocked_V3.1_B.safetensors", "note": "H3 Theme LoRA: MiniMax H3 NSFW Unlocked V3.1 B (0.6 GB; needs CIVITAI_TOKEN)" },
+  { "profile": "nsfw", "repo": "RunningHubAI/rh-h3-lora-2097509723998736385", "file": "BoobSlider_V2.safetensors", "dest": "loras/BoobSlider_V2.safetensors", "note": "H3 Adjustment LoRA: BoobSlider v2.0 (37 MB)" },
   { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3486581?fileId=3394729", "dest": "diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "note": "Moss Image base model, Moody Moss Mix V6.0 (4.9 GB; needs CIVITAI_TOKEN)" },
   { "profile": "sfw", "repo": "Comfy-Org/MOSS-Image", "file": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "dest": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "note": "Moss Image base model, stock SFT (5.4 GB)" },
-  { "repo": "akhaliq/MOSS-Image-Edit-HQ", "file": "armV5-moss-edit-lora.safetensors", "dest": "loras/moss_edit_hq_armV5.safetensors", "note": "edit LoRA 'hq' (default)" },
-  { "repo": "7err4/MOSS-Image-CharRef", "file": "moss_image_charref_v2.safetensors", "dest": "loras/moss_image_charref_v2.safetensors", "note": "character-reference LoRA" },
+  { "repo": "akhaliq/MOSS-Image-Edit-HQ", "file": "armV5-moss-edit-lora.safetensors", "dest": "loras/moss_edit_hq_armV5.safetensors", "note": "Edit LoRA 'hq' (default)" },
+  { "repo": "7err4/MOSS-Image-CharRef", "file": "moss_image_charref_v2.safetensors", "dest": "loras/moss_image_charref_v2.safetensors", "note": "Character-reference LoRA" },
   { "repo": "Comfy-Org/Frame-Interpolation", "file": "frame_interpolation/rife_v4.26.safetensors", "dest": "frame_interpolation/rife_v4.26.safetensors", "note": "RIFE frame interpolation (23 MB)" }
 ]

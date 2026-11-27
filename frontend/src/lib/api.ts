@@ -69,6 +69,7 @@ export interface SetupItem {
   total: number | null
   error: string | null
   needs_token: boolean
+  url: string
 }
 export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
 

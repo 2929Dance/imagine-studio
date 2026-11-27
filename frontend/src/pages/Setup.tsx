@@ -5,11 +5,11 @@ import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
 
 const label = (i: SetupItem) => {
-  if (i.status === 'present') return '✓ installed'
+  if (i.status === 'present') return '✓ Installed'
   if (i.status === 'downloading') return i.total ? `${Math.floor((i.bytes / i.total) * 100)}% · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
-  if (i.status === 'queued') return 'queued'
-  if (i.status === 'error') return i.error ?? 'failed'
-  return i.needs_token ? 'needs Civitai token' : 'missing'
+  if (i.status === 'queued') return 'Queued'
+  if (i.status === 'error') return i.error ?? 'Failed'
+  return i.needs_token ? 'Needs Civitai token' : 'Missing'
 }
 
 export function Setup({ onDone }: { onDone: () => void }) {
@@ -17,6 +17,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [profile, setProfile] = useState<SetupProfile | null>(null)
   const [token, setToken] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
 
   const refresh = useCallback((p?: SetupProfile) => api.setup(p).then((s) => { setSt(s); return s }).catch((e) => { setError((e as Error).message); return null }), [])
 
@@ -56,11 +57,20 @@ export function Setup({ onDone }: { onDone: () => void }) {
       )}
       <ul className="setup-items">
         {st?.items.map((i) => (
-          <li key={i.id} className={i.status}>
-            <div className="setup-row">
+          <li key={i.id} className={`${i.status}${open === i.id ? ' open' : ''}`}>
+            <div className="setup-row" role="button" tabIndex={0} title="Show where to get this file manually"
+              onClick={() => setOpen(open === i.id ? null : i.id)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === i.id ? null : i.id) } }}>
               <span className="setup-name" title={i.id}>{i.note || i.id}</span>
               <span className={i.status === 'error' || i.needs_token ? 'error' : 'hint'}>{label(i)}</span>
             </div>
+            {open === i.id && (
+              <dl className="setup-detail">
+                <dt>File name</dt><dd><code>{i.id.split('/').pop()}</code></dd>
+                <dt>Folder</dt><dd><code>backend/models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
+                <dt>URL</dt><dd><a href={i.url} target="_blank" rel="noreferrer">{i.url}</a></dd>
+              </dl>
+            )}
             {i.status === 'downloading' && <progress value={i.total ? i.bytes / i.total : undefined} max={1} />}
           </li>
         ))}
