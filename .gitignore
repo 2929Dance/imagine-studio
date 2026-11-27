@@ -21,6 +21,7 @@ dist/
 # Secrets, partial downloads, OS and editor files
 .env
 .env.*
+.listen
 *.part
 .DS_Store
 Thumbs.db

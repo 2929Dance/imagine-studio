@@ -1,13 +1,17 @@
 # Starts llama-server, ComfyUI, the backend API and the Vite frontend (http://127.0.0.1:5173); skips any that already answer on their port.
-# Usage: scripts\start.ps1 [-Model <gguf filename in backend\models>] [-Daemon] [-Stop]
+# Usage: scripts\start.ps1 [-Model <gguf filename in backend\models>] [-ListenAll] [-Daemon] [-Stop]
 #   default: stays in the terminal streaming logs; Ctrl+C stops what it started.  -Daemon: start detached and return.
+#   -ListenAll: serve the web UI on 0.0.0.0 (e.g. for Tailscale/LAN); the API, ComfyUI and llama.cpp stay on 127.0.0.1 behind the UI's proxy.
 param(
     [string]$Model = 'gemma-4-31B-it-UD-IQ2_M.gguf',
+    [switch]$ListenAll,
     [switch]$Daemon,
     [switch]$Stop
 )
 $ErrorActionPreference = 'Stop'
+$uiHost = '127.0.0.1'
 $root = Split-Path -Parent $PSScriptRoot
+if ($ListenAll -or (Test-Path (Join-Path $root '.listen'))) { $env:IMAGINE_LISTEN_ALL = '1'; $uiHost = '0.0.0.0' }
 $logs = Join-Path $root 'engines\logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
 
@@ -26,7 +30,7 @@ $services = @(
        Args = @('run', '--link-mode=copy', 'uvicorn', 'app.main:app', '--port', '8000') },
     @{ Name = 'frontend'; Port = 5173; Dir = Join-Path $root 'frontend'
        Exe = if (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { 'C:\Program Files\nodejs\node.exe' }
-       Args = @('node_modules\vite\bin\vite.js', '--host', '127.0.0.1', '--port', '5173', '--strictPort') }
+       Args = @('node_modules\vite\bin\vite.js', '--host', $uiHost, '--port', '5173', '--strictPort') }
 )
 
 function Get-Listener($port) {

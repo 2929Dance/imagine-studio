@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 # Starts llama-server, ComfyUI, the backend API and the Vite frontend (http://127.0.0.1:5173); skips any that already answer on their port.
-# Usage: scripts/start.sh [--model <gguf filename in backend/models>] [--daemon] [--stop]
+# Usage: scripts/start.sh [--model <gguf filename in backend/models>] [--listen-all] [--daemon] [--stop]
 #   default: stays in the terminal streaming logs; Ctrl+C stops what it started.  --daemon: start detached and return.
+#   --listen-all: serve the web UI on 0.0.0.0 (e.g. for Tailscale/LAN); the API, ComfyUI and llama.cpp stay on 127.0.0.1 behind the UI's proxy.
 set -euo pipefail
 
-MODEL='gemma-4-31B-it-UD-IQ2_M.gguf' DAEMON=0 STOP=0
+MODEL='gemma-4-31B-it-UD-IQ2_M.gguf' DAEMON=0 STOP=0 UI_HOST=127.0.0.1
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) MODEL="$2"; shift ;;
+    --listen-all) UI_HOST=0.0.0.0; export IMAGINE_LISTEN_ALL=1 ;;
     --daemon) DAEMON=1 ;;
     --stop) STOP=1 ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$ROOT/.listen" ]; then UI_HOST=0.0.0.0; export IMAGINE_LISTEN_ALL=1; fi
 LOGS="$ROOT/engines/logs"
 PIDS="$ROOT/engines/pids"
 mkdir -p "$LOGS" "$PIDS"
@@ -27,7 +30,7 @@ SERVICES=(
   "llama|8080|$ROOT|$ROOT/engines/llama.cpp/llama-server -m $ROOT/backend/models/$MODEL -ngl 999 -fa on -c 4096 -np 1 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 -t 8 -tb 16 --jinja --reasoning off --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0 --repeat-penalty 1.0 -n 1400 --no-context-shift --host 127.0.0.1 --port 8080"
   "comfy|8188|$ROOT/engines/ComfyUI|$ROOT/engines/ComfyUI/.venv/bin/python main.py --port 8188 --listen 127.0.0.1 --disable-auto-launch --preview-method auto"
   "backend|8000|$ROOT/backend|uv run --link-mode=copy uvicorn app.main:app --port 8000"
-  "frontend|5173|$ROOT/frontend|node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort"
+  "frontend|5173|$ROOT/frontend|node node_modules/vite/bin/vite.js --host $UI_HOST --port 5173 --strictPort"
 )
 
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
