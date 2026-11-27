@@ -89,63 +89,18 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
 
   useEffect(() => { if (clips.length && active >= clips.length - 3) more() }, [active, clips.length, more])
 
-  // Short eased scroll to a clip; the browser's own smooth scrolling is too slow for quick browsing.
-  const anim = useRef({ raf: 0, target: 0 })
-  const goTo = useCallback((index: number) => {
-    const el = box.current
-    if (!el) return
-    const last = Math.max(0, el.children.length - 1)
-    const target = Math.min(last, Math.max(0, index))
-    const from = el.scrollTop
-    const to = target * el.clientHeight
-    cancelAnimationFrame(anim.current.raf)
-    anim.current.target = target
-    if (from === to) return
-    const start = performance.now()
-    const dur = 220
-    el.style.scrollSnapType = 'none'
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / dur)
-      el.scrollTop = from + (to - from) * (1 - Math.pow(1 - t, 3))
-      if (t < 1) anim.current.raf = requestAnimationFrame(step)
-      else { el.style.scrollSnapType = ''; anim.current.raf = 0 }
-    }
-    anim.current.raf = requestAnimationFrame(step)
-  }, [])
-  const activeRef = useRef(active)
-  activeRef.current = active
-  const step = useCallback((d: number) => goTo((anim.current.raf ? anim.current.target : activeRef.current) + d), [goTo])
-
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      const el = box.current
+      if (!el) return
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowDown' || e.key === 'j') step(1)
-      else if (e.key === 'ArrowUp' || e.key === 'k') step(-1)
+      else if (e.key === 'ArrowDown' || e.key === 'j') el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })
+      else if (e.key === 'ArrowUp' || e.key === 'k') el.scrollBy({ top: -el.clientHeight, behavior: 'smooth' })
       else if (e.key === 'm') setMuted((m) => !m)
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [onClose, step])
-
-  // one wheel gesture = one clip; trackpad inertia is ignored until it dies down
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    let lock = 0
-    let lastWheel = 0
-    const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return
-      e.preventDefault()
-      const now = performance.now()
-      const idle = now - lastWheel > 100
-      lastWheel = now
-      if (!idle || now < lock || Math.abs(e.deltaY) < 4) return
-      lock = now + 240
-      step(e.deltaY > 0 ? 1 : -1)
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    return () => el.removeEventListener('wheel', wheel)
-  }, [step, clips.length > 0])
+  }, [onClose])
 
   return (
     <div className="reel">
@@ -168,7 +123,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
             const i = Math.max(0, active - 2) + k
             return (
               <button key={`${a.id}-${i}`} type="button" className={i === active ? 'cur' : i < active ? 'seen' : ''}
-                onClick={() => goTo(i)}>
+                onClick={() => box.current?.children[i]?.scrollIntoView({ behavior: 'smooth' })}>
                 <img src={thumbUrl(a.id)} alt="" />
               </button>
             )
