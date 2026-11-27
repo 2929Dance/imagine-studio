@@ -5,7 +5,7 @@ import { refmodLabel } from '../lib/presets'
 
 const BATCH = 20
 
-function Clip({ a, active, muted, onOpen, onTag }: { a: Asset; active: boolean; muted: boolean; onOpen: () => void; onTag: (t: string) => void }) {
+function Clip({ a, active, near, muted, onOpen, onTag }: { a: Asset; active: boolean; near: boolean; muted: boolean; onOpen: () => void; onTag: (t: string) => void }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
   const rate = (r: -1 | 1) => {
@@ -27,8 +27,8 @@ function Clip({ a, active, muted, onOpen, onTag }: { a: Asset; active: boolean; 
   }, [active])
   return (
     <section className="reel-item" data-id={a.id}>
-      <video ref={ref} src={active ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop playsInline muted={muted}
-        preload="none" onClick={() => setShowInfo((s) => !s)} />
+      <video ref={ref} src={near ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop playsInline muted={muted}
+        preload={near ? 'auto' : 'none'} onClick={() => setShowInfo((s) => !s)} />
       <div className="reel-rate">
         <button type="button" className={rating === 1 ? 'on' : ''} title="Like" onClick={() => rate(1)}>👍</button>
         <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(-1)}>👎</button>
@@ -78,15 +78,14 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     setFilter({ tag: t })
   }
 
+  // switch as soon as a clip is more than half in view instead of waiting for the momentum scroll to settle
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) setActive(Array.from(el.children).indexOf(e.target))
-    }, { root: el, threshold: 0.6 })
-    Array.from(el.children).forEach((c) => io.observe(c))
-    return () => io.disconnect()
-  }, [clips.length])
+    const onScroll = () => setActive(Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / el.clientHeight))))
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => { if (clips.length && active >= clips.length - 3) more() }, [active, clips.length, more])
 
@@ -160,7 +159,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
       </div>
       <div className="reel-scroll" ref={box}>
         {clips.map((a, i) => (
-          <Clip key={`${a.id}-${i}`} a={a} active={i === active} muted={muted} onOpen={() => onOpen(a.id)} onTag={jumpToTag} />
+          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} onOpen={() => onOpen(a.id)} onTag={jumpToTag} />
         ))}
       </div>
       {clips.length > 0 && (
