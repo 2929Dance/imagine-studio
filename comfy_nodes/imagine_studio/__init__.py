@@ -1,4 +1,7 @@
-"""Small ComfyUI nodes used by the Imagine Studio workflows."""
+"""Small ComfyUI nodes used by the Imagine Studio workflows.
+
+Licensed under GPL-3.0 (see LICENSE in this folder) because it links against ComfyUI.
+"""
 import comfy.model_management as mm
 
 

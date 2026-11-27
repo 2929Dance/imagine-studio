@@ -193,3 +193,7 @@ cd backend;  uv run python tools/demo.py           # generates the demo gallery 
 ```
 
 `backend/data`, `backend/models` and `engines` are git-ignored.
+
+## License
+
+The code in this repository is [MIT](LICENSE), except [comfy_nodes/imagine_studio](comfy_nodes/imagine_studio), a ComfyUI custom node that links against ComfyUI and is [GPL-3.0](comfy_nodes/imagine_studio/LICENSE). ComfyUI, llama.cpp and the models are separate projects that the setup scripts and the setup page download on demand. They are not included here and keep their own licenses, so check the terms of each model (for example the Civitai ones) before redistributing outputs.

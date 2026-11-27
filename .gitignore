@@ -1,9 +1,28 @@
-models/
-development/
-engines/
-backend/data/__pycache__/
-*.pyc
+# Large downloads and local state
+/engines/
+/development/
+/backend/models/
+/backend/data/
+/data/
+
+# Python
+__pycache__/
+*.py[cod]
 .venv/
 .pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets, partial downloads, OS and editor files
 .env
+.env.*
 *.part
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
