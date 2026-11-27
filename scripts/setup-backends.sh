@@ -2,16 +2,15 @@
 # Idempotent setup of the ComfyUI and llama.cpp backends under <repo>/engines (Linux counterpart of setup-backends.ps1).
 #
 # Safe to re-run: existing clones, venvs and builds are reused. An existing ComfyUI checkout is NOT moved unless
-# --update is given. llama.cpp is built from source with CUDA at the tag given by --llama-tag (no official CUDA
-# binaries exist for Linux).
+# --update is given. llama.cpp is installed from the prebuilt Ubuntu CUDA release at the tag given by --llama-tag.
 #
 # Usage: scripts/setup-backends.sh [--update] [--verify] [--skip-comfy] [--skip-llama] [--skip-app]
-#                                  [--llama-tag b12359|latest] [--torch-index cu130] [--cuda-arch 120]
-# Needs: git, uv, and for llama.cpp cmake, a C++ toolchain and the CUDA toolkit (nvcc).
+#                                  [--llama-tag b12359|latest] [--llama-cuda 13.5] [--torch-index cu130]
+# Needs: git, uv, curl, tar and python3.
 set -euo pipefail
 
 UPDATE=0 VERIFY=0 SKIP_COMFY=0 SKIP_LLAMA=0 SKIP_APP=0
-LLAMA_TAG=b12359 TORCH_INDEX=cu130 CUDA_ARCH=native
+LLAMA_TAG=b12359 LLAMA_CUDA=13.5 TORCH_INDEX=cu130
 while [ $# -gt 0 ]; do
   case "$1" in
     --update) UPDATE=1 ;;
@@ -21,7 +20,7 @@ while [ $# -gt 0 ]; do
     --skip-app) SKIP_APP=1 ;;
     --llama-tag) LLAMA_TAG="$2"; shift ;;
     --torch-index) TORCH_INDEX="$2"; shift ;;
-    --cuda-arch) CUDA_ARCH="$2"; shift ;;
+    --llama-cuda) LLAMA_CUDA="$2"; shift ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -32,7 +31,6 @@ export UV_LINK_MODE=copy
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENGINES="$ROOT/engines"
 COMFY_DIR="$ENGINES/ComfyUI"
-LLAMA_SRC="$ENGINES/llama.cpp-src"
 LLAMA_DIR="$ENGINES/llama.cpp"
 MODELS_DIR="$ROOT/backend/models"
 WORKFLOW_DIR="$ROOT/backend/comfy_workflows"
@@ -131,29 +129,30 @@ fi
 
 if [ "$SKIP_LLAMA" = 0 ]; then
   step 'llama.cpp'
-  need cmake
-  command -v nvcc >/dev/null 2>&1 || warn 'nvcc not found; the CUDA build will fail without the CUDA toolkit'
   tag="$LLAMA_TAG"
   if [ "$tag" = latest ]; then tag="$(latest_tag ggml-org/llama.cpp)"; [ -n "$tag" ] || { echo 'could not resolve the latest llama.cpp release' >&2; exit 1; }; fi
-  want="$tag cuda-arch-$CUDA_ARCH"
+  want="$tag cuda-$LLAMA_CUDA"
   have=""; [ -f "$LLAMA_DIR/.installed" ] && have="$(cat "$LLAMA_DIR/.installed")"
   if [ -x "$LLAMA_DIR/llama-server" ] && [ "$have" = "$want" ]; then
-    info "llama-server $want already built"
+    info "llama-server $want already installed"
   else
-    info "building llama.cpp $want (a few minutes)"
-    if [ ! -d "$LLAMA_SRC/.git" ]; then git clone https://github.com/ggml-org/llama.cpp "$LLAMA_SRC"; fi
-    git -C "$LLAMA_SRC" fetch --tags --force --quiet
-    git -C "$LLAMA_SRC" checkout --quiet "$tag"
-    cmake -S "$LLAMA_SRC" -B "$LLAMA_SRC/build" -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCH" -DLLAMA_CURL=OFF
-    cmake --build "$LLAMA_SRC/build" --config Release -j "$(nproc)" --target llama-server
-    rm -rf "$LLAMA_DIR"; mkdir -p "$LLAMA_DIR"
-    cp "$LLAMA_SRC"/build/bin/llama-server "$LLAMA_DIR/"
-    cp "$LLAMA_SRC"/build/bin/*.so* "$LLAMA_DIR/" 2>/dev/null || true
+    info "installing llama.cpp $want"
+    dl="$(mktemp -d)"
+    base="https://github.com/ggml-org/llama.cpp/releases/download/$tag"
+    for f in "llama-$tag-bin-ubuntu-cuda-$LLAMA_CUDA-x64.tar.gz" "cudart-llama-$tag-bin-ubuntu-cuda-$LLAMA_CUDA-x64.tar.gz"; do
+      info "downloading $f"
+      curl -fL --retry 3 "$base/$f" -o "$dl/$f"
+      mkdir -p "$dl/extract"; tar -xzf "$dl/$f" -C "$dl/extract"
+    done
+    inner="$(find "$dl/extract" -name llama-server -type f | head -n1)"
+    [ -n "$inner" ] || { echo 'llama-server not found in the release archive' >&2; exit 1; }
+    # Swap into place only after everything downloaded and extracted.
+    rm -rf "$LLAMA_DIR"; mv "$(dirname "$inner")" "$LLAMA_DIR"
+    chmod +x "$LLAMA_DIR/llama-server"
     echo "$want" > "$LLAMA_DIR/.installed"
+    rm -rf "$dl"
   fi
 fi
-
 if [ "$SKIP_APP" = 0 ]; then
   step 'Backend and frontend dependencies'
   (cd "$ROOT/backend" && uv sync)
