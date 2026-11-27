@@ -5,9 +5,9 @@ import { refmodLabel } from '../lib/presets'
 
 const BATCH = 20
 
-function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onEnded, onOpen, onTag }: {
+function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute, onEnded, onOpen, onTag }: {
   a: Asset; active: boolean; near: boolean; muted: boolean; autoplay: boolean
-  onToggleAutoplay: () => void; onEnded: () => void; onOpen: () => void; onTag: (t: string) => void
+  onToggleAutoplay: () => void; onToggleMute: () => void; onEnded: () => void; onOpen: () => void; onTag: (t: string) => void
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
@@ -37,6 +37,7 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onEnded, onO
         <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(-1)}>👎</button>
         <button type="button" className={autoplay ? 'on' : ''} title={autoplay ? 'Autoplay on: moves to the next video when this one ends' : 'Autoplay off: videos loop'}
           aria-pressed={autoplay} onClick={onToggleAutoplay}>⏭</button>
+        <button type="button" title={muted ? 'Unmute (m)' : 'Mute (m)'} aria-pressed={muted} onClick={onToggleMute}>{muted ? '🔇' : '🔊'}</button>
       </div>
       <div className={`reel-caption${showInfo ? ' shown' : ''}`}>
         <div className="reel-text">
@@ -117,11 +118,10 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
           <button type="button" className="ghost" title="Show all videos"
             onClick={() => { setClips([]); setActive(0); setLoaded(false); setFilter({}) }}>{tag ? `#${tag}` : refmodLabel(character ?? '')} ✕</button>
         )}
-        <button type="button" className="ghost" onClick={() => setMuted(!muted)}>{muted ? '🔇 Muted' : '🔊 Sound'}</button>
       </div>
       <div className="reel-scroll" ref={box}>
         {clips.map((a, i) => (
-          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay}
+          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay} onToggleMute={() => setMuted((m) => !m)}
             onEnded={() => {
               const el = box.current
               if (el && i < clips.length - 1) el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })
