@@ -37,6 +37,11 @@ from .schemas import (
 from .worker import Deps, Worker, starts_from_image
 
 
+class SetupStart(BaseModel):
+    profile: Profile
+    civitai_token: str | None = None
+
+
 def create_app(settings: Settings | None = None, comfy=None, llm=None, installer: Installer | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -81,10 +86,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     # ------------------------------------------------------------ model setup
     inst = installer or Installer(settings)
-
-    class SetupStart(BaseModel):
-        profile: Profile
-        civitai_token: str | None = None
 
     @app.get("/api/setup", response_model=SetupStatus)
     async def setup_status(profile: Profile | None = None):

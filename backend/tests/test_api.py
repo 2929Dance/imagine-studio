@@ -139,6 +139,17 @@ def ctx(tmp_path, monkeypatch):
         yield c, llm, comfy
 
 
+def test_setup_endpoints_accept_json_body(ctx, monkeypatch):
+    c, _, _ = ctx
+    started = []
+    monkeypatch.setattr("app.installer.Installer.start", lambda self, profile, token: started.append((profile, token)))
+    assert c.get("/api/setup").status_code == 200
+    r = c.post("/api/setup/download", json={"profile": "sfw", "civitai_token": "t"})
+    assert r.status_code == 202, r.text
+    assert started == [("sfw", "t")]
+    assert c.post("/api/setup/download", json={"profile": "bogus"}).status_code == 422
+
+
 def wait(c, job_id, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
