@@ -102,11 +102,11 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     anim.current.target = target
     if (from === to) return
     const start = performance.now()
-    const dur = 160
+    const dur = 220
     el.style.scrollSnapType = 'none'
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / dur)
-      el.scrollTop = from + (to - from) * (1 - (1 - t) * (1 - t))
+      el.scrollTop = from + (to - from) * (1 - Math.pow(1 - t, 3))
       if (t < 1) anim.current.raf = requestAnimationFrame(step)
       else { el.style.scrollSnapType = ''; anim.current.raf = 0 }
     }
@@ -140,7 +140,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
       const idle = now - lastWheel > 100
       lastWheel = now
       if (!idle || now < lock || Math.abs(e.deltaY) < 4) return
-      lock = now + 180
+      lock = now + 240
       step(e.deltaY > 0 ? 1 : -1)
     }
     el.addEventListener('wheel', wheel, { passive: false })
