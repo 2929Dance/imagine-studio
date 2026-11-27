@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
 
@@ -17,6 +17,10 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [profile, setProfile] = useState<SetupProfile | null>(null)
   const [token, setToken] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [restart, setRestart] = useState(false)
+  const wasRunning = useRef(false)
+  const presentAtStart = useRef(0)
+  const present = st?.items.filter((i) => i.status === 'present').length ?? 0
   // undefined = untouched: the first item starts expanded to show that rows can be opened
   const [openId, setOpen] = useState<string | null | undefined>(undefined)
   const open = openId === undefined ? st?.items[0]?.id ?? null : openId
@@ -31,8 +35,15 @@ export function Setup({ onDone }: { onDone: () => void }) {
   }, [st?.running, refresh])
 
   const pick = (p: SetupProfile) => { setProfile(p); refresh(p) }
+  useEffect(() => {
+    const running = !!st?.running
+    if (wasRunning.current && !running && present > presentAtStart.current) setRestart(true)
+    wasRunning.current = running
+  }, [st?.running, present])
   const start = () => {
     setError(null)
+    presentAtStart.current = present
+    setRestart(false)
     api.startSetup(profile ?? 'sfw', token.trim() || null).then(setSt).catch((e) => setError((e as Error).message))
   }
   const cancel = () => api.cancelSetup().then(setSt).catch((e) => setError((e as Error).message))
@@ -78,6 +89,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
         ))}
       </ul>
       {error && <p className="error">{error}</p>}
+      {restart && !st?.running && (
+        <p className="setup-restart"><b>Restart required.</b> Stop and start Imagine Studio again so the new models are loaded.</p>
+      )}
       <div className="setup-actions">
         {st?.running
           ? <button onClick={cancel}>Cancel</button>
