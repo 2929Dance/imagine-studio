@@ -31,6 +31,7 @@ export interface Job {
   progress: number
   error: string | null
   created_at: string
+  finished_at?: string | null
 }
 
 export interface Asset {

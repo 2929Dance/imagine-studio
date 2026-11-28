@@ -95,9 +95,15 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMor
     return () => io.disconnect()
   }, [hasMore, loading, onMore, items.length])
 
-  // new roots that do not exist yet (no source asset); a filter would not apply to them, so they are hidden then
+  // new roots that do not exist yet (no source asset); a filter would not apply to them, so they are hidden then.
+  // A finished job keeps its card until its result is in the list, so the card is swapped for the tile in one step.
+  const have = new Set<string>()
+  const collect = (n: AssetNode) => { have.add(n.id); n.children.forEach(collect) }
+  items.forEach(collect)
+  const awaiting = (j: Job) => j.status === 'done' && Date.now() - Date.parse(j.finished_at ?? '') < 20000
+    && j.renders.some((r) => r.asset_ids.length > 0) && !j.renders.some((r) => r.asset_ids.some((id) => have.has(id)))
   const upcoming = filtered ? [] : jobs
-    .filter((j) => (j.status === 'queued' || j.status === 'running') && !j.request.source_asset_id && !j.request.post_of)
+    .filter((j) => !j.request.source_asset_id && !j.request.post_of && (j.status === 'queued' || j.status === 'running' || awaiting(j)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   const sections: { key: string; label: string; full: string; tiles: AssetNode[] }[] = []

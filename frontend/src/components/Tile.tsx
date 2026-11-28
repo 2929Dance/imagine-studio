@@ -11,13 +11,14 @@ const ratio = (j: Job) => {
 /** Stand-in for a new root (a job with no source) until its first result exists. */
 export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; onOpen: (j: Job) => void }) {
   const running = job.status === 'running'
+  const done = job.status === 'done'
   return (
-    <button className={`tile placeholder ${running ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}
+    <button className={`tile placeholder ${running || done ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}
       title={job.request.prompt}>
       <span className="ph-kind">{job.request.kind}</span>
       <span className="ph-prompt">{job.request.prompt || '(no prompt)'}</span>
-      <span className="ph-state">{running ? `${job.stage} ${Math.round(pct * 100)}%` : 'Queued'}</span>
-      {running && <span className="ph-bar"><span style={{ width: `${Math.round(pct * 100)}%` }} /></span>}
+      <span className="ph-state">{done ? 'Finishing…' : running ? `${job.stage} ${Math.round(pct * 100)}%` : 'Queued'}</span>
+      {(running || done) && <span className="ph-bar"><span style={{ width: `${done ? 100 : Math.round(pct * 100)}%` }} /></span>}
     </button>
   )
 }
