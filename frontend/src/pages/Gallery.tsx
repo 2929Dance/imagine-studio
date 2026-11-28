@@ -109,6 +109,12 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMor
     s.tiles.push(a)
   }
 
+  const now = Date.now()
+  if (upcoming.length && sections[0]?.key !== dayKey(now)) {
+    sections.unshift({ key: dayKey(now), label: dayLabel(now), full: new Date(now).toLocaleDateString(undefined, { dateStyle: 'full' }), tiles: [] })
+  }
+  const placeholders = (key: string) => (key === dayKey(now) ? upcoming : [])
+
   return (
     <div style={{ '--card': `${size}px` } as React.CSSProperties}>
       <div className="gallery-tools">
@@ -137,17 +143,11 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMor
         </label>
       </div>
       {!items.length && !upcoming.length && !loading && (<p className="hint empty">{flatMode ? 'Nothing matches this filter.' : 'Nothing yet. Write a prompt below to generate.'}</p>)}
-      {upcoming.length > 0 && (
-        <section className="day">
-          <div className="gallery">
-            {upcoming.map((j) => <PlaceholderTile key={j.id} job={j} pct={pct[j.id] ?? j.progress} onOpen={onOpenJob} />)}
-          </div>
-        </section>
-      )}
       {sections.map((s) => (
         <section key={s.key} className="day">
           <h2 title={s.full}>{s.label}</h2>
           <div className="gallery">
+            {placeholders(s.key).map((j) => <PlaceholderTile key={j.id} job={j} pct={pct[j.id] ?? j.progress} onOpen={onOpenJob} />)}
             {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} jobs={jobs} />)}
           </div>
         </section>
