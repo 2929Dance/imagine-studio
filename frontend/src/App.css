@@ -276,6 +276,10 @@ main { flex: 1; overflow-y: auto; padding: 16px; }
   background: var(--panel); border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); font-size: 12px; }
 .tile.placeholder.running { border-style: solid; border-color: color-mix(in srgb, var(--run) 70%, transparent); }
 .tile.placeholder.running .ph-state { color: var(--run); }
+.ph-kind, .ph-prompt, .ph-state { position: relative; }
+.tile .live-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.tile.placeholder .live-preview { opacity: .55; }
+.tile.placeholder:has(.live-preview) :is(.ph-kind, .ph-prompt, .ph-state) { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .ph-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
 .ph-prompt { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); }
 .ph-state { color: var(--accent); }

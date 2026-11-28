@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fileUrl, thumbUrl } from '../lib/api'
 import type { AssetNode, Job } from '../lib/api'
 import { countDescendants, newest, pendingFor } from '../lib/presets'
+import { LivePreview } from './LivePreview'
 
 const ratio = (j: Job) => {
   const m = /^(\d+):(\d+)/.exec((j.request.kind === 'video' ? j.request.video : j.request.image).aspect_ratio)
@@ -15,6 +16,7 @@ export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; o
   return (
     <button className={`tile placeholder ${running || done ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}
       title={job.request.prompt}>
+      {running && <LivePreview job={job} />}
       <span className="ph-kind">{job.request.kind}</span>
       <span className="ph-prompt">{job.request.prompt || '(no prompt)'}</span>
       <span className="ph-state">{done ? 'Finishing…' : running ? `${job.stage} ${Math.round(pct * 100)}%` : 'Queued'}</span>
@@ -40,7 +42,8 @@ export function Tile({ a, onOpen, onOpenJob, selecting, picked, onToggle, previe
     <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open} title={a.user_prompt}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <img src={thumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
-      {live && (last.kind === 'video'
+      {current && <LivePreview job={current} />}
+      {live && !current && (last.kind === 'video'
         ? <video className="hover-preview" src={fileUrl(last.id)} poster={thumbUrl(last.id)} muted loop autoPlay playsInline />
         : last.id !== a.id && <img className="hover-preview" src={thumbUrl(last.id)} alt="" />)}
       {a.kind === 'video' && <span className="badge play">▶</span>}
