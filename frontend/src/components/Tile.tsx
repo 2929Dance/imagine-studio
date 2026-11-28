@@ -14,7 +14,7 @@ export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs 
   const { queued, running } = pendingFor(a, jobs)
   const pending = queued + running
   return (
-    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={() => (selecting ? onToggle(a) : onOpen(a))} title={a.user_prompt}
+    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={() => (selecting ? onToggle(a) : onOpen(last))} title={a.user_prompt}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <img src={thumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
       {live && (last.kind === 'video'
