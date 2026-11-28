@@ -18,7 +18,7 @@ interface Props {
   jobs: Job[]
   onBack: () => void
   onJobsChanged: () => void
-  onAssetsChanged: () => void
+  onAssetsChanged: () => void | Promise<void>
   onRemixToHome: (r: JobCreate) => void
 }
 
@@ -147,9 +147,13 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       setError((e as Error).message)
       return
     }
-    if (a.id === root?.id) onBack()
-    else setSel({ type: 'asset', id: root?.id ?? rootId })
-    onAssetsChanged()
+    if (a.id === root?.id) {
+      await Promise.resolve(onAssetsChanged()).catch(() => {})
+      onBack()
+    } else {
+      setSel({ type: 'asset', id: root?.id ?? rootId })
+      onAssetsChanged()
+    }
   }
   const deleting = confirmDelete ? rows.find((r) => r.node.id === confirmDelete.id)?.node : undefined
   const derivedCount = deleting ? countDescendants(deleting) : 0
