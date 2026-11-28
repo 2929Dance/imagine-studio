@@ -66,13 +66,17 @@ export function countDescendants(n: AssetNode): number {
   return n.children.reduce((s, c) => s + 1 + countDescendants(c), 0)
 }
 
-/** Unfinished jobs that derive from this asset or anything stacked under it. */
-export function pendingFor(n: AssetNode, jobs: Job[]): { queued: number; running: number } {
+/** Unfinished jobs that derive from this asset or anything stacked under it; `progress` is the furthest running one's. */
+export function pendingFor(n: AssetNode, jobs: Job[], pct: Record<string, number> = {}): { queued: number; running: number; progress: number } {
   const ids = new Set<string>()
   const walk = (x: AssetNode) => { ids.add(x.id); x.children.forEach(walk) }
   walk(n)
   const mine = jobs.filter((j) => (j.status === 'queued' || j.status === 'running') && ids.has(j.request.post_of ?? j.request.source_asset_id ?? ''))
-  return { queued: mine.filter((j) => j.status === 'queued').length, running: mine.filter((j) => j.status === 'running').length }
+  const running = mine.filter((j) => j.status === 'running')
+  return {
+    queued: mine.length - running.length, running: running.length,
+    progress: Math.max(0, ...running.map((j) => pct[j.id] ?? j.progress)),
+  }
 }
 
 /** Time of the most recent generation in a stack, derived items included. */

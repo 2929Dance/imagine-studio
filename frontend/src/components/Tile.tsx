@@ -24,14 +24,15 @@ export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; o
 }
 
 /** Gallery card for an asset and, when stacked, a count of what was derived from it. */
-export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs }: {
+export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs, pct }: {
   a: AssetNode; onOpen: (a: AssetNode) => void; selecting: boolean; picked: boolean; onToggle: (a: AssetNode) => void; previewAll: boolean; jobs: Job[]
+  pct: Record<string, number>
 }) {
   const [hover, setHover] = useState(false)
   const n = countDescendants(a)
   const last = newest(a)
   const live = hover || previewAll
-  const { queued, running } = pendingFor(a, jobs)
+  const { queued, running, progress } = pendingFor(a, jobs, pct)
   const pending = queued + running
   return (
     <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={() => (selecting ? onToggle(a) : onOpen(last))} title={a.user_prompt}
@@ -49,6 +50,7 @@ export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs 
           {running ? 'Running' : 'Queued'}{pending > 1 ? ` ×${pending}` : ''}
         </span>
       )}
+      {running > 0 && <span className="ph-bar"><span style={{ width: `${Math.round(progress * 100)}%` }} /></span>}
     </button>
   )
 }

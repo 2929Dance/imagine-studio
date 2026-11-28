@@ -154,7 +154,7 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMor
           <h2 title={s.full}>{s.label}</h2>
           <div className="gallery">
             {placeholders(s.key).map((j) => <PlaceholderTile key={j.id} job={j} pct={pct[j.id] ?? j.progress} onOpen={onOpenJob} />)}
-            {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} jobs={jobs} />)}
+            {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} jobs={jobs} pct={pct} />)}
           </div>
         </section>
       ))}
