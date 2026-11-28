@@ -69,6 +69,12 @@ export default function App() {
     } catch { /* keep the button so the user can retry */ } finally { setLoadingMore(false) }
   }, [items, older, hasMore, loadingMore])
 
+  // older pages are not refetched, so a deleted item (and anything derived from it) is dropped by hand
+  const pruneOlder = useCallback((id: string) => {
+    const prune = (n: AssetNode): AssetNode => ({ ...n, children: n.children.filter((c) => c.id !== id).map(prune) })
+    setOlder((o) => o.filter((n) => n.id !== id).map(prune))
+  }, [])
+
   // items that also appear in the first page (e.g. a re-fetched root) are shown once
   const shown = (() => {
     const ids = new Set(items.map((a) => a.id))
@@ -200,7 +206,7 @@ export default function App() {
           </div>
         </div>
       ) : route ? (
-        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery}
+        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder}
           onRemixToHome={(r) => { setReq(r); setError(null); open(null) }} />
       ) : null}
       {(

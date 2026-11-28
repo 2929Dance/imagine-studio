@@ -19,12 +19,13 @@ interface Props {
   onBack: () => void
   onJobsChanged: () => void
   onAssetsChanged: () => void | Promise<void>
+  onDeleted: (id: string) => void
   onRemixToHome: (r: JobCreate) => void
 }
 
 type Sel = { type: 'asset' | 'job'; id: string }
 
-export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onRemixToHome }: Props) {
+export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onRemixToHome }: Props) {
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
   const removingRoot = useRef(false)
@@ -147,6 +148,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       setError((e as Error).message)
       return
     }
+    onDeleted(a.id)
     if (a.id === root?.id) {
       await Promise.resolve(onAssetsChanged()).catch(() => {})
       onBack()
