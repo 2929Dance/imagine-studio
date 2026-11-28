@@ -221,6 +221,30 @@ def test_video_i2va_with_source(ctx):
     assert c.get(f"/api/assets/{video['id']}").status_code == 404
 
 
+def test_deleting_a_video_keeps_its_remixes(ctx):
+    c, _, _ = ctx
+
+    def make(**body):
+        r = c.post("/api/jobs", json=body)
+        assert wait(c, r.json()["id"])["status"] == "done"
+        return max(c.get("/api/assets").json(), key=lambda a: a["created_at"])["id"]
+
+    root = make(kind="video", prompt="t2v")
+    remix1 = make(kind="video", prompt="a", source_asset_id=root)
+    remix2 = make(kind="video", prompt="b", source_asset_id=remix1)
+    assert c.get(f"/api/assets/{remix1}").json()["source_asset_id"] == root
+    assert c.get(f"/api/assets/{remix2}").json()["source_asset_id"] == root  # remixes are flattened under the original
+    assert c.delete(f"/api/assets/{root}").status_code == 204
+    assert c.get(f"/api/assets/{root}").status_code == 404
+    for kid in (remix1, remix2):
+        assert c.get(f"/api/assets/{kid}").json()["source_asset_id"] is None  # became roots
+    assert {t["id"] for t in c.get("/api/gallery").json()} == {remix1, remix2}
+    # a bulk delete of everything leaves nothing behind
+    r = c.post("/api/assets/delete", json={"ids": [remix1, remix2]})
+    assert r.json()["count"] == 2
+    assert c.get("/api/assets").json() == []
+
+
 def test_empty_prompt_skips_the_llm(ctx):
     c, llm, comfy = ctx
     assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])["status"] == "done"

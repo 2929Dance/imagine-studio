@@ -26,6 +26,7 @@ from .comfy import ComfyClient
 from .config import Settings
 from .db import Database
 from .events import TERMINAL, EventBus
+from .lineage import DeletePlan, plan_delete
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
 from .tagging import auto_tag
@@ -322,31 +323,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         meta = await _asset_or_404(request, asset_id)
         return _file(meta.thumbnail or meta.file)
 
-    async def _doomed(db, ids: list[str]) -> list[AssetMeta]:
-        """The given assets plus what is derived from them, each once. Videos have no dependents:
-        remixes of a video are siblings in the UI, so they are reattached (see _remove) rather than deleted."""
-        found: dict[str, AssetMeta] = {}
-        for i in dict.fromkeys(ids):
-            if (m := await db.get_asset(i)) is not None:
-                found[m.id] = m
-        level = [i for i, m in found.items() if m.kind is not JobKind.video]
-        while level:
-            kids = [k for k in await db.list_children(level) if k.id not in found]
-            found.update({k.id: k for k in kids})
-            level = [k.id for k in kids if k.kind is not JobKind.video]
-        return list(found.values())
-
-    async def _remove(db, doomed: list[AssetMeta]) -> None:
-        gone = {m.id for m in doomed}
-        for meta in doomed:
-            if meta.kind is JobKind.video:
-                up = meta.source_asset_id
-                while up in gone:
-                    up = next(m.source_asset_id for m in doomed if m.id == up)
-                for kid in await db.list_children([meta.id]):
-                    if kid.id not in gone:
-                        await _save_meta(await db.set_source(kid.id, up))
-        for meta in doomed:
+    async def _remove(db, plan: DeletePlan) -> None:
+        for kid_id, source in plan.reattach.items():
+            await _save_meta(await db.set_source(kid_id, source))
+        for meta in plan.doomed:
             for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
                 (settings.media_dir / name).unlink(missing_ok=True)
             await db.delete_asset(meta.id)
@@ -356,16 +336,17 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         """Deletes the asset and everything derived from it."""
         await _asset_or_404(request, asset_id)
         db = deps(request).db
-        await _remove(db, await _doomed(db, [asset_id]))
+        await _remove(db, await plan_delete(db, [asset_id]))
 
     @app.post("/api/assets/delete", response_model=DeleteResult)
     async def delete_assets(body: DeleteBody, request: Request):
         """Bulk delete; derived assets go too. dry_run only reports how many would be removed."""
         db = deps(request).db
-        doomed = await _doomed(db, body.ids)
+        plan = await plan_delete(db, body.ids)
         if not body.dry_run:
-            await _remove(db, doomed)
-        return DeleteResult(count=len(doomed))
+            await _remove(db, plan)
+        return DeleteResult(count=len(plan.doomed))
+
     @app.post("/api/assets/{asset_id}/remix", response_model=JobCreate)
     async def remix(asset_id: str, request: Request, reuse_prompt: bool = False):
         """Build a prefilled job request. New seed and new LLM sample by default;
