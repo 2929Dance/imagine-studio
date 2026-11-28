@@ -330,6 +330,22 @@ def test_invalid_input_is_rejected_not_a_500(ctx):
     assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "post_of": image, "video": {"upscale": 2}}).status_code == 422
 
 
+def test_assets_time_range(ctx):
+    c, _, _ = ctx
+    first = _asset(c, kind="image", prompt="a cat")
+    time.sleep(0.05)
+    mid = c.get(f"/api/assets/{first}").json()["created_at"]
+    second = _asset(c, kind="image", prompt="a dog")
+    ids = lambda **q: {a["id"] for a in c.get("/api/assets", params=q).json()}  # noqa: E731
+    assert ids(since=mid) == {first, second}  # the start is inclusive
+    assert ids(until=mid) == set()  # the end is not
+    assert ids(since="2999-01-01T00:00:00Z") == set()
+    assert ids(until="2999-01-01T00:00:00Z") == {first, second}
+    later = c.get(f"/api/assets/{second}").json()["created_at"]
+    assert ids(since=later) == {second} and ids(until=later) == {first}
+    assert c.get("/api/assets?since=yesterday").status_code == 422
+
+
 def test_missing_media_file_is_a_404(ctx):
     c, _, _ = ctx
     image = _asset(c, kind="image", prompt="a cat")

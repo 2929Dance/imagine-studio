@@ -218,9 +218,11 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     @app.get("/api/assets", response_model=list[AssetMeta])
     async def list_assets(request: Request, kind: JobKind | None = None, limit: int = Query(50, le=200), before: str | None = None,
-                          rating: int | None = Query(None, ge=-1, le=1), tag: str | None = None, character: str | None = None):
-        _check_cursor(before)
-        return await deps(request).db.list_assets(kind.value if kind else None, limit, before, rating, tag, character)
+                          rating: int | None = Query(None, ge=-1, le=1), tag: str | None = None, character: str | None = None,
+                          since: str | None = None, until: str | None = None):
+        for cursor in (before, since, until):
+            _check_cursor(cursor)
+        return await deps(request).db.list_assets(kind.value if kind else None, limit, before, rating, tag, character, since, until)
 
     @app.put("/api/assets/{asset_id}/rating", response_model=AssetMeta)
     async def rate_asset(asset_id: str, body: RatingBody, request: Request):

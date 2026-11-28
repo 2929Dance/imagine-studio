@@ -110,13 +110,15 @@ export const api = {
   setTags: (id: string, tags: string[]) => req<Asset>(`/assets/${id}/tags`, json('PUT', { tags })),
   autoTag: (id: string) => req<Asset>(`/assets/${id}/autotag`, { method: 'POST' }),
   characters: () => req<{ name: string; count: number }[]>('/characters'),
-  flat: (f: { rating: -1 | 0 | 1 | null; kind?: 'image' | 'video'; tag?: string; character?: string; before?: string }) => {
+  flat: (f: { rating: -1 | 0 | 1 | null; kind?: 'image' | 'video'; tag?: string; character?: string; before?: string; since?: string; until?: string }) => {
     const q = new URLSearchParams({ limit: '50' })
     if (f.rating !== null) q.set('rating', String(f.rating))
     if (f.kind) q.set('kind', f.kind)
     if (f.tag) q.set('tag', f.tag)
     if (f.character) q.set('character', f.character)
     if (f.before) q.set('before', f.before)
+    if (f.since) q.set('since', f.since)
+    if (f.until) q.set('until', f.until)
     return req<Asset[]>(`/assets?${q}`)
   },
   deleteMany: (ids: string[], dryRun = false) =>

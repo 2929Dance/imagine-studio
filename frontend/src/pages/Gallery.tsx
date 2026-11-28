@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import type { Asset, AssetNode, Job } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { dayKey, dayLabel } from '../lib/dates'
-import { countFilters, FilterMenu, NO_FILTERS } from '../components/FilterMenu'
+import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components/FilterMenu'
 import type { Filters } from '../components/FilterMenu'
 import { latest } from '../lib/presets'
 import { PlaceholderTile, Tile } from '../components/Tile'
@@ -61,18 +61,19 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
     onReelQuery?.(q.toString())
   }, [ratingArg, tagArg, charArg, onReelQuery])
   const kindArg = kind === 'all' ? undefined : kind
+  const { period, from, to } = filters
   useEffect(() => {
     if (!flatMode) return
     let stale = false
     setFlatLoading(true)
-    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg }).then((p) => { if (!stale) { setFlat(p); setFlatMore(p.length >= 50) } }).catch(() => {})
+    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg, ...periodRange({ period, from, to }) }).then((p) => { if (!stale) { setFlat(p); setFlatMore(p.length >= 50) } }).catch(() => {})
       .finally(() => { if (!stale) setFlatLoading(false) })
     return () => { stale = true }
-  }, [flatMode, ratingArg, kindArg, tagArg, charArg, version])
+  }, [flatMode, ratingArg, kindArg, tagArg, charArg, period, from, to, version])
   const moreFlat = () => {
     if (!flatMode || flatLoading || !flat.length) return
     setFlatLoading(true)
-    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg, before: flat[flat.length - 1].created_at })
+    api.flat({ rating: ratingArg, kind: kindArg, tag: tagArg, character: charArg, ...periodRange({ period, from, to }), before: flat[flat.length - 1].created_at })
       .then((p) => { setFlat((f) => [...f, ...p]); setFlatMore(p.length >= 50) }).catch(() => {}).finally(() => setFlatLoading(false))
   }
 

@@ -130,8 +130,15 @@ class Database:
         return datetime.fromisoformat(before.replace("Z", "+00:00")).isoformat()
 
     async def list_assets(self, kind: str | None = None, limit: int = 50, before: str | None = None,
-                          rating: int | None = None, tag: str | None = None, character: str | None = None) -> list[AssetMeta]:
+                          rating: int | None = None, tag: str | None = None, character: str | None = None,
+                          since: str | None = None, until: str | None = None) -> list[AssetMeta]:
         sql, args = "SELECT data FROM assets WHERE 1=1", []
+        if since:
+            sql += " AND created_at>=?"
+            args.append(self._cursor(since))
+        if until:
+            sql += " AND created_at<?"
+            args.append(self._cursor(until))
         if tag:
             sql += " AND EXISTS (SELECT 1 FROM json_each(assets.data,'$.tags') WHERE value=?)"
             args.append(tag)
