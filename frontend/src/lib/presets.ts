@@ -67,7 +67,7 @@ export function countDescendants(n: AssetNode): number {
 }
 
 /** Unfinished jobs that derive from this asset or anything stacked under it; `progress` is the furthest running one's. */
-export function pendingFor(n: AssetNode, jobs: Job[], pct: Record<string, number> = {}): { queued: number; running: number; progress: number } {
+export function pendingFor(n: AssetNode, jobs: Job[], pct: Record<string, number> = {}): { queued: number; running: number; progress: number; current: Job | null } {
   const ids = new Set<string>()
   const walk = (x: AssetNode) => { ids.add(x.id); x.children.forEach(walk) }
   walk(n)
@@ -76,6 +76,7 @@ export function pendingFor(n: AssetNode, jobs: Job[], pct: Record<string, number
   return {
     queued: mine.length - running.length, running: running.length,
     progress: Math.max(0, ...running.map((j) => pct[j.id] ?? j.progress)),
+    current: running[0] ?? null,
   }
 }
 

@@ -139,7 +139,8 @@ export default function App() {
   }
 
   const goToJob = (j: Job) => {
-    window.location.hash = j.request.source_asset_id ? `#/a/${j.request.source_asset_id}?j=${j.id}` : `#/j/${j.id}`
+    const anchor = j.request.source_asset_id ?? j.request.post_of
+    window.location.hash = anchor ? `#/a/${anchor}?j=${j.id}` : `#/j/${j.id}`
   }
 
   const visible = jobs

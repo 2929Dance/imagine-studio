@@ -24,18 +24,20 @@ export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; o
 }
 
 /** Gallery card for an asset and, when stacked, a count of what was derived from it. */
-export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs, pct }: {
-  a: AssetNode; onOpen: (a: AssetNode) => void; selecting: boolean; picked: boolean; onToggle: (a: AssetNode) => void; previewAll: boolean; jobs: Job[]
+export function Tile({ a, onOpen, onOpenJob, selecting, picked, onToggle, previewAll, jobs, pct }: {
+  a: AssetNode; onOpen: (a: AssetNode) => void; onOpenJob: (j: Job) => void; selecting: boolean; picked: boolean; onToggle: (a: AssetNode) => void; previewAll: boolean; jobs: Job[]
   pct: Record<string, number>
 }) {
   const [hover, setHover] = useState(false)
   const n = countDescendants(a)
   const last = newest(a)
   const live = hover || previewAll
-  const { queued, running, progress } = pendingFor(a, jobs, pct)
+  const { queued, running, progress, current } = pendingFor(a, jobs, pct)
   const pending = queued + running
+  // a stack that is being generated opens on that generation
+  const open = () => (selecting ? onToggle(a) : current ? onOpenJob(current) : onOpen(last))
   return (
-    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={() => (selecting ? onToggle(a) : onOpen(last))} title={a.user_prompt}
+    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open} title={a.user_prompt}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <img src={thumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
       {live && (last.kind === 'video'
