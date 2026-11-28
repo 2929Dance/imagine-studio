@@ -98,6 +98,15 @@ class Database:
         await self.conn.commit()
         return meta
 
+    async def set_source(self, asset_id: str, source_id: str | None) -> AssetMeta | None:
+        meta = await self.get_asset(asset_id)
+        if meta is None:
+            return None
+        meta.source_asset_id = source_id
+        await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
+        await self.conn.commit()
+        return meta
+
     async def tag_counts(self) -> list[tuple[str, int]]:
         sql = ("SELECT value, COUNT(*) FROM assets, json_each(assets.data,'$.tags') "
                "GROUP BY value ORDER BY COUNT(*) DESC, value")

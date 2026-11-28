@@ -323,19 +323,29 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         return _file(meta.thumbnail or meta.file)
 
     async def _doomed(db, ids: list[str]) -> list[AssetMeta]:
-        """The given assets plus everything derived from them, each once."""
+        """The given assets plus what is derived from them, each once. Videos have no dependents:
+        remixes of a video are siblings in the UI, so they are reattached (see _remove) rather than deleted."""
         found: dict[str, AssetMeta] = {}
         for i in dict.fromkeys(ids):
             if (m := await db.get_asset(i)) is not None:
                 found[m.id] = m
-        level = list(found)
+        level = [i for i, m in found.items() if m.kind is not JobKind.video]
         while level:
             kids = [k for k in await db.list_children(level) if k.id not in found]
             found.update({k.id: k for k in kids})
-            level = [k.id for k in kids]
+            level = [k.id for k in kids if k.kind is not JobKind.video]
         return list(found.values())
 
     async def _remove(db, doomed: list[AssetMeta]) -> None:
+        gone = {m.id for m in doomed}
+        for meta in doomed:
+            if meta.kind is JobKind.video:
+                up = meta.source_asset_id
+                while up in gone:
+                    up = next(m.source_asset_id for m in doomed if m.id == up)
+                for kid in await db.list_children([meta.id]):
+                    if kid.id not in gone:
+                        await _save_meta(await db.set_source(kid.id, up))
         for meta in doomed:
             for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
                 (settings.media_dir / name).unlink(missing_ok=True)
