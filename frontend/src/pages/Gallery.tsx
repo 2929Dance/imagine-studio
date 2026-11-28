@@ -6,11 +6,13 @@ import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS } from '../components/FilterMenu'
 import type { Filters } from '../components/FilterMenu'
 import { latest } from '../lib/presets'
-import { Tile } from '../components/Tile'
+import { PlaceholderTile, Tile } from '../components/Tile'
 
 interface GalleryProps {
   items: AssetNode[]
   jobs: Job[]
+  pct: Record<string, number>
+  onOpenJob: (j: Job) => void
   onOpen: (a: AssetNode) => void
   hasMore: boolean
   loading: boolean
@@ -19,7 +21,7 @@ interface GalleryProps {
   onReelQuery?: (query: string) => void
 }
 
-export function Gallery({ items: rootItems, jobs, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
@@ -93,6 +95,11 @@ export function Gallery({ items: rootItems, jobs, onOpen, hasMore: rootHasMore, 
     return () => io.disconnect()
   }, [hasMore, loading, onMore, items.length])
 
+  // new roots that do not exist yet (no source asset); a filter would not apply to them, so they are hidden then
+  const upcoming = filtered ? [] : jobs
+    .filter((j) => (j.status === 'queued' || j.status === 'running') && !j.request.source_asset_id && !j.request.post_of)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+
   const sections: { key: string; label: string; full: string; tiles: AssetNode[] }[] = []
   for (const { a } of items.map((a) => ({ a, t: latest(a) })).sort((x, y) => y.t - x.t)) {
     const t = latest(a)
@@ -129,7 +136,14 @@ export function Gallery({ items: rootItems, jobs, onOpen, hasMore: rootHasMore, 
             onChange={(e) => { const v = Number(e.target.value); setSize(v); localStorage.setItem('cardSize', String(v)) }} />
         </label>
       </div>
-      {!items.length && !loading && (<p className="hint empty">{flatMode ? 'Nothing matches this filter.' : 'Nothing yet. Write a prompt below to generate.'}</p>)}
+      {!items.length && !upcoming.length && !loading && (<p className="hint empty">{flatMode ? 'Nothing matches this filter.' : 'Nothing yet. Write a prompt below to generate.'}</p>)}
+      {upcoming.length > 0 && (
+        <section className="day">
+          <div className="gallery">
+            {upcoming.map((j) => <PlaceholderTile key={j.id} job={j} pct={pct[j.id] ?? j.progress} onOpen={onOpenJob} />)}
+          </div>
+        </section>
+      )}
       {sections.map((s) => (
         <section key={s.key} className="day">
           <h2 title={s.full}>{s.label}</h2>

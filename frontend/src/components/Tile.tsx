@@ -3,6 +3,25 @@ import { fileUrl, thumbUrl } from '../lib/api'
 import type { AssetNode, Job } from '../lib/api'
 import { countDescendants, newest, pendingFor } from '../lib/presets'
 
+const ratio = (j: Job) => {
+  const m = /^(\d+):(\d+)/.exec((j.request.kind === 'video' ? j.request.video : j.request.image).aspect_ratio)
+  return m ? `${m[1]} / ${m[2]}` : '2 / 3'
+}
+
+/** Stand-in for a new root (a job with no source) until its first result exists. */
+export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; onOpen: (j: Job) => void }) {
+  const running = job.status === 'running'
+  return (
+    <button className={`tile placeholder ${running ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}
+      title={job.request.prompt}>
+      <span className="ph-kind">{job.request.kind}</span>
+      <span className="ph-prompt">{job.request.prompt || '(no prompt)'}</span>
+      <span className="ph-state">{running ? `${job.stage} ${Math.round(pct * 100)}%` : 'Queued'}</span>
+      {running && <span className="ph-bar"><span style={{ width: `${Math.round(pct * 100)}%` }} /></span>}
+    </button>
+  )
+}
+
 /** Gallery card for an asset and, when stacked, a count of what was derived from it. */
 export function Tile({ a, onOpen, selecting, picked, onToggle, previewAll, jobs }: {
   a: AssetNode; onOpen: (a: AssetNode) => void; selecting: boolean; picked: boolean; onToggle: (a: AssetNode) => void; previewAll: boolean; jobs: Job[]
