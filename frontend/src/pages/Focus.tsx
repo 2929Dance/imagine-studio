@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, defaultRequest, downloadUrl, fileUrl, thumbUrl } from '../lib/api'
 import type { Asset, AssetNode, Capabilities, Job, JobCreate, Kind } from '../lib/api'
 import { AssetInfo } from '../components/AssetInfo'
@@ -27,6 +27,7 @@ type Sel = { type: 'asset' | 'job'; id: string }
 export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onRemixToHome }: Props) {
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
+  const removingRoot = useRef(false)
   const [sel, setSel] = useState<Sel>(initialJob ? { type: 'job', id: initialJob } : { type: 'asset', id: rootId })
   const [req, setReq] = useState<JobCreate>(() => defaultRequest('video'))
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +53,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
 
   useEffect(() => {
     let stale = false
-    api.tree(rootId).then((t) => { if (!stale) setRoot(t) }).catch(() => { if (!stale) setMissing(true) })
+    api.tree(rootId).then((t) => { if (!stale) setRoot(t) }).catch(() => { if (!stale && !removingRoot.current) setMissing(true) })
     return () => { stale = true }
   }, [rootId, tick])
 
@@ -137,15 +138,18 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
 
   const remove = async (a: Asset) => {
     setConfirmDelete(null)
+    // deleting the root makes the tree refetch (triggered by the refresh events) 404, which must not show "Not found"
+    if (a.id === root?.id) removingRoot.current = true
     try {
       await api.deleteAsset(a.id)
     } catch (e) {
+      removingRoot.current = false
       setError((e as Error).message)
       return
     }
-    onAssetsChanged()
     if (a.id === root?.id) onBack()
     else setSel({ type: 'asset', id: root?.id ?? rootId })
+    onAssetsChanged()
   }
   const deleting = confirmDelete ? rows.find((r) => r.node.id === confirmDelete.id)?.node : undefined
   const derivedCount = deleting ? countDescendants(deleting) : 0
