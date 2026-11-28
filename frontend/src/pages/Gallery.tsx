@@ -13,6 +13,7 @@ interface GalleryProps {
   jobs: Job[]
   pct: Record<string, number>
   onOpenJob: (j: Job) => void
+  tagRequest?: { tag: string } | null
   onOpen: (a: AssetNode) => void
   hasMore: boolean
   loading: boolean
@@ -21,7 +22,7 @@ interface GalleryProps {
   onReelQuery?: (query: string) => void
 }
 
-export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
@@ -37,6 +38,13 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, onOpen, hasMor
   const [flat, setFlat] = useState<Asset[]>([])
   const [flatMore, setFlatMore] = useState(false)
   const [flatLoading, setFlatLoading] = useState(false)
+  // a tag picked elsewhere (the focus view) replaces whatever filters were set
+  useEffect(() => {
+    if (!tagRequest) return
+    setFilters({ ...NO_FILTERS, tag: tagRequest.tag })
+    setPicked(new Set())
+    setSelecting(false)
+  }, [tagRequest])
 
   // flat view (or a rating filter) lists every matching image/video on its own, derived ones included
   const filtered = countFilters(filters) > 0

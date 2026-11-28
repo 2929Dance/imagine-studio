@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 
 /** Chips for an asset's tags, with free-text add (suggesting existing tags) and LLM auto-tagging. */
-export function TagEditor({ id, initial, onChanged }: { id: string; initial: string[]; onChanged: () => void }) {
+export function TagEditor({ id, initial, onChanged, onPick }: { id: string; initial: string[]; onChanged: () => void; onPick?: (tag: string) => void }) {
   const [tags, setTags] = useState(initial)
   const [known, setKnown] = useState<string[]>([])
   const [text, setText] = useState('')
@@ -47,7 +47,12 @@ export function TagEditor({ id, initial, onChanged }: { id: string; initial: str
   return (
     <div className="tags">
       {tags.map((t) => (
-        <span key={t} className="tag">{t}<button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}>×</button></span>
+        <span key={t} className="tag">
+          {onPick
+            ? <button type="button" className="tag-name" title={`Show everything tagged ${t}`} onClick={() => onPick(t)}>{t}</button>
+            : t}
+          <button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}>×</button>
+        </span>
       ))}
       <input list={`tags-${id}`} value={text} placeholder="+ tag" onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} onBlur={add} />

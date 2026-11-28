@@ -20,12 +20,13 @@ interface Props {
   onJobsChanged: () => void
   onAssetsChanged: () => void | Promise<void>
   onDeleted: (id: string) => void
+  onTagFilter: (tag: string) => void
   onRemixToHome: (r: JobCreate) => void
 }
 
 type Sel = { type: 'asset' | 'job'; id: string }
 
-export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onRemixToHome }: Props) {
+export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onTagFilter, onRemixToHome }: Props) {
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
   const removingRoot = useRef(false)
@@ -212,7 +213,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
           {selected && (
             <>
               <AssetInfo a={selected} />
-              <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} />
+              <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} onPick={onTagFilter} />
               <div className="actions">
                 <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" onClick={() => rate(selected, 1)}>👍</button>
                 <button className={ratingOf(selected) === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(selected, -1)}>👎</button>

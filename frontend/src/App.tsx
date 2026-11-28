@@ -115,6 +115,9 @@ export default function App() {
   }, [refreshJobs, refreshGallery])
 
   const open = (id: string | null) => { window.location.hash = id ? `#/a/${id}` : '#/' }
+  // the gallery keeps its own filters; a request is a new object each time, so choosing the same tag again still applies
+  const [tagRequest, setTagRequest] = useState<{ tag: string } | null>(null)
+  const filterByTag = (tag: string) => { galleryScroll.current = 0; setTagRequest({ tag }); open(null) }
 
   // also resync when a job finishes, in case its asset event was missed
   const finishedKey = jobs.filter((j) => j.status === 'done' || j.status === 'failed').map((j) => j.id).join()
@@ -206,13 +209,13 @@ export default function App() {
           </div>
         </div>
       ) : route ? (
-        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder}
+        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder} onTagFilter={filterByTag}
           onRemixToHome={(r) => { setReq(r); setError(null); open(null) }} />
       ) : null}
       {(
         <div style={{ display: onGallery ? 'contents' : 'none' }}>
           <main ref={mainRef} onScroll={(e) => { if (onGallery) galleryScroll.current = e.currentTarget.scrollTop }}>
-            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
           </main>
           <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
             onSubmit={submit} busy={busy} error={error} />
