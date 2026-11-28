@@ -80,7 +80,7 @@ def parameters_text(prompt: str, original: str | None, *, seed: int | None, size
 
 def _png_chunks(data: bytes):
     i = 8
-    while i < len(data):
+    while i + 8 <= len(data):  # a truncated file just ends the walk
         n, = struct.unpack(">I", data[i:i + 4])
         yield data[i + 4:i + 8], data[i + 8:i + 8 + n], i, i + 12 + n
         i += 12 + n

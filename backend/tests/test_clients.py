@@ -1,0 +1,84 @@
+import json
+
+import httpx
+import pytest
+from websockets.asyncio.server import serve
+
+from app.comfy import ComfyClient, ComfyError
+from app.llm import LlmClient
+
+
+async def comfy_with(handler, history=None):
+    """A ComfyClient whose websocket is a local server running `handler` and whose HTTP side is canned."""
+    server = await serve(handler, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    client = ComfyClient(f"http://127.0.0.1:{port}")
+
+    def http(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/prompt":
+            return httpx.Response(200, json={"prompt_id": "p"})
+        return httpx.Response(200, json=history or {})
+
+    client.http = httpx.AsyncClient(base_url=client.base, transport=httpx.MockTransport(http))
+    return server, client
+
+
+async def drain(client):
+    return [ev async for ev in client.run({})]
+
+
+async def test_comfy_connection_closed_early_is_an_error():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "execution_start", "data": {"prompt_id": "p"}}))
+        await ws.close()  # ComfyUI went away mid-job
+
+    server, client = await comfy_with(handler)
+    async with server:
+        with pytest.raises(ComfyError, match="closed the connection"):
+            await drain(client)
+
+
+async def test_comfy_success_without_history_is_an_error():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "execution_success", "data": {"prompt_id": "p"}}))
+
+    server, client = await comfy_with(handler, history={})
+    async with server:
+        with pytest.raises(ComfyError, match="no record"):
+            await drain(client)
+
+
+async def test_comfy_happy_path_and_foreign_events_ignored():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "progress", "data": {"prompt_id": "other", "value": 1, "max": 2, "node": "n"}}))
+        await ws.send(json.dumps({"type": "progress", "data": {"prompt_id": "p", "value": 1, "max": 2, "node": "n"}}))
+        await ws.send(json.dumps({"type": "execution_success", "data": {"prompt_id": "p"}}))
+
+    server, client = await comfy_with(handler, history={"p": {"outputs": {"9": {}}}})
+    async with server:
+        events = await drain(client)
+    assert [e["type"] for e in events] == ["queued", "progress", "done"]
+    assert events[-1]["outputs"] == {"9": {}}
+
+
+async def test_llm_stream_skips_noise():
+    sse = "\n".join([
+        ": keep-alive",
+        'data: {"choices": [{"delta": {"role": "assistant"}}]}',  # no content
+        'data: {"choices": [{"delta": {"content": "Hel"}}]}',
+        "",
+        'data: {"choices": []}',  # trailing usage chunk
+        'data: {"choices": [{"delta": {"content": "lo"}}]}',
+        "data: [DONE]",
+        'data: {"choices": [{"delta": {"content": "never"}}]}',
+    ])
+    client = LlmClient()
+    client.http = httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(lambda r: httpx.Response(200, text=sse)))
+    assert "".join([c async for c in client.stream("s", "u", 1)]) == "Hello"
+
+
+async def test_llm_stream_http_error_raises():
+    client = LlmClient()
+    client.http = httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    with pytest.raises(httpx.HTTPStatusError):
+        [c async for c in client.stream("s", "u", 1)]

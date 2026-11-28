@@ -27,6 +27,8 @@ def make(tmp_path, seen):
             return httpx.Response(404)
         if rng := req.headers.get("range"):
             start = int(rng.split("=")[1].rstrip("-"))
+            if start >= len(body):
+                return httpx.Response(416, headers={"content-range": f"bytes */{len(body)}"})
             return httpx.Response(206, content=body[start:])
         return httpx.Response(200, content=body)
 
@@ -59,6 +61,30 @@ async def test_profiles_and_resume(tmp_path, monkeypatch):
     assert ("/org/repo/resolve/main/a.bin", None, "bytes=1000-") in seen
     assert not any(p.startswith("/api/download") for p, *_ in seen)
     assert inst.profile() == "nsfw" and not inst.status().ready
+
+
+async def test_finished_part_is_kept_but_an_oversized_one_restarts(tmp_path, monkeypatch):
+    monkeypatch.delenv("CIVITAI_TOKEN", raising=False)
+    inst, s = make(tmp_path, [])
+    dest = s.models_dir / "sub" / "a.bin"
+    part = dest.with_name("a.bin.part")
+    part.parent.mkdir(parents=True)
+
+    part.write_bytes(b"a" * 3000)  # complete, only the rename was missed
+    inst.start("sfw")
+    await finish(inst)
+    assert dest.read_bytes() == FILES["/org/repo/resolve/main/a.bin"] and not part.exists()
+
+    dest.unlink()
+    part.write_bytes(b"a" * 4000)  # longer than the file on the server: stale
+    inst.start("sfw")
+    await finish(inst)
+    st = {i.id: i for i in inst.status().items}["sub/a.bin"]
+    assert st.status == "error" and "did not match" in st.error
+    assert not part.exists() and not dest.exists()
+    inst.start("sfw")  # the next run starts from scratch and succeeds
+    await finish(inst)
+    assert dest.read_bytes() == FILES["/org/repo/resolve/main/a.bin"]
 
 
 async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):

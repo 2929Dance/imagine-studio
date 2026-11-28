@@ -59,36 +59,45 @@ class ComfyClient:
             pid = r.json()["prompt_id"]
             yield {"type": "queued", "prompt_id": pid}
 
-            async for msg in ws:
-                if isinstance(msg, bytes):
-                    kind, fmt = struct.unpack(">II", msg[:8])
-                    if kind == 1:  # PREVIEW_IMAGE
-                        yield {"type": "preview", "mime": "image/jpeg" if fmt == 1 else "image/png", "data": msg[8:]}
-                    elif kind == 4:  # PREVIEW_IMAGE_WITH_METADATA: u32 meta length, json, image
-                        n = struct.unpack(">I", msg[8:12])[0]
-                        meta = json.loads(msg[12 : 12 + n])
-                        yield {"type": "preview", "mime": meta.get("image_type", "image/jpeg"), "data": msg[12 + n :]}
-                    continue
-                m = json.loads(msg)
-                d = m.get("data", {})
-                if d.get("prompt_id") not in (None, pid):
-                    continue
-                t = m["type"]
-                if t == "kj_preview_override":  # KJNodes video previews (animated mp4/webp), base64 in JSON
-                    if d.get("image"):
-                        yield {"type": "preview", "mime": d.get("mime", "image/jpeg"), "data": base64.b64decode(d["image"]),
-                               "step": d.get("step"), "total": d.get("total")}
-                elif t == "execution_start":
-                    yield {"type": "start"}
-                elif t == "executing" and d.get("node"):
-                    yield {"type": "node", "node": d["node"]}
-                elif t == "progress":
-                    yield {"type": "progress", "node": d.get("node"), "value": d["value"], "max": d["max"]}
-                elif t == "execution_error":
-                    raise ComfyError(f"{d.get('node_type')}: {d.get('exception_message')}")
-                elif t == "execution_interrupted":
-                    raise ComfyError("interrupted")
-                elif t == "execution_success":
-                    break
-            h = (await self.http.get(f"/history/{pid}")).json()[pid]
-            yield {"type": "done", "outputs": h["outputs"]}
+            finished = False
+            try:
+                async for msg in ws:
+                    if isinstance(msg, bytes):
+                        kind, fmt = struct.unpack(">II", msg[:8])
+                        if kind == 1:  # PREVIEW_IMAGE
+                            yield {"type": "preview", "mime": "image/jpeg" if fmt == 1 else "image/png", "data": msg[8:]}
+                        elif kind == 4:  # PREVIEW_IMAGE_WITH_METADATA: u32 meta length, json, image
+                            n = struct.unpack(">I", msg[8:12])[0]
+                            meta = json.loads(msg[12 : 12 + n])
+                            yield {"type": "preview", "mime": meta.get("image_type", "image/jpeg"), "data": msg[12 + n :]}
+                        continue
+                    m = json.loads(msg)
+                    d = m.get("data", {})
+                    if d.get("prompt_id") not in (None, pid):
+                        continue
+                    t = m["type"]
+                    if t == "kj_preview_override":  # KJNodes video previews (animated mp4/webp), base64 in JSON
+                        if d.get("image"):
+                            yield {"type": "preview", "mime": d.get("mime", "image/jpeg"), "data": base64.b64decode(d["image"]),
+                                   "step": d.get("step"), "total": d.get("total")}
+                    elif t == "execution_start":
+                        yield {"type": "start"}
+                    elif t == "executing" and d.get("node"):
+                        yield {"type": "node", "node": d["node"]}
+                    elif t == "progress":
+                        yield {"type": "progress", "node": d.get("node"), "value": d["value"], "max": d["max"]}
+                    elif t == "execution_error":
+                        raise ComfyError(f"{d.get('node_type')}: {d.get('exception_message')}")
+                    elif t == "execution_interrupted":
+                        raise ComfyError("interrupted")
+                    elif t == "execution_success":
+                        finished = True
+                        break
+            except websockets.ConnectionClosed as e:
+                raise ComfyError(f"lost the connection to ComfyUI: {e}") from e
+            if not finished:
+                raise ComfyError("ComfyUI closed the connection before the job finished")
+            history = (await self.http.get(f"/history/{pid}")).json()
+            if pid not in history:
+                raise ComfyError("ComfyUI has no record of the finished job")
+            yield {"type": "done", "outputs": history[pid]["outputs"]}

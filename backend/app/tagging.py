@@ -23,7 +23,7 @@ def parse_tags(text: str, vocabulary: list[str]) -> list[str]:
     known = {unicodedata.normalize("NFKC", v).casefold(): v for v in vocabulary}
     picked: list[str] = []
     for item in items:
-        if isinstance(item, str) and item.strip().isdigit():
+        if isinstance(item, str) and item.strip().isdecimal():
             item = int(item.strip())
         if isinstance(item, int) and not isinstance(item, bool):
             tag = vocabulary[item - 1] if 1 <= item <= len(vocabulary) else None

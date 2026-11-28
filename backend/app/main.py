@@ -302,6 +302,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         return await _asset_or_404(request, asset_id)
 
     def _file(name: str) -> FileResponse:
+        if not (settings.media_dir / name).is_file():
+            raise HTTPException(404, "the media file is missing")
         return FileResponse(settings.media_dir / name, media_type=mimetypes.guess_type(name)[0])
 
     @app.get("/api/assets/{asset_id}/file")
@@ -313,6 +315,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         """The file with its Civitai resource metadata brought up to date (older files may carry stale ones)."""
         meta = await _asset_or_404(request, asset_id)
         src = settings.media_dir / meta.file
+        if not src.is_file():
+            raise HTTPException(404, "the media file is missing")
         resources: list = list(md.IMAGE_RESOURCES)
         if meta.kind is JobKind.video:
             resources = wf.h3_resources(wf.available_loras(settings.loras_dir))
@@ -340,9 +344,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         for kid_id, source in plan.reattach.items():
             await _save_meta(await db.set_source(kid_id, source))
         for meta in plan.doomed:
-            for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
-                (settings.media_dir / name).unlink(missing_ok=True)
             await db.delete_asset(meta.id)
+            for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
+                try:
+                    (settings.media_dir / name).unlink(missing_ok=True)
+                except OSError:  # e.g. Windows keeps a file that is still being streamed; the entry is gone either way
+                    logging.getLogger("api").warning("could not remove %s", name, exc_info=True)
 
     @app.delete("/api/assets/{asset_id}", status_code=204)
     async def delete_asset(asset_id: str, request: Request):

@@ -156,7 +156,11 @@ class Installer:
         async with client.stream("GET", item.url, headers=headers) as r:
             if r.status_code in (401, 403):
                 raise RuntimeError("access denied" + (" - check the Civitai API token" if item.civitai else " (gated repo? set HF_TOKEN)"))
-            if r.status_code == 416:  # the partial file is already complete
+            if r.status_code == 416:  # the partial file is at least as long as the real one
+                total = r.headers.get("content-range", "").rpartition("/")[2]
+                if total.isdigit() and int(total) != have:
+                    part.unlink(missing_ok=True)  # stale or corrupt: start over on the next run
+                    raise RuntimeError("the partial download did not match the file; run it again")
                 part.replace(dest)
                 return
             r.raise_for_status()

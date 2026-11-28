@@ -1,5 +1,6 @@
 import asyncio
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -329,6 +330,30 @@ def test_invalid_input_is_rejected_not_a_500(ctx):
     assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "post_of": image, "video": {"upscale": 2}}).status_code == 422
 
 
+def test_missing_media_file_is_a_404(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    (c.app.state.deps.settings.media_dir / c.get(f"/api/assets/{image}").json()["file"]).unlink()
+    for tail in ("file", "download", "thumbnail"):
+        assert c.get(f"/api/assets/{image}/{tail}").status_code == 404, tail
+    assert c.delete(f"/api/assets/{image}").status_code == 204  # the entry can still be cleaned up
+
+
+def test_delete_survives_a_file_that_cannot_be_removed(ctx, monkeypatch):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    real = Path.unlink
+
+    def locked(self, missing_ok=False):
+        if self.suffix == ".png":
+            raise PermissionError("in use")  # what Windows does to a file that is being streamed
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    assert c.delete(f"/api/assets/{image}").status_code == 204
+    assert c.get(f"/api/assets/{image}").status_code == 404
+
+
 def test_empty_prompt_skips_the_llm(ctx):
     c, llm, comfy = ctx
     assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])["status"] == "done"
@@ -461,6 +486,14 @@ def test_parse_tags_keeps_only_known():
     assert parse_tags('["Portrait", "dog", " 夜 "]', vocab) == ["portrait", "夜"]  # names still work
     assert parse_tags("[3, 3]", vocab) == ["cat"]
     assert parse_tags("[]", vocab) == []
+    assert parse_tags('["²", "①", "٣"]', vocab) == ["cat"]  # digit-like characters that int() rejects are not positions
+
+
+def test_truncated_png_is_tolerated():
+    from app import metadata as md
+
+    assert md.png_info(b"\x89PNG\r\n\x1a\n\x00\x00") == ((0, 0), None)
+    assert md.png_info(b"\x89PNG\r\n\x1a\n") == ((0, 0), None)
 
 def test_tags_filter_and_autotag(ctx):
     c, llm, _ = ctx
