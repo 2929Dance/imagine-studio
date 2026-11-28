@@ -175,6 +175,7 @@ class Database:
         sql = (
             "WITH RECURSIVE tree(root, id, created) AS ("
             " SELECT id, id, created_at FROM assets WHERE json_extract(data,'$.source_asset_id') IS NULL"
+            " OR json_extract(data,'$.source_asset_id') NOT IN (SELECT id FROM assets)"
             " UNION ALL SELECT t.root, a.id, a.created_at FROM assets a JOIN tree t ON json_extract(a.data,'$.source_asset_id')=t.id),"
             " act(root, last) AS (SELECT root, MAX(created) FROM tree GROUP BY root)"
             " SELECT assets.data, act.last FROM assets JOIN act ON act.root=assets.id"

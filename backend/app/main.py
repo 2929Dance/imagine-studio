@@ -127,6 +127,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if req.reference_refmod and (req.reference_refmod not in refmod_names()
                                      or not (settings.refmod_dir / f"{req.reference_refmod}.png").exists()):
             raise HTTPException(422, f"refmod {req.reference_refmod} has no icon image")
+        if req.post_of:
+            target = await d.db.get_asset(req.post_of)
+            if target is None or target.kind is not JobKind.video:
+                raise HTTPException(422, "post_of must reference an existing video")
         if req.source_asset_id:
             src = await d.db.get_asset(req.source_asset_id)
             if src is None or (src.kind is JobKind.video and not src.thumbnail):
@@ -205,9 +209,17 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             raise HTTPException(404, "asset not found")
         return meta
 
+    def _check_cursor(before: str | None) -> None:
+        if before:
+            try:
+                Database._cursor(before)
+            except ValueError:
+                raise HTTPException(422, "before must be an ISO timestamp") from None
+
     @app.get("/api/assets", response_model=list[AssetMeta])
     async def list_assets(request: Request, kind: JobKind | None = None, limit: int = Query(50, le=200), before: str | None = None,
                           rating: int | None = Query(None, ge=-1, le=1), tag: str | None = None, character: str | None = None):
+        _check_cursor(before)
         return await deps(request).db.list_assets(kind.value if kind else None, limit, before, rating, tag, character)
 
     @app.put("/api/assets/{asset_id}/rating", response_model=AssetMeta)
@@ -274,14 +286,15 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def gallery(request: Request, limit: int = Query(30, le=100), before: str | None = None):
         """Root assets (newest first), each with its derived assets nested."""
         db = deps(request).db
+        _check_cursor(before)
         rows = await db.list_roots(limit, before)
         return await _nest(db, [m for m, _ in rows], {m.id: a for m, a in rows})
 
     @app.get("/api/gallery/{root_id}", response_model=AssetNode)
     async def gallery_root(root_id: str, request: Request):
         root = await _asset_or_404(request, root_id)
-        while root.source_asset_id:
-            root = await _asset_or_404(request, root.source_asset_id)
+        while root.source_asset_id and (parent := await deps(request).db.get_asset(root.source_asset_id)) is not None:
+            root = parent
         return (await _nest(deps(request).db, [root]))[0]
 
     @app.get("/api/assets/{asset_id}", response_model=AssetMeta)

@@ -14,19 +14,22 @@ class DeletePlan:
 
 
 async def plan_delete(db: Database, ids: list[str]) -> DeletePlan:
-    """Images take what was derived from them along (videos, edits). Videos take nothing:
-    remixes of a video sit beside it in the UI, so they move up to the deleted video's own source."""
+    """Deleting an image takes everything under it (videos, edits, their post-processed copies).
+    Deleting a video takes only itself: what was derived from it (remixes, post-processed copies)
+    moves up to the deleted video's own source, so it is not lost with the original."""
     found: dict[str, AssetMeta] = {}
     for i in dict.fromkeys(ids):
         if (m := await db.get_asset(i)) is not None:
             found[m.id] = m
+    expanded: set[str] = set()
     level = [i for i, m in found.items() if m.kind is not JobKind.video]
     while level:
-        kids = [k for k in await db.list_children(level) if k.id not in found]
+        expanded.update(level)
+        kids = await db.list_children(level)
         found.update({k.id: k for k in kids})
-        level = [k.id for k in kids if k.kind is not JobKind.video]
+        level = [k.id for k in kids if k.id not in expanded]
 
-    videos = [m.id for m in found.values() if m.kind is JobKind.video]
+    videos = [m.id for m in found.values() if m.kind is JobKind.video and m.id not in expanded]
     reattach: dict[str, str | None] = {}
     for kid in await db.list_children(videos):
         if kid.id in found:

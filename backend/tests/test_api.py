@@ -245,6 +245,90 @@ def test_deleting_a_video_keeps_its_remixes(ctx):
     assert c.get("/api/assets").json() == []
 
 
+def _asset(c, **body):
+    r = c.post("/api/jobs", json=body)
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    return max(c.get("/api/assets").json(), key=lambda a: a["created_at"])["id"]
+
+
+def _source(c, asset_id):
+    return c.get(f"/api/assets/{asset_id}").json().get("source_asset_id")
+
+
+def test_deleting_an_image_takes_the_whole_subtree(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    video = _asset(c, kind="video", prompt="x", source_asset_id=image)
+    r = c.post(f"/api/assets/{video}/postprocess", json={"upscale": 2, "interpolate": 3})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    post = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])["id"]
+    assert _source(c, post) == video
+    assert c.post("/api/assets/delete", json={"ids": [image], "dry_run": True}).json()["count"] == 3
+    assert len(c.get("/api/assets").json()) == 3  # a dry run removes nothing
+    assert c.delete(f"/api/assets/{image}").status_code == 204
+    assert c.get("/api/assets").json() == []
+
+
+def test_deleting_a_video_moves_its_post_processed_copy_up(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    video = _asset(c, kind="video", prompt="x", source_asset_id=image)
+    r = c.post(f"/api/assets/{video}/postprocess", json={"upscale": 2, "interpolate": 3})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    post = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])["id"]
+    assert c.delete(f"/api/assets/{video}").status_code == 204
+    assert _source(c, post) == image
+    assert [k["id"] for k in c.get("/api/gallery").json()[0]["children"]] == [post]
+    # the sidecar json follows the change, so the library can be rebuilt from the media folder
+    sidecar = c.app.state.deps.settings.media_dir / f"{post}.json"
+    assert image in sidecar.read_text(encoding="utf8")
+
+
+def test_bulk_delete_ignores_unknown_and_duplicate_ids(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    r = c.post("/api/assets/delete", json={"ids": [image, image, "nope"]})
+    assert r.json()["count"] == 1
+    assert c.get("/api/assets").json() == []
+    assert c.post("/api/assets/delete", json={"ids": []}).json()["count"] == 0
+    assert c.delete(f"/api/assets/{image}").status_code == 404
+
+
+def test_result_of_a_job_whose_source_was_deleted_stays_visible(ctx):
+    c, _, comfy = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    comfy.delay = 0.6
+    graphs = len(comfy.graphs)
+    jid = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "source_asset_id": image}).json()["id"]
+    while len(comfy.graphs) == graphs:
+        time.sleep(0.02)
+    assert c.delete(f"/api/assets/{image}").status_code == 204  # while the video renders
+    assert wait(c, jid)["status"] == "done"
+    video = c.get("/api/assets").json()[0]["id"]
+    assert _source(c, video) is None
+    assert [t["id"] for t in c.get("/api/gallery").json()] == [video]
+
+
+def test_assets_with_a_missing_source_are_shown_as_roots(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    video = _asset(c, kind="video", prompt="x", source_asset_id=image)
+    db = c.app.state.deps.db
+    c.portal.call(db.set_source, video, "gone")
+    assert video in {t["id"] for t in c.get("/api/gallery").json()}
+    assert c.get(f"/api/gallery/{video}").json()["id"] == video
+
+
+def test_invalid_input_is_rejected_not_a_500(ctx):
+    c, _, _ = ctx
+    assert c.get("/api/assets?before=yesterday").status_code == 422
+    assert c.get("/api/gallery?before=yesterday").status_code == 422
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "post_of": "nope", "video": {"upscale": 2}}).status_code == 422
+    image = _asset(c, kind="image", prompt="a cat")
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "post_of": image, "video": {"upscale": 2}}).status_code == 422
+
+
 def test_empty_prompt_skips_the_llm(ctx):
     c, llm, comfy = ctx
     assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])["status"] == "done"

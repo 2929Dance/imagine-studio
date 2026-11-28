@@ -506,6 +506,8 @@ class Worker:
             raise ComfyError("workflow produced no output file")
 
         _, wf_info = self._flows[req.kind]
+        if anchor_id and await self.d.db.get_asset(anchor_id) is None:
+            anchor_id = None  # the source was deleted while this job ran; keep the result visible as a root
         wf_info = info.get("workflow", wf_info)
         base_fps = info.get("base_fps", H3_FPS)
         prev_up, prev_ip = info.get("prev", (1, 1))
