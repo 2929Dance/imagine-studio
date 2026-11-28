@@ -212,7 +212,7 @@ export default function App() {
       {(
         <div style={{ display: onGallery ? 'contents' : 'none' }}>
           <main ref={mainRef} onScroll={(e) => { if (onGallery) galleryScroll.current = e.currentTarget.scrollTop }}>
-            <Gallery items={shown} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+            <Gallery items={shown} jobs={jobs} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
           </main>
           <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
             onSubmit={submit} busy={busy} error={error} />

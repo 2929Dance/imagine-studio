@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import type { Asset, AssetNode } from '../lib/api'
+import type { Asset, AssetNode, Job } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS } from '../components/FilterMenu'
@@ -10,6 +10,7 @@ import { Tile } from '../components/Tile'
 
 interface GalleryProps {
   items: AssetNode[]
+  jobs: Job[]
   onOpen: (a: AssetNode) => void
   hasMore: boolean
   loading: boolean
@@ -18,7 +19,7 @@ interface GalleryProps {
   onReelQuery?: (query: string) => void
 }
 
-export function Gallery({ items: rootItems, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+export function Gallery({ items: rootItems, jobs, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
@@ -133,7 +134,7 @@ export function Gallery({ items: rootItems, onOpen, hasMore: rootHasMore, loadin
         <section key={s.key} className="day">
           <h2 title={s.full}>{s.label}</h2>
           <div className="gallery">
-            {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} />)}
+            {s.tiles.map((a) => <Tile key={a.id} a={a} onOpen={onOpen} selecting={selecting} picked={picked.has(a.id)} onToggle={toggle} previewAll={previewAll} jobs={jobs} />)}
           </div>
         </section>
       ))}
