@@ -123,14 +123,14 @@ export default function App() {
   const finishedKey = jobs.filter((j) => j.status === 'done' || j.status === 'failed').map((j) => j.id).join()
   useEffect(() => { refreshGallery() }, [finishedKey, refreshGallery])
 
-  const submit = async (r: JobCreate = req) => {
+  const submit = async (r: JobCreate = req, follow = true) => {
     setBusy(true)
     setError(null)
     try {
       const job = await api.createJob({ ...r, source_asset_id: null })
       setReq({ ...req, reuse_enhanced_prompt: null, parent_id: null })
       await refreshJobs()
-      window.location.hash = `#/j/${job.id}`
+      if (follow) window.location.hash = `#/j/${job.id}`
     } catch (e) {
       setError((e as Error).message)
     } finally {

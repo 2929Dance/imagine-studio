@@ -25,7 +25,7 @@ interface Props {
   /** Kinds the user may switch between; a single kind hides the switch. */
   kinds: Kind[]
   onClearSource?: () => void
-  onSubmit: (req: JobCreate) => void | Promise<void>
+  onSubmit: (req: JobCreate, follow?: boolean) => void | Promise<void>
   busy: boolean
   error: string | null
 }
@@ -118,7 +118,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
         const seed = base[isVideo ? 'video' : 'image'].seed
         const next = seed == null || i === 0 ? base
           : isVideo ? { ...base, video: { ...base.video, seed: seed + i } } : { ...base, image: { ...base.image, seed: seed + i } }
-        await onSubmit(next)
+        await onSubmit(next, i === 0) // only the first job is opened; the rest just queue behind it
       }
     } finally {
       setSending(false)

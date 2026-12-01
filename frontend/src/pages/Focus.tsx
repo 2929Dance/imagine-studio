@@ -107,7 +107,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     }
   }
 
-  const submit = async (r: JobCreate = req) => {
+  const submit = async (r: JobCreate = req, follow = true) => {
     if (!source) return
     setBusy(true)
     setError(null)
@@ -115,7 +115,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       const job = await api.createJob({ ...r, kind: mode, source_asset_id: source.id })
       setReq({ ...req, reuse_enhanced_prompt: null, parent_id: null })
       onJobsChanged()
-      setSel({ type: 'job', id: job.id })
+      if (follow) setSel({ type: 'job', id: job.id })
     } catch (e) {
       setError((e as Error).message)
     } finally {
