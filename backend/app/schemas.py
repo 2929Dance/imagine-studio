@@ -207,6 +207,26 @@ class RatingBody(BaseModel):
     rating: Literal[-1, 0, 1]
 
 
+class ModelOption(BaseModel):
+    id: str
+    label: str
+    note: str
+    installed: bool
+    file: str | None = None  # the file that has to be present, if any
+
+
+class Preferences(BaseModel):
+    h3_model: str
+    edit_model: str
+    h3_models: list[ModelOption]
+    edit_models: list[ModelOption]
+
+
+class PreferencesBody(BaseModel):
+    h3_model: str | None = None
+    edit_model: str | None = None
+
+
 class DeleteBody(BaseModel):
     ids: list[str] = Field(max_length=500)
     dry_run: bool = False

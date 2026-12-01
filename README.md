@@ -83,7 +83,7 @@ scripts\setup-backends.ps1
 scripts/setup-backends.sh
 ```
 
-The script is idempotent. It clones ComfyUI and the required custom nodes, installs a prebuilt llama.cpp and creates the virtual environments. It does not download models; the app does that from its first-run **setup page**.
+The script is idempotent. It clones ComfyUI and the required custom nodes, installs a prebuilt llama.cpp and creates the virtual environments. It does not download models; the app does that from its first-run **settings page**.
 
 Useful flags: `-Update` (pull latest), `-Verify` (check only), `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda`, `-TorchIndex`.
 
@@ -96,12 +96,14 @@ cd ..\frontend; npm install
 
 ## Models
 
-When any model listed in [`backend/models.json`](backend/models.json) is missing, the app opens a setup page (also at `#/setup`). It downloads the files into `backend/models` with progress, resumes interrupted downloads and skips files you already have. Pick a content profile first:
+When any model listed in [`backend/models.json`](backend/models.json) is missing, the app opens the settings page (also at `#/settings`, or the ⚙ button in the header). Its **Model files** section downloads the files into `backend/models` with progress, resumes interrupted downloads and skips files you already have. Pick a content profile first:
 
 - **sfw** (default): the stock Moss Image SFT model from Hugging Face.
 - **nsfw**: Moody Moss Mix V6 and the unlocked H3 LoRAs (`M3_Unlocked`, `BoobSlider`). Moody Moss Mix and `M3_Unlocked` come from Civitai and need an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download those files yourself into the listed `backend/models` folders.
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Refmods are your own files and are not downloaded: put `<name>.safetensors` and `<name>.png` in `backend/models/refmods`. Set `HF_TOKEN` for gated Hugging Face repos.
+
+**Switching models.** The **Generation models** section of the settings page chooses the video checkpoint (the default fused H3 model with its LoRA stack, or MotionTie, which runs without LoRAs) and the edit LoRA (Edit HQ or CharRef). A model whose file is missing is shown but cannot be picked. The choice is saved in `backend/data/preferences.json` and applies from the next generation; a running one finishes with the model it started with. MotionTie is not downloaded for you: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`.
 
 ## Run
 
@@ -135,8 +137,8 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_DATA_DIR` | `backend/data` | Database and generated media |
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `10` | Upper limit for video length (s) |
-| `IMAGINE_EDIT_MODEL` | `hq` | Edit LoRA: `hq` or `charref` (edits that use a reference character always use `charref`) |
-| `IMAGINE_H3_MODEL` | `default` | Video checkpoint: `default` (fused ref-delta model plus the LoRA stack) or `motiontie` (`models/diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors`, runs without LoRAs; you supply the file) |
+| `IMAGINE_EDIT_MODEL` | `hq` | Initial edit LoRA: `hq` or `charref`; a choice saved on the settings page wins (edits that use a reference character always use `charref`) |
+| `IMAGINE_H3_MODEL` | `default` | Initial video checkpoint: `default` or `motiontie`; a choice saved on the settings page wins |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | Frame interpolation model |
@@ -158,6 +160,7 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `GET /api/jobs/{id}/events`, `GET /api/events` | SSE stream for one job / all jobs |
 | `POST /api/jobs/{id}/cancel` | Cancel a job |
 | `GET /api/setup`, `POST /api/setup/download`, `POST /api/setup/cancel` | Model install status, start (profile, optional Civitai token) and cancel |
+| `GET /api/preferences`, `PUT /api/preferences` | The selectable video and edit models (with what is installed) and switching between them |
 | `GET /api/gallery`, `GET /api/gallery/{root}` | Stacked gallery and a single asset tree |
 | `GET /api/assets`, `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file`, `/thumbnail`, `/download` | Media; `download` embeds the recipe |
@@ -199,4 +202,4 @@ cd backend;  uv run python tools/demo.py           # generates the demo gallery 
 
 ## License
 
-The code in this repository is [MIT](LICENSE), except [comfy_nodes/imagine_studio](comfy_nodes/imagine_studio), a ComfyUI custom node that links against ComfyUI and is [GPL-3.0](comfy_nodes/imagine_studio/LICENSE). ComfyUI, llama.cpp and the models are separate projects that the setup scripts and the setup page download on demand. They are not included here and keep their own licenses, so check the terms of each model (for example the Civitai ones) before redistributing outputs.
+The code in this repository is [MIT](LICENSE), except [comfy_nodes/imagine_studio](comfy_nodes/imagine_studio), a ComfyUI custom node that links against ComfyUI and is [GPL-3.0](comfy_nodes/imagine_studio/LICENSE). ComfyUI, llama.cpp and the models are separate projects that the setup scripts and the settings page download on demand. They are not included here and keep their own licenses, so check the terms of each model (for example the Civitai ones) before redistributing outputs.

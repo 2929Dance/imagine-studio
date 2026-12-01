@@ -27,12 +27,13 @@ from .config import Settings
 from .db import Database
 from .events import TERMINAL, EventBus
 from .lineage import DeletePlan, plan_delete
+from . import preferences as prefs
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
 from .tagging import auto_tag
 from .schemas import (
     AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
-    RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
+    Preferences, PreferencesBody, RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
     VideoParams,
 )
 from .worker import Deps, Worker, starts_from_image
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
+        prefs.load(settings)
         settings.media_dir.mkdir(parents=True, exist_ok=True)
         deps = Deps(settings, db, EventBus(), comfy or ComfyClient(settings.comfy_url), llm or LlmClient(settings.llm_url))
         worker = Worker(deps)
@@ -104,6 +106,20 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def setup_cancel():
         await inst.cancel()
         return inst.status()
+
+    # ------------------------------------------------------------ settings
+    @app.get("/api/preferences", response_model=Preferences)
+    async def get_preferences():
+        return prefs.current(settings)
+
+    @app.put("/api/preferences", response_model=Preferences)
+    async def put_preferences(body: PreferencesBody):
+        try:
+            return prefs.update(settings, body)
+        except LookupError as e:
+            raise HTTPException(422, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
 
     @app.get("/api/refmods/{name}/thumbnail")
     async def refmod_thumbnail(name: str):

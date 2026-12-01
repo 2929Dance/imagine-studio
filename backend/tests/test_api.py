@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 from pathlib import Path
 
@@ -370,6 +371,63 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         assert wait(c, r.json()["id"])["status"] == "done"
         copy = [a for a in c.get("/api/assets").json() if a["id"] != video["id"]][0]
         assert copy["params"]["h3_model"] == "motiontie"
+
+
+def test_switching_models_in_the_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    (tmp_path / "models" / "refmods").mkdir(parents=True)
+    models = tmp_path / "models"
+    unet = models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+
+    def client(comfy):
+        return TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm()))
+
+    comfy = FakeComfy()
+    with client(comfy) as c:
+        p = c.get("/api/preferences").json()
+        assert p["h3_model"] == "default" and p["edit_model"] == "hq"
+        assert {o["id"]: o["installed"] for o in p["h3_models"]} == {"default": True, "motiontie": False}
+        assert c.put("/api/preferences", json={"h3_model": "motiontie"}).status_code == 409  # not installed
+        assert c.put("/api/preferences", json={"h3_model": "nope"}).status_code == 422
+        assert c.get("/api/preferences").json()["h3_model"] == "default"
+
+        unet.parent.mkdir(parents=True)
+        unet.touch()
+        assert c.put("/api/preferences", json={"h3_model": "motiontie"}).json()["h3_model"] == "motiontie"
+        saved = json.loads((tmp_path / "data" / "preferences.json").read_text())
+        assert saved == {"h3_model": "motiontie"}  # the edit model was not chosen here, so it stays environment-driven
+        assert c.put("/api/preferences", json={}).json()["h3_model"] == "motiontie"  # omitted fields are left alone
+        comfy.delay = 0.5
+        jid = c.post("/api/jobs", json={"kind": "video", "prompt": "x"}).json()["id"]
+        while not comfy.graphs:
+            time.sleep(0.02)
+        c.put("/api/preferences", json={"h3_model": "default"})  # switched while it renders
+        assert wait(c, jid)["status"] == "done"
+        assert comfy.graphs[0]["5509"]["inputs"]["unet_name"] == unet.name
+        assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "motiontie"  # what was used, not what is selected now
+        comfy.delay = 0.0
+        wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "y"}).json()["id"])
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] != unet.name  # the next one follows the new choice
+
+        wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
+        src = [a for a in c.get("/api/assets").json() if a["kind"] == "image"][0]["id"]
+        assert c.put("/api/preferences", json={"edit_model": "charref"}).status_code == 409  # its LoRA is not installed
+        (models / "loras").mkdir()
+        (models / "loras" / w.EDIT_MODELS["charref"]["lora"]).touch()
+        assert c.put("/api/preferences", json={"edit_model": "charref"}).json()["edit_model"] == "charref"
+        wait(c, c.post("/api/jobs", json={"kind": "edit", "prompt": "red", "source_asset_id": src}).json()["id"])
+        assert comfy.graphs[-1]["4"]["inputs"]["lora_name"] == w.EDIT_MODELS["charref"]["lora"]
+        edit = [a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit"][0]
+        assert edit["params"]["edit_model"] == "charref"
+        c.put("/api/preferences", json={"h3_model": "motiontie"})
+
+    with client(FakeComfy()) as c:  # a restart keeps the choices
+        p = c.get("/api/preferences").json()
+        assert p["h3_model"] == "motiontie" and p["edit_model"] == "charref"
+    unet.unlink()
+    (tmp_path / "data" / "preferences.json").write_text("not json")
+    with client(FakeComfy()) as c:  # a damaged file falls back to the defaults
+        assert c.get("/api/preferences").json()["h3_model"] == "default"
 
 
 def test_missing_media_file_is_a_404(ctx):

@@ -22,8 +22,10 @@ H_UNET = "5509"
 # H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own) and
 # whether the LoRA stack is applied. MotionTie is a turbo-merged model, so it runs without the LoRAs.
 H3_MODELS = {
-    "default": dict(unet=None, loras=True),
-    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False),
+    "default": dict(unet=None, loras=True, label="MiniMax H3 + LoRAs",
+                    note="The fused ref-delta checkpoint with the turbo LoRA stack."),
+    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, label="MotionTie",
+                      note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57."),
 }
 # Applied to every video, in order: (file in models/loras, strength, Civitai AIR if the LoRA is published there).
 H_LORAS = [
@@ -84,10 +86,12 @@ E_LOAD, E_SCALE, E_POS, E_NEG, E_LORA, E_SAMPLER = "10", "11", "14", "15", "4", 
 E_LATENT, E_SIZE = "13", "20"
 # Edit LoRAs: file in models/loras, the text-encode layout it was trained with, and sampler settings.
 EDIT_MODELS = {
-    "hq": dict(lora="moss_edit_hq_armV5.safetensors", edit_format="ai-toolkit", steps=25, cfg=1.0),  # akhaliq/MOSS-Image-Edit-HQ
+    "hq": dict(lora="moss_edit_hq_armV5.safetensors", edit_format="ai-toolkit", steps=25, cfg=1.0,  # akhaliq/MOSS-Image-Edit-HQ
+               label="Edit HQ", note="General instruction-based edits."),
     # 7err4/MOSS-Image-CharRef: reference character -> new scene; full-mode sampling
     "charref": dict(lora="moss_image_charref_v2.safetensors", edit_format="ai-toolkit", steps=50, cfg=3.0, scheduler="sgm_uniform",
-                    prefix="Same character and art style as Picture 1. "),
+                    prefix="Same character and art style as Picture 1. ", label="CharRef",
+                    note="Keeps a character's look; slower. Edits that use a reference character always use it."),
 }
 
 

@@ -1,4 +1,4 @@
-"""Downloads the model files listed in models.json into the models directory, with progress for the setup page."""
+"""Downloads the model files listed in models.json into the models directory, with progress for the settings page."""
 
 from __future__ import annotations
 

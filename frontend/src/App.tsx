@@ -6,7 +6,7 @@ import { Gallery } from './pages/Gallery'
 import { JobCard } from './components/JobCard'
 import { PromptBar } from './components/PromptBar'
 import { Reel } from './pages/Reel'
-import { Setup } from './pages/Setup'
+import { Settings } from './pages/Settings'
 import { jobPrompt } from './lib/presets'
 import { useDismissed } from './hooks/useDismissed'
 import './App.css'
@@ -17,14 +17,14 @@ const parseRoute = () => /^#\/a\/([\w-]+)/.exec(window.location.hash)?.[1] ?? nu
 const parseFocusJob = () => /^#\/a\/[\w-]+\?j=([\w-]+)/.exec(window.location.hash)?.[1] ?? null
 const parseJobRoute = () => /^#\/j\/([\w-]+)/.exec(window.location.hash)?.[1] ?? null
 const parseReel = () => window.location.hash.split('?')[0] === '#/reel'
-const parseSetup = () => window.location.hash === '#/setup'
+const parseSettings = () => ['#/settings', '#/setup'].includes(window.location.hash) // #/setup is the page's old address
 
 export default function App() {
   const [route, setRoute] = useState<string | null>(parseRoute)
   const [jobRoute, setJobRoute] = useState<string | null>(parseJobRoute)
   const [focusJob, setFocusJob] = useState<string | null>(parseFocusJob)
   const [reel, setReel] = useState(parseReel)
-  const [setup, setSetup] = useState(parseSetup)
+  const [settings, setSettings] = useState(parseSettings)
   const [modelsMissing, setModelsMissing] = useState(false)
   const [reelQuery, setReelQuery] = useState('')
   const mainRef = useRef<HTMLElement>(null)
@@ -82,19 +82,19 @@ export default function App() {
   })()
 
   useEffect(() => {
-    const onHash = () => { setRoute(parseRoute()); setJobRoute(parseJobRoute()); setFocusJob(parseFocusJob()); setReel(parseReel()); setSetup(parseSetup()) }
+    const onHash = () => { setRoute(parseRoute()); setJobRoute(parseJobRoute()); setFocusJob(parseFocusJob()); setReel(parseReel()); setSettings(parseSettings()) }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // missing models: send the user to the setup page once per session, then keep a reminder in the header
+  // missing models: send the user to the settings page once per session, then keep a reminder in the header
   useEffect(() => {
-    if (setup) return
+    if (settings) return
     api.setup().then((s) => {
       setModelsMissing(!s.ready)
-      if (!s.ready && !sessionStorage.getItem('setup-skipped') && window.location.hash.replace('#', '') in { '': 1, '/': 1 }) window.location.hash = '#/setup'
+      if (!s.ready && !sessionStorage.getItem('setup-skipped') && window.location.hash.replace('#', '') in { '': 1, '/': 1 }) window.location.hash = '#/settings'
     }).catch(() => {})
-  }, [setup])
+  }, [settings])
 
   useEffect(() => {
     const loadCaps = () => api.capabilities().then(setCaps).catch(() => setCaps(null))
@@ -154,7 +154,7 @@ export default function App() {
     if (firstResult) window.location.replace(`#/a/${firstResult}`)
   }, [firstResult])
 
-  const onGallery = !reel && !jobRoute && !route && !setup
+  const onGallery = !reel && !jobRoute && !route && !settings
   // the gallery stays mounted (hidden) while another view is open, so its filters, pages and scroll position survive
   useLayoutEffect(() => {
     if (onGallery && mainRef.current) mainRef.current.scrollTop = galleryScroll.current
@@ -182,16 +182,18 @@ export default function App() {
           ))}
         </div>
         <button type="button" className="reel-btn" title="Watch random videos" onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}>▶ Reel</button>
+        <button type="button" className={`ghost settings-btn ${settings ? 'on' : ''}`} title="Settings" aria-label="Settings"
+          onClick={() => { window.location.hash = settings ? '#/' : '#/settings' }}>⚙</button>
         <div className="health">
-          {modelsMissing && !setup && <a className="btn setup-link" href="#/setup" title="Some model files are missing">Models missing</a>}
+          {modelsMissing && !settings && <a className="btn setup-link" href="#/settings" title="Some model files are missing">Models missing</a>}
           <span className={caps?.comfy_ok && caps.llm_ok ? 'ok' : 'bad'} title={`ComfyUI: ${caps?.comfy_ok ? 'up' : 'down'} · LLM: ${caps?.llm_ok ? 'up' : 'down'}`}>
             {!caps ? 'Backend offline' : !caps.comfy_ok ? 'ComfyUI down' : !caps.llm_ok ? 'LLM down' : 'Backend ready'}
           </span>
         </div>
       </header>
 
-      {setup ? (
-        <Setup onDone={() => { sessionStorage.setItem('setup-skipped', '1'); window.location.hash = '#/' }} />
+      {settings ? (
+        <Settings onClose={() => { sessionStorage.setItem('setup-skipped', '1'); window.location.hash = '#/' }} />
       ) : reel ? (
         <Reel onClose={() => open(null)} onOpen={open} />
       ) : jobRoute ? (

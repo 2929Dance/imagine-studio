@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND_DIR / "data"
     workflows_dir: Path = BACKEND_DIR / "comfy_workflows"
     models_dir: Path = BACKEND_DIR / "models"
-    models_manifest: Path = BACKEND_DIR / "models.json"  # what the setup page downloads
+    models_manifest: Path = BACKEND_DIR / "models.json"  # what the settings page downloads
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Limits imposed by running the LLM next to the video model; raise when the LLM is not resident.
@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     @property
     def media_dir(self) -> Path:
         return self.data_dir / "media"
+
+    @property
+    def preferences_path(self) -> Path:
+        return self.data_dir / "preferences.json"
 
     @property
     def db_path(self) -> Path:

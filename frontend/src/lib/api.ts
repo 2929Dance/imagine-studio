@@ -73,6 +73,8 @@ export interface SetupItem {
   url: string
 }
 export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
+export interface ModelOption { id: string; label: string; note: string; installed: boolean; file: string | null }
+export interface Preferences { h3_model: string; edit_model: string; h3_models: ModelOption[]; edit_models: ModelOption[] }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -97,6 +99,8 @@ export const api = {
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),
   cancelSetup: () => req<SetupStatus>('/setup/cancel', json('POST')),
+  preferences: () => req<Preferences>('/preferences'),
+  setPreferences: (b: { h3_model?: string; edit_model?: string }) => req<Preferences>('/preferences', json('PUT', b)),
   capabilities: () => req<Capabilities>('/capabilities'),
   createJob: (b: JobCreate) => req<Job>('/jobs', json('POST', b)),
   listJobs: () => req<Job[]>('/jobs?limit=30'),

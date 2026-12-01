@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
+import type { ModelOption, Preferences, SetupItem, SetupProfile, SetupStatus } from '../lib/api'
 
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
 
@@ -12,7 +12,62 @@ const label = (i: SetupItem) => {
   return i.needs_token ? 'Needs Civitai token' : 'Missing'
 }
 
-export function Setup({ onDone }: { onDone: () => void }) {
+/** One group of mutually exclusive model choices. A model whose file is missing is shown but cannot be picked. */
+function ModelChoice({ title, options, value, onPick }: {
+  title: string; options: ModelOption[]; value: string; onPick: (id: string) => void
+}) {
+  return (
+    <fieldset className="model-choice">
+      <legend>{title}</legend>
+      {options.map((o) => (
+        <label key={o.id} className={`${o.id === value ? 'on' : ''}${o.installed ? '' : ' missing'}`}>
+          <input type="radio" name={title} checked={o.id === value} disabled={!o.installed && o.id !== value} onChange={() => onPick(o.id)} />
+          <span>
+            <b>{o.label}</b>
+            <small className="hint">{o.note}</small>
+            {!o.installed && <small className="error">Not installed: {o.file} is missing from the models folder</small>}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function GenerationModels() {
+  const [prefs, setPrefs] = useState<Preferences | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { api.preferences().then(setPrefs).catch((e) => setError((e as Error).message)) }, [])
+  const pick = (patch: { h3_model?: string; edit_model?: string }) => {
+    setError(null)
+    api.setPreferences(patch).then(setPrefs).catch((e) => setError((e as Error).message))
+  }
+  return (
+    <section>
+      <h3>Generation models</h3>
+      <p className="hint">The choice applies to the next generation. A running one finishes with the model it started with.</p>
+      {prefs && (<>
+        <ModelChoice title="Video" options={prefs.h3_models} value={prefs.h3_model} onPick={(h3_model) => pick({ h3_model })} />
+        <ModelChoice title="Image edits" options={prefs.edit_models} value={prefs.edit_model} onPick={(edit_model) => pick({ edit_model })} />
+      </>)}
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+export function Settings({ onClose }: { onClose: () => void }) {
+  return (
+    <main className="setup settings">
+      <div className="settings-head">
+        <h2>Settings</h2>
+        <button className="ghost" onClick={onClose}>← Back</button>
+      </div>
+      <GenerationModels />
+      <ModelFiles onDone={onClose} />
+    </main>
+  )
+}
+
+function ModelFiles({ onDone }: { onDone: () => void }) {
   const [st, setSt] = useState<SetupStatus | null>(null)
   const [profile, setProfile] = useState<SetupProfile | null>(null)
   const [token, setToken] = useState('')
@@ -53,8 +108,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const failed = missing.some((i) => i.status === 'error')
 
   return (
-    <main className="setup">
-      <h2>Set up models</h2>
+    <section className="settings-files">
+      <h3>Model files</h3>
       <p className="hint">Downloads go to <code>backend/models</code>. Files you already have are kept and interrupted downloads resume.</p>
       <div className="setup-profile">
         {(['sfw', 'nsfw'] as const).map((p) => (
@@ -96,12 +151,12 @@ export function Setup({ onDone }: { onDone: () => void }) {
         {st?.running
           ? <button onClick={cancel}>Cancel</button>
           : st?.ready
-            ? <button className="primary" onClick={onDone}>Continue</button>
+            ? <button className="primary" onClick={onDone}>Done</button>
             : <>
                 <button className="primary" disabled={!st || !missing.length} onClick={start}>{failed ? 'Retry' : 'Download'} {missing.length} file{missing.length === 1 ? '' : 's'}</button>
                 <button className="ghost" onClick={onDone}>Skip for now</button>
               </>}
       </div>
-    </main>
+    </section>
   )
 }

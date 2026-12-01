@@ -341,7 +341,9 @@ class Worker:
         self._progress(job, r, base, share, 0.0)
         v = job.request.video
         post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
-        graph = self._graph(job, r, first_frame)
+        # the models can be switched in the settings at any time: fix them for this render, graph and metadata alike
+        info["h3_model"], info["edit_model"] = self.d.settings.h3_model, self._edit_model(job.request)
+        graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
         if post:
@@ -438,17 +440,17 @@ class Worker:
                 outputs = ev["outputs"]
         return outputs
 
-    def _edit_model(self, req) -> str:
-        return "charref" if req.reference_refmod else self.d.settings.edit_model
+    def _edit_model(self, req, chosen: str | None = None) -> str:
+        return "charref" if req.reference_refmod else chosen or self.d.settings.edit_model
 
-    def _graph(self, job: Job, r: Render, first_frame: str | None) -> dict:
+    def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
         req = job.request
         graph_src, _ = self._flows[JobKind.edit if req.is_edit else req.kind]
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
         if req.is_edit:
             g = wf.build_edit(graph_src, instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                              megapixels=req.image.megapixels, source=first_frame, model=self._edit_model(req),
+                              megapixels=req.image.megapixels, source=first_frame, model=info["edit_model"],
                               aspect_ratio=req.image.aspect_ratio if req.reference_refmod else None, unet=unet)
         elif req.kind is JobKind.image:
             g = wf.build_moss(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
@@ -458,7 +460,7 @@ class Worker:
             g = wf.build_h3(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=v.refmods, steps=v.steps,
-                            loras=wf.available_loras(self.d.settings.loras_dir), model=self.d.settings.h3_model)
+                            loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"])
         wf.assert_valid(g)
         return g
 
@@ -524,7 +526,7 @@ class Worker:
             if ext == "png" and not is_video and data[:8] == b"\x89PNG\r\n\x1a\n":
                 size, graph = md.png_info(data)
                 details = md.graph_details(graph or {})
-                extra = {"Edit model": self._edit_model(req) if req.is_edit else None, "Software": "imagine-studio"}
+                extra = {"Edit model": info["edit_model"] if req.is_edit else None, "Software": "imagine-studio"}
                 text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size or None,
                                           details=details, extra=extra, resources=md.IMAGE_RESOURCES)
                 data = md.embed_png(data, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size or None,
@@ -563,7 +565,7 @@ class Worker:
                 )
             if req.is_edit:
                 params["op"] = "edit"
-                params["edit_model"] = self._edit_model(req)
+                params["edit_model"] = info["edit_model"]
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod
             meta = AssetMeta(
