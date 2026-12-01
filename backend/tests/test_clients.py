@@ -61,6 +61,22 @@ async def test_comfy_happy_path_and_foreign_events_ignored():
     assert events[-1]["outputs"] == {"9": {}}
 
 
+async def test_comfy_scheduler_names_in_both_object_info_formats():
+    def client(status, **kwargs):
+        c = ComfyClient()
+        c.http = httpx.AsyncClient(base_url=c.base, transport=httpx.MockTransport(lambda r: httpx.Response(status, **kwargs)))
+        return c
+
+    def info(spec):
+        return dict(json={"BasicScheduler": {"input": {"required": {"scheduler": spec}}}})
+
+    new = client(200, **info(["COMBO", {"multiselect": False, "options": ["simple", "beta57"]}]))
+    old = client(200, **info([["simple", "beta57"]]))
+    assert await new.scheduler_names() == await old.scheduler_names() == ["simple", "beta57"]
+    assert await client(500).scheduler_names() is None  # cannot be asked
+    assert await client(200, json={}).scheduler_names() is None  # an unexpected answer
+
+
 async def test_llm_stream_skips_noise():
     sse = "\n".join([
         ": keep-alive",

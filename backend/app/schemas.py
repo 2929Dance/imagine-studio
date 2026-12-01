@@ -211,19 +211,22 @@ class ModelOption(BaseModel):
     id: str
     label: str
     note: str
-    installed: bool
-    file: str | None = None  # the file that has to be present, if any
+    available: bool
+    reason: str | None = None  # why it cannot be chosen
 
 
 class Preferences(BaseModel):
     h3_model: str
+    h3_sampler: str
     edit_model: str
     h3_models: list[ModelOption]
+    h3_samplers: list[ModelOption]
     edit_models: list[ModelOption]
 
 
 class PreferencesBody(BaseModel):
     h3_model: str | None = None
+    h3_sampler: str | None = None
     edit_model: str | None = None
 
 

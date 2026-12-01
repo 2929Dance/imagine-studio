@@ -110,6 +110,11 @@ class FakeComfy:
     async def interrupt(self):
         pass
 
+    schedulers: list[str] | None = None  # what ComfyUI offers; None = cannot be asked
+
+    async def scheduler_names(self):
+        return self.schedulers
+
     async def fetch(self, filename, subfolder="", type_="output"):
         return filename.encode()  # o.png = rendered image, p.png = video poster
 
@@ -386,7 +391,8 @@ def test_switching_models_in_the_settings(tmp_path, monkeypatch):
     with client(comfy) as c:
         p = c.get("/api/preferences").json()
         assert p["h3_model"] == "default" and p["edit_model"] == "hq"
-        assert {o["id"]: o["installed"] for o in p["h3_models"]} == {"default": True, "motiontie": False}
+        assert {o["id"]: o["available"] for o in p["h3_models"]} == {"default": True, "motiontie": False}
+        assert p["h3_models"][1]["reason"].startswith("motiontie_") and p["h3_models"][0]["reason"] is None
         assert c.put("/api/preferences", json={"h3_model": "motiontie"}).status_code == 409  # not installed
         assert c.put("/api/preferences", json={"h3_model": "nope"}).status_code == 422
         assert c.get("/api/preferences").json()["h3_model"] == "default"
@@ -428,6 +434,42 @@ def test_switching_models_in_the_settings(tmp_path, monkeypatch):
     (tmp_path / "data" / "preferences.json").write_text("not json")
     with client(FakeComfy()) as c:  # a damaged file falls back to the defaults
         assert c.get("/api/preferences").json()["h3_model"] == "default"
+
+
+def test_h3_sampler_choice(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    (tmp_path / "models" / "refmods").mkdir(parents=True)
+    comfy = FakeComfy()
+    comfy.schedulers = ["simple", "beta"]  # ComfyUI has not been restarted since the node learned beta57
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models"), comfy, FakeLlm())) as c:
+        opts = {o["id"]: o for o in c.get("/api/preferences").json()["h3_samplers"]}
+        assert opts["default"]["available"] and not opts["lcm_beta57"]["available"]
+        assert "Restart ComfyUI" in opts["lcm_beta57"]["reason"]
+        assert c.put("/api/preferences", json={"h3_sampler": "lcm_beta57"}).status_code == 409
+
+        comfy.schedulers = ["simple", "beta", "beta57"]  # restarted
+        assert c.put("/api/preferences", json={"h3_sampler": "lcm_beta57"}).json()["h3_sampler"] == "lcm_beta57"
+        wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "x"}).json()["id"])
+        g = comfy.graphs[-1]
+        assert g["5496"]["inputs"]["sampler_name"] == "lcm" and g["5501"]["inputs"]["scheduler"] == "beta57"
+        video = c.get("/api/assets").json()[0]
+        assert video["params"]["h3_sampler"] == "lcm_beta57"
+        r = c.post(f"/api/assets/{video['id']}/postprocess", json={"upscale": 2, "interpolate": 1})
+        assert wait(c, r.json()["id"])["status"] == "done"
+        copy = [a for a in c.get("/api/assets").json() if a["id"] != video["id"]][0]
+        assert copy["params"]["h3_sampler"] == "lcm_beta57"
+
+        comfy.schedulers = ["simple", "beta"]  # ComfyUI came back without it: a video job is refused up front
+        r = c.post("/api/jobs", json={"kind": "video", "prompt": "y"})
+        assert r.status_code == 422 and "beta57" in r.text
+        assert c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).status_code == 202  # images do not use it
+
+        comfy.schedulers = None  # ComfyUI cannot be asked: the choice is not blocked
+        assert c.get("/api/preferences").json()["h3_samplers"][1]["available"]
+        assert c.put("/api/preferences", json={"h3_sampler": "default"}).json()["h3_sampler"] == "default"
+        wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "z"}).json()["id"])
+        g = comfy.graphs[-1]
+        assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"
 
 
 def test_missing_media_file_is_a_404(ctx):

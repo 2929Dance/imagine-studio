@@ -343,6 +343,7 @@ class Worker:
         post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
         # the models can be switched in the settings at any time: fix them for this render, graph and metadata alike
         info["h3_model"], info["edit_model"] = self.d.settings.h3_model, self._edit_model(job.request)
+        info["h3_sampler"] = self.d.settings.h3_sampler
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -414,6 +415,7 @@ class Worker:
             "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
             "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
             "h3_model": src.params.get("h3_model", "default"),
+            "h3_sampler": src.params.get("h3_sampler", "default"),
             "workflow": {"file": "post (RTX VSR + RIFE)"},
         }
         await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
@@ -460,7 +462,7 @@ class Worker:
             g = wf.build_h3(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=v.refmods, steps=v.steps,
-                            loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"])
+                            loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         wf.assert_valid(g)
         return g
 
@@ -561,7 +563,7 @@ class Worker:
                 params.update(
                     duration=p.duration, steps=p.steps, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
                     refmods=[x.model_dump() for x in p.refmods], upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
-                    h3_model=h3_model,
+                    h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler),
                 )
             if req.is_edit:
                 params["op"] = "edit"

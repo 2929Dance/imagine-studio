@@ -109,13 +109,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     # ------------------------------------------------------------ settings
     @app.get("/api/preferences", response_model=Preferences)
-    async def get_preferences():
-        return prefs.current(settings)
+    async def get_preferences(request: Request):
+        return await prefs.current(settings, deps(request).comfy)
 
     @app.put("/api/preferences", response_model=Preferences)
-    async def put_preferences(body: PreferencesBody):
+    async def put_preferences(body: PreferencesBody, request: Request):
         try:
-            return prefs.update(settings, body)
+            return await prefs.update(settings, deps(request).comfy, body)
         except LookupError as e:
             raise HTTPException(422, str(e)) from e
         except ValueError as e:
@@ -140,9 +140,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             unknown = [r.name for r in v.refmods if r.name not in refmod_names()]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
-            unet = wf.H3_MODELS[settings.h3_model]["unet"]
-            if unet and not (settings.models_dir / "diffusion_models" / unet).exists():
-                raise HTTPException(422, f"the {settings.h3_model} model file is missing: models/diffusion_models/{unet}")
+            for field in ("h3_model", "h3_sampler"):  # the saved choices must be usable right now
+                key = getattr(settings, field)
+                if (why := await prefs.problem(settings, d.comfy, field, key)) is not None:
+                    raise HTTPException(422, f"{prefs.CATALOGS[field][key]['label']} is not available: {why}")
         if req.reference_refmod and (req.reference_refmod not in refmod_names()
                                      or not (settings.refmod_dir / f"{req.reference_refmod}.png").exists()):
             raise HTTPException(422, f"refmod {req.reference_refmod} has no icon image")

@@ -60,7 +60,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 ```
 
 - **Backend** ([`backend/app`](backend/app)): FastAPI + SQLite (aiosqlite). A single worker pulls jobs off a FIFO queue, asks the LLM to enhance the prompt ([`enhance.py`](backend/app/enhance.py)), fills in the ComfyUI workflow ([`workflows.py`](backend/app/workflows.py)), submits it, and relays progress and previews from ComfyUI's WebSocket to the browser ([`comfy.py`](backend/app/comfy.py), [`events.py`](backend/app/events.py)). Results land in `backend/data` as files plus rows in `imagine.db`.
-- **ComfyUI** runs the workflows in [`backend/comfy_workflows`](backend/comfy_workflows) (API format for execution, UI format kept for editing). A small custom node in [`comfy_nodes/imagine_studio`](comfy_nodes/imagine_studio) evicts the text encoder between stages to save VRAM.
+- **ComfyUI** runs the workflows in [`backend/comfy_workflows`](backend/comfy_workflows) (API format for execution, UI format kept for editing). A small custom node in [`comfy_nodes/imagine_studio`](comfy_nodes/imagine_studio) evicts the text encoder between stages to save VRAM and adds the `beta57` scheduler.
 - **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 4096 context).
 - **Frontend** ([`frontend/src`](frontend/src)): React 19, Vite, TypeScript, hash-based routes.
 
@@ -103,7 +103,7 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Refmods are your own files and are not downloaded: put `<name>.safetensors` and `<name>.png` in `backend/models/refmods`. Set `HF_TOKEN` for gated Hugging Face repos.
 
-**Switching models.** The **Generation models** section of the settings page chooses the video checkpoint (the default fused H3 model with its LoRA stack, or MotionTie, which runs without LoRAs) and the edit LoRA (Edit HQ or CharRef). A model whose file is missing is shown but cannot be picked. The choice is saved in `backend/data/preferences.json` and applies from the next generation; a running one finishes with the model it started with. MotionTie is not downloaded for you: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`.
+**Switching models.** The **Generation models** section of the settings page chooses the video checkpoint (the default fused H3 model with its LoRA stack, or MotionTie, which runs without LoRAs), the video sampler (Euler / simple, or LCM / beta57 as MotionTie recommends) and the edit LoRA (Edit HQ or CharRef). A choice that cannot be used right now is shown with the reason and cannot be picked. The choice is saved in `backend/data/preferences.json` and applies from the next generation; a running one finishes with the model it started with. MotionTie is not downloaded for you: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. The `beta57` scheduler is added to ComfyUI by the Imagine Studio node in [`comfy_nodes`](comfy_nodes/imagine_studio), so restart ComfyUI once after updating (no extra node pack needed).
 
 ## Run
 
@@ -139,6 +139,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_VIDEO_MAX_DURATION` | `10` | Upper limit for video length (s) |
 | `IMAGINE_EDIT_MODEL` | `hq` | Initial edit LoRA: `hq` or `charref`; a choice saved on the settings page wins (edits that use a reference character always use `charref`) |
 | `IMAGINE_H3_MODEL` | `default` | Initial video checkpoint: `default` or `motiontie`; a choice saved on the settings page wins |
+| `IMAGINE_H3_SAMPLER` | `default` | Initial video sampler/scheduler: `default` (euler / simple) or `lcm_beta57`; a choice saved on the settings page wins |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | Frame interpolation model |

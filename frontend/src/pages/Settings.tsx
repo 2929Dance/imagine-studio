@@ -12,7 +12,7 @@ const label = (i: SetupItem) => {
   return i.needs_token ? 'Needs Civitai token' : 'Missing'
 }
 
-/** One group of mutually exclusive model choices. A model whose file is missing is shown but cannot be picked. */
+/** One group of mutually exclusive choices. One that cannot be used right now is shown with the reason but cannot be picked. */
 function ModelChoice({ title, options, value, onPick }: {
   title: string; options: ModelOption[]; value: string; onPick: (id: string) => void
 }) {
@@ -20,12 +20,12 @@ function ModelChoice({ title, options, value, onPick }: {
     <fieldset className="model-choice">
       <legend>{title}</legend>
       {options.map((o) => (
-        <label key={o.id} className={`${o.id === value ? 'on' : ''}${o.installed ? '' : ' missing'}`}>
-          <input type="radio" name={title} checked={o.id === value} disabled={!o.installed && o.id !== value} onChange={() => onPick(o.id)} />
+        <label key={o.id} className={`${o.id === value ? 'on' : ''}${o.available ? '' : ' missing'}`}>
+          <input type="radio" name={title} checked={o.id === value} disabled={!o.available && o.id !== value} onChange={() => onPick(o.id)} />
           <span>
             <b>{o.label}</b>
             <small className="hint">{o.note}</small>
-            {!o.installed && <small className="error">Not installed: {o.file} is missing from the models folder</small>}
+            {!o.available && <small className="error">Not available: {o.reason}</small>}
           </span>
         </label>
       ))}
@@ -37,7 +37,7 @@ function GenerationModels() {
   const [prefs, setPrefs] = useState<Preferences | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { api.preferences().then(setPrefs).catch((e) => setError((e as Error).message)) }, [])
-  const pick = (patch: { h3_model?: string; edit_model?: string }) => {
+  const pick = (patch: { h3_model?: string; h3_sampler?: string; edit_model?: string }) => {
     setError(null)
     api.setPreferences(patch).then(setPrefs).catch((e) => setError((e as Error).message))
   }
@@ -47,6 +47,7 @@ function GenerationModels() {
       <p className="hint">The choice applies to the next generation. A running one finishes with the model it started with.</p>
       {prefs && (<>
         <ModelChoice title="Video" options={prefs.h3_models} value={prefs.h3_model} onPick={(h3_model) => pick({ h3_model })} />
+        <ModelChoice title="Video sampler" options={prefs.h3_samplers} value={prefs.h3_sampler} onPick={(h3_sampler) => pick({ h3_sampler })} />
         <ModelChoice title="Image edits" options={prefs.edit_models} value={prefs.edit_model} onPick={(edit_model) => pick({ edit_model })} />
       </>)}
       {error && <p className="error">{error}</p>}

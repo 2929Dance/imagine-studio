@@ -19,6 +19,13 @@ H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
 H_UNET = "5509"
+H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
+# H3 sampler/scheduler pairs selectable with Settings.h3_sampler. beta57 is added to ComfyUI by comfy_nodes/imagine_studio.
+H3_SAMPLERS = {
+    "default": dict(sampler="euler", scheduler="simple", label="Euler / simple", note="The workflow's own settings."),
+    "lcm_beta57": dict(sampler="lcm", scheduler="beta57", label="LCM / beta57",
+                       note="The pair MotionTie recommends: bigger early steps, finer ones near the end."),
+}
 # H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own) and
 # whether the LoRA stack is applied. MotionTie is a turbo-merged model, so it runs without the LoRAs.
 H3_MODELS = {
@@ -131,9 +138,12 @@ def build_h3(
     steps: int = 8,
     loras: list[tuple[str, float, str]] | None = None,  # defaults to all of H_LORAS
     model: str = "default",  # a key of H3_MODELS
+    sampler: str = "default",  # a key of H3_SAMPLERS
 ) -> dict:
     g = copy.deepcopy(wf)
     spec = H3_MODELS[model]
+    g[H_SAMPLER]["inputs"]["sampler_name"] = H3_SAMPLERS[sampler]["sampler"]
+    g[H_SCHEDULER]["inputs"]["scheduler"] = H3_SAMPLERS[sampler]["scheduler"]
     if spec["unet"]:
         g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
     chain = (H_LORAS if loras is None else loras) if spec["loras"] else []

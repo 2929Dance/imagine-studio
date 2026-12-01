@@ -41,6 +41,16 @@ class ComfyClient:
     async def interrupt(self) -> None:
         await self.http.post("/interrupt")
 
+    async def scheduler_names(self) -> list[str] | None:
+        """The schedulers BasicScheduler accepts, or None when ComfyUI cannot be asked."""
+        try:
+            r = await self.http.get("/object_info/BasicScheduler", timeout=5)
+            r.raise_for_status()
+            spec = r.json()["BasicScheduler"]["input"]["required"]["scheduler"]
+            return spec[0] if isinstance(spec[0], list) else spec[1]["options"]  # old and new object_info formats
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+            return None
+
     async def fetch(self, filename: str, subfolder: str = "", type_: str = "output") -> bytes:
         r = await self.http.get("/view", params={"filename": filename, "subfolder": subfolder, "type": type_})
         r.raise_for_status()

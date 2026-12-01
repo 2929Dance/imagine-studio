@@ -66,6 +66,16 @@ def test_h3_motiontie_runs_without_loras(ff, refmod):
     assert len([n for n in d.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(w.H_LORAS)
 
 
+def test_h3_sampler_pairs():
+    for key, spec in w.H3_SAMPLERS.items():
+        g = h3(sampler=key)
+        w.assert_valid(g)
+        assert g["5496"]["inputs"]["sampler_name"] == spec["sampler"] and g["5501"]["inputs"]["scheduler"] == spec["scheduler"]
+    assert H3["5496"]["inputs"]["sampler_name"] == w.H3_SAMPLERS["default"]["sampler"]  # "default" is what the workflow ships with
+    assert H3["5501"]["inputs"]["scheduler"] == w.H3_SAMPLERS["default"]["scheduler"]
+    assert h3(sampler="lcm_beta57", model="motiontie", steps=10)["5501"]["inputs"]["steps"] == 10  # independent of model and steps
+
+
 def test_moss_model_fallback(tmp_path):
     d = tmp_path / "diffusion_models"
     d.mkdir()
