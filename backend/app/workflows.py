@@ -18,6 +18,13 @@ H_LOAD_IMAGE, H_COND, H_REFMOD_APPLY, H_REFMOD_LOADER, H_EVICT = "5640", "5645",
 H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
+H_UNET = "5509"
+# H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own) and
+# whether the LoRA stack is applied. MotionTie is a turbo-merged model, so it runs without the LoRAs.
+H3_MODELS = {
+    "default": dict(unet=None, loras=True),
+    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False),
+}
 # Applied to every video, in order: (file in models/loras, strength, Civitai AIR if the LoRA is published there).
 H_LORAS = [
     # The Civitai files are converted differently from the local ones, so these AIRs are for linking only
@@ -43,7 +50,10 @@ def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
     return [x for x in H_LORAS if (loras_dir / x[0]).exists() or x[0] not in OPTIONAL_LORAS]
 
 
-def h3_resources(loras: list[tuple[str, float, str]] | None = None) -> list:
+def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "default") -> list:
+    """Civitai resources to credit for an H3 render; other checkpoints have no known links, so none are embedded."""
+    if not H3_MODELS[model]["loras"]:
+        return []
     return H_MODELS + [(air, strength) for _, strength, air in (H_LORAS if loras is None else loras) if air]
 
 
@@ -116,14 +126,21 @@ def build_h3(
     refmods: list[RefmodRef] | None = None,
     steps: int = 8,
     loras: list[tuple[str, float, str]] | None = None,  # defaults to all of H_LORAS
+    model: str = "default",  # a key of H3_MODELS
 ) -> dict:
     g = copy.deepcopy(wf)
-    prev = H_LORA
-    for k, (name, strength, _) in enumerate(H_LORAS if loras is None else loras):
+    spec = H3_MODELS[model]
+    if spec["unet"]:
+        g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
+    chain = (H_LORAS if loras is None else loras) if spec["loras"] else []
+    prev = H_UNET
+    for k, (name, strength, _) in enumerate(chain):
         nid = H_LORA if k == 0 else f"{H_LORA}:{k}"
         node = g.setdefault(nid, {"class_type": "LoraLoaderModelOnly", "inputs": {"model": [prev, 0]}})
         node["inputs"].update(lora_name=name, strength_model=strength)
         prev = nid
+    if not chain:  # the model goes straight to the preview node
+        del g[H_LORA]
     g[H_PREVIEW]["inputs"]["model"] = [prev, 0]
     g[H_SCHEDULER]["inputs"]["steps"] = steps
     g[H_PROMPT]["inputs"]["value"] = prompt

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     video_max_megapixels: float = 1.2
     video_max_duration: float = 10.0
     edit_model: Literal["hq", "charref"] = "hq"  # which edit LoRA to use, see workflows.EDIT_MODELS
+    h3_model: Literal["default", "motiontie"] = "default"  # which H3 checkpoint to render with, see workflows.H3_MODELS
     llm_temperature: float = 1.0
     auto_tag: bool = True
     # Post-processing: RTX Video Super Resolution (KJNodes ImageResizeKJv2 + nvidia-vfx) and ComfyUI's native RIFE.

@@ -9,6 +9,7 @@ from app.config import Settings
 from app.enhance import I2VA_LINE, finalize_h3
 from app.main import create_app
 from app.schemas import H3Mode
+from app import workflows as w
 from app.workflows import h3_frame_count
 
 H3_TEXT = "intro\n[Subject] a\n[Style] b\n[Audio] c\n[Shot 1] d"
@@ -344,6 +345,31 @@ def test_assets_time_range(ctx):
     later = c.get(f"/api/assets/{second}").json()["created_at"]
     assert ids(since=later) == {second} and ids(until=later) == {first}
     assert c.get("/api/assets?since=yesterday").status_code == 422
+
+
+def test_h3_model_setting(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    (tmp_path / "models" / "refmods").mkdir(parents=True)
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", h3_model="motiontie")
+    comfy = FakeComfy()
+    with TestClient(create_app(s, comfy, FakeLlm())) as c:
+        body = {"kind": "video", "prompt": "x"}
+        r = c.post("/api/jobs", json=body)
+        assert r.status_code == 422 and "motiontie" in r.text  # the checkpoint is not installed
+        unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+        unet.parent.mkdir(parents=True)
+        unet.touch()
+        r = c.post("/api/jobs", json=body)
+        assert r.status_code == 202, r.text
+        assert wait(c, r.json()["id"])["status"] == "done"
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == unet.name
+        video = c.get("/api/assets").json()[0]
+        assert video["params"]["h3_model"] == "motiontie"
+        # a post-processed copy stays tagged with its source's checkpoint
+        r = c.post(f"/api/assets/{video['id']}/postprocess", json={"upscale": 2, "interpolate": 1})
+        assert wait(c, r.json()["id"])["status"] == "done"
+        copy = [a for a in c.get("/api/assets").json() if a["id"] != video["id"]][0]
+        assert copy["params"]["h3_model"] == "motiontie"
 
 
 def test_missing_media_file_is_a_404(ctx):

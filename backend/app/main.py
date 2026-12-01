@@ -124,6 +124,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             unknown = [r.name for r in v.refmods if r.name not in refmod_names()]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
+            unet = wf.H3_MODELS[settings.h3_model]["unet"]
+            if unet and not (settings.models_dir / "diffusion_models" / unet).exists():
+                raise HTTPException(422, f"the {settings.h3_model} model file is missing: models/diffusion_models/{unet}")
         if req.reference_refmod and (req.reference_refmod not in refmod_names()
                                      or not (settings.refmod_dir / f"{req.reference_refmod}.png").exists()):
             raise HTTPException(422, f"refmod {req.reference_refmod} has no icon image")
@@ -321,7 +324,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             raise HTTPException(404, "the media file is missing")
         resources: list = list(md.IMAGE_RESOURCES)
         if meta.kind is JobKind.video:
-            resources = wf.h3_resources(wf.available_loras(settings.loras_dir))
+            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
             if await starts_from_image(deps(request).db, meta.source_asset_id):
                 resources = md.IMAGE_RESOURCES + resources
         try:

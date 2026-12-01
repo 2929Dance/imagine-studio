@@ -136,6 +136,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `10` | Upper limit for video length (s) |
 | `IMAGINE_EDIT_MODEL` | `hq` | Edit LoRA: `hq` or `charref` (edits that use a reference character always use `charref`) |
+| `IMAGINE_H3_MODEL` | `default` | Video checkpoint: `default` (fused ref-delta model plus the LoRA stack) or `motiontie` (`models/diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors`, runs without LoRAs; you supply the file) |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | Frame interpolation model |

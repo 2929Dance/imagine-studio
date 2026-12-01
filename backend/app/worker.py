@@ -411,6 +411,7 @@ class Worker:
             "attempts": (src.llm or {}).get("attempts", 0), "mode": H3Mode(src.params.get("mode", "T2VA")),
             "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
             "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
+            "h3_model": src.params.get("h3_model", "default"),
             "workflow": {"file": "post (RTX VSR + RIFE)"},
         }
         await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
@@ -457,7 +458,7 @@ class Worker:
             g = wf.build_h3(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=v.refmods, steps=v.steps,
-                            loras=wf.available_loras(self.d.settings.loras_dir))
+                            loras=wf.available_loras(self.d.settings.loras_dir), model=self.d.settings.h3_model)
         wf.assert_valid(g)
         return g
 
@@ -513,7 +514,8 @@ class Worker:
         prev_up, prev_ip = info.get("prev", (1, 1))
         names = [x.name for x in req.video.refmods] if is_video else [req.reference_refmod] if req.reference_refmod else []
         tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
-        video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir))
+        h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
+        video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
         if is_video and await self._starts_from_image(anchor_id):
             video_resources = md.IMAGE_RESOURCES + video_resources  # the first frame was made by the Moss Image checkpoint
         for main, thumb in files:
@@ -557,6 +559,7 @@ class Worker:
                 params.update(
                     duration=p.duration, steps=p.steps, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
                     refmods=[x.model_dump() for x in p.refmods], upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
+                    h3_model=h3_model,
                 )
             if req.is_edit:
                 params["op"] = "edit"
