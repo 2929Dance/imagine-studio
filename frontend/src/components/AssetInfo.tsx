@@ -22,10 +22,10 @@ export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | 
     <div className="details">
       <div className="field"><b>Prompt</b> <CopyButton text={typed} /><p>{typed}</p></div>
       {a.enhanced_prompt && <div className="field"><b>Enhanced</b> <CopyButton text={a.enhanced_prompt} /><p className="enh">{a.enhanced_prompt}</p></div>}
-      {models && <div className="field"><b>Models</b><p>{models}</p></div>}
       <p className="hint">
         seed {p.seed} · {p.aspect_ratio}{p.duration ? ` · ${p.duration}s ${p.mode}` : ''}
         {p.fps ? ` · ${p.fps} fps` : ''}{p.upscale > 1 ? ` · ${p.upscale}x upscale` : ''}
+        {models ? ` · ${models}` : ''}
         {p.refmods?.length ? ` · ${p.refmods.map((r: any) => r.name).join(', ')}` : ''}
         {a.timings.render_s ? ` · ${a.timings.render_s}s render` : ''}
       </p>
