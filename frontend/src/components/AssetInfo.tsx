@@ -1,15 +1,28 @@
-import type { Asset } from '../lib/api'
+import type { Asset, Capabilities, ModelOption } from '../lib/api'
 import { CopyButton } from './CopyButton'
 import { promptWithMentions } from '../lib/presets'
 
+const labelOf = (list: ModelOption[] | undefined, id: string) => list?.find((o) => o.id === id)?.label ?? id
+
+/** The models an asset was made with. Videos from before the choice existed used the defaults; plain images have none to show. */
+function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
+  const p = a.params
+  if (a.kind === 'video') {
+    return [labelOf(caps?.h3_models, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
+  }
+  return p.op === 'edit' && p.edit_model ? labelOf(caps?.edit_models, p.edit_model) : null
+}
+
 /** Prompt, enhanced prompt and generation parameters of an asset. */
-export function AssetInfo({ a }: { a: Asset }) {
+export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | null }) {
   const p = a.params
   const typed = promptWithMentions(a.user_prompt, p.refmods)
+  const models = modelsUsed(a, caps)
   return (
     <div className="details">
       <div className="field"><b>Prompt</b> <CopyButton text={typed} /><p>{typed}</p></div>
       {a.enhanced_prompt && <div className="field"><b>Enhanced</b> <CopyButton text={a.enhanced_prompt} /><p className="enh">{a.enhanced_prompt}</p></div>}
+      {models && <div className="field"><b>Models</b><p>{models}</p></div>}
       <p className="hint">
         seed {p.seed} · {p.aspect_ratio}{p.duration ? ` · ${p.duration}s ${p.mode}` : ''}
         {p.fps ? ` · ${p.fps} fps` : ''}{p.upscale > 1 ? ` · ${p.upscale}x upscale` : ''}

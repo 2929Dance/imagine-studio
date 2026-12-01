@@ -212,7 +212,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
           {selJob && <JobCard key={selJob.id} job={selJob} onFinished={() => {}} part="info" />}
           {selected && (
             <>
-              <AssetInfo a={selected} />
+              <AssetInfo a={selected} caps={caps} />
               <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} onPick={onTagFilter} />
               <div className="actions">
                 <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" onClick={() => rate(selected, 1)}>👍</button>
