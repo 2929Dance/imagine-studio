@@ -60,7 +60,11 @@ def test_h3_motiontie_runs_without_loras(ff, refmod):
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
-    assert w.h3_resources(model="motiontie") == []  # no known Civitai links to credit
+    assert w.h3_resources(model="motiontie") == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]  # only itself, no LoRAs
+    from app import metadata as md
+
+    assert md.civitai_resources(w.h3_resources(model="motiontie")) == [
+        {"modelVersionId": 3484189, "type": "checkpoint", "air": "urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"}]
     d = h3()  # the default keeps its checkpoint and the whole stack
     assert d["5509"]["inputs"]["unet_name"] == H3["5509"]["inputs"]["unet_name"]
     assert len([n for n in d.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(w.H_LORAS)

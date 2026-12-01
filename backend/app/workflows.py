@@ -32,7 +32,8 @@ H3_MODELS = {
     "default": dict(unet=None, loras=True, label="MiniMax H3 + LoRAs",
                     note="The fused ref-delta checkpoint with the turbo LoRA stack."),
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, label="MotionTie",
-                      note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57."),
+                      note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57.",
+                      resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]),
 }
 # Applied to every video, in order: (file in models/loras, strength, Civitai AIR if the LoRA is published there).
 H_LORAS = [
@@ -60,9 +61,9 @@ def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
 
 
 def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "default") -> list:
-    """Civitai resources to credit for an H3 render; other checkpoints have no known links, so none are embedded."""
+    """Civitai resources to credit for an H3 render. A checkpoint that runs without the LoRA stack credits only itself."""
     if not H3_MODELS[model]["loras"]:
-        return []
+        return list(H3_MODELS[model].get("resources", []))
     return H_MODELS + [(air, strength) for _, strength, air in (H_LORAS if loras is None else loras) if air]
 
 
