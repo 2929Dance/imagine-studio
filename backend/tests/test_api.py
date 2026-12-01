@@ -387,7 +387,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
         assert (caps["h3_model"], caps["h3_sampler"], caps["edit_model"]) == ("default", "default", "hq")  # the server defaults
-        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": True, "motiontie": False}
+        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": True, "motiontie": False, "silktie": False}
         assert caps["h3_models"][1]["reason"].startswith("motiontie_") and caps["h3_models"][0]["reason"] is None
         assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"hq": False, "charref": False}  # no LoRAs in this folder
 
@@ -400,6 +400,13 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         unet.parent.mkdir(parents=True)
         unet.touch()
         assert c.get("/api/capabilities").json()["h3_models"][1]["available"]  # picked up without a restart
+        silk = unet.with_name(w.H3_MODELS["silktie"]["unet"])
+        r = c.post("/api/jobs", json={**video, "video": {"model": "silktie"}})
+        assert r.status_code == 422 and "silktie" in r.text  # only MotionTie was installed
+        silk.touch()
+        wait(c, c.post("/api/jobs", json={**video, "video": {"model": "silktie"}}).json()["id"])
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == silk.name
+        assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "silktie"
         r = c.post("/api/jobs", json={**video, "video": {"model": "motiontie"}})
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"

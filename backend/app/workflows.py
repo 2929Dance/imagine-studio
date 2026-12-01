@@ -34,6 +34,9 @@ H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, label="MotionTie",
                       note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57.",
                       resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]),
+    "silktie": dict(unet="silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors", loras=False, label="SilkTie",
+                    note="Another turbo-merged checkpoint that needs no LoRAs.",
+                    resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]),
 }
 # Applied to every video, in order: (file in models/loras, strength, Civitai AIR if the LoRA is published there).
 H_LORAS = [

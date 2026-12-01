@@ -51,23 +51,30 @@ def test_h3_skips_missing_optional_loras(tmp_path):
     assert len(w.h3_resources(loras)) < len(w.h3_resources())
 
 
+@pytest.mark.parametrize("model", ["motiontie", "silktie"])
 @pytest.mark.parametrize("ff", [None, "a.png"])
 @pytest.mark.parametrize("refmod", [False, True])
-def test_h3_motiontie_runs_without_loras(ff, refmod):
-    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None, model="motiontie")
+def test_h3_checkpoints_without_loras(model, ff, refmod):
+    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None, model=model)
     w.assert_valid(g)
-    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
+    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS[model]["unet"]
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
-    assert w.h3_resources(model="motiontie") == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]  # only itself, no LoRAs
     from app import metadata as md
 
-    assert md.civitai_resources(w.h3_resources(model="motiontie")) == [
-        {"modelVersionId": 3484189, "type": "checkpoint", "air": "urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"}]
+    (air,) = w.h3_resources(model=model)  # credits only itself, no LoRAs
+    assert md.civitai_resources([air])[0]["type"] == "checkpoint"
     d = h3()  # the default keeps its checkpoint and the whole stack
     assert d["5509"]["inputs"]["unet_name"] == H3["5509"]["inputs"]["unet_name"]
     assert len([n for n in d.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(w.H_LORAS)
+
+
+def test_checkpoint_resources():
+    from app import metadata as md
+
+    got = {m: md.civitai_resources(w.h3_resources(model=m))[0]["modelVersionId"] for m in ("motiontie", "silktie")}
+    assert got == {"motiontie": 3484189, "silktie": 3493040}
 
 
 def test_h3_sampler_pairs():
