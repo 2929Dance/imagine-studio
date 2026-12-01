@@ -27,13 +27,13 @@ from .config import Settings
 from .db import Database
 from .events import TERMINAL, EventBus
 from .lineage import DeletePlan, plan_delete
-from . import preferences as prefs
+from . import choices
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
 from .tagging import auto_tag
 from .schemas import (
     AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
-    Preferences, PreferencesBody, RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
+    RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
     VideoParams,
 )
 from .worker import Deps, Worker, starts_from_image
@@ -52,7 +52,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
-        prefs.load(settings)
         settings.media_dir.mkdir(parents=True, exist_ok=True)
         deps = Deps(settings, db, EventBus(), comfy or ComfyClient(settings.comfy_url), llm or LlmClient(settings.llm_url))
         worker = Worker(deps)
@@ -85,6 +84,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             video_max_duration=settings.video_max_duration,
             aspect_ratios=settings.aspect_ratios,
             refmods=[RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").exists()) for n in refmod_names()],
+            h3_models=await choices.options(settings, d.comfy, "h3_model"),
+            h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
+            edit_models=await choices.options(settings, d.comfy, "edit_model"),
+            h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, edit_model=settings.edit_model,
         )
 
     # ------------------------------------------------------------ model setup
@@ -107,20 +110,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         await inst.cancel()
         return inst.status()
 
-    # ------------------------------------------------------------ settings
-    @app.get("/api/preferences", response_model=Preferences)
-    async def get_preferences(request: Request):
-        return await prefs.current(settings, deps(request).comfy)
-
-    @app.put("/api/preferences", response_model=Preferences)
-    async def put_preferences(body: PreferencesBody, request: Request):
-        try:
-            return await prefs.update(settings, deps(request).comfy, body)
-        except LookupError as e:
-            raise HTTPException(422, str(e)) from e
-        except ValueError as e:
-            raise HTTPException(409, str(e)) from e
-
     @app.get("/api/refmods/{name}/thumbnail")
     async def refmod_thumbnail(name: str):
         if name not in refmod_names() or not (settings.refmod_dir / f"{name}.png").exists():
@@ -131,6 +120,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     @app.post("/api/jobs", response_model=Job, status_code=202)
     async def create_job(req: JobCreate, request: Request):
         d = deps(request)
+        wanted = []  # (field, the request's choice): each must be usable right now, the server default stands in for an empty one
         if req.kind is JobKind.video and not req.post_of:
             v = req.video
             if v.megapixels > settings.video_max_megapixels + 1e-6:
@@ -140,10 +130,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             unknown = [r.name for r in v.refmods if r.name not in refmod_names()]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
-            for field in ("h3_model", "h3_sampler"):  # the saved choices must be usable right now
-                key = getattr(settings, field)
-                if (why := await prefs.problem(settings, d.comfy, field, key)) is not None:
-                    raise HTTPException(422, f"{prefs.CATALOGS[field][key]['label']} is not available: {why}")
+            wanted += [("h3_model", v.model), ("h3_sampler", v.sampler)]
+        if req.kind is JobKind.edit and not req.reference_refmod:  # with a reference character the edit model is fixed
+            wanted.append(("edit_model", req.image.edit_model))
+        for field, given in wanted:
+            if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
+                raise HTTPException(422, why)
         if req.reference_refmod and (req.reference_refmod not in refmod_names()
                                      or not (settings.refmod_dir / f"{req.reference_refmod}.png").exists()):
             raise HTTPException(422, f"refmod {req.reference_refmod} has no icon image")
@@ -412,10 +404,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         common = {"aspect_ratio": p.get("aspect_ratio"), "megapixels": p.get("megapixels"), "seed": seed}
         common = {k: v for k, v in common.items() if v is not None or k == "seed"}
         if m.kind is JobKind.image:
-            req.image = ImageParams(**common)
+            # an edit remix keeps the edit model it was made with (a reference character always uses charref)
+            req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None)
         else:
+            # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0), steps=p.get("steps", 8),
-                                    refmods=[RefmodRef(**r) for r in p.get("refmods", [])])
+                                    refmods=[RefmodRef(**r) for r in p.get("refmods", [])],
+                                    model=p.get("h3_model", "default"), sampler=p.get("h3_sampler", "default"))
         return req
 
     @app.post("/api/assets/{asset_id}/postprocess", response_model=Job, status_code=202)

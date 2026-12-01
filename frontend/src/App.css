@@ -30,13 +30,6 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .settings h3 { margin: 18px 0 6px; font-size: 15px; }
 .settings-btn { flex: none; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 8px; }
 .settings-btn.on { background: var(--panel2, #ffffff14); }
-.model-choice { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 6px 10px 8px; }
-.model-choice legend { font-size: 12px; color: var(--dim); padding: 0 6px; }
-.model-choice label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
-.model-choice label.on { background: var(--panel); outline: 1px solid var(--accent); }
-.model-choice label.missing { cursor: not-allowed; opacity: .75; }
-.model-choice label > span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.model-choice input { margin-top: 3px; accent-color: var(--accent); }
 .setup-profile { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
 .setup-token { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
 .setup-token input { background: #151822; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: inherit; }

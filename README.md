@@ -103,7 +103,7 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Refmods are your own files and are not downloaded: put `<name>.safetensors` and `<name>.png` in `backend/models/refmods`. Set `HF_TOKEN` for gated Hugging Face repos.
 
-**Switching models.** The **Generation models** section of the settings page chooses the video checkpoint (the default fused H3 model with its LoRA stack, or MotionTie, which runs without LoRAs), the video sampler (Euler / simple, or LCM / beta57 as MotionTie recommends) and the edit LoRA (Edit HQ or CharRef). A choice that cannot be used right now is shown with the reason and cannot be picked. The choice is saved in `backend/data/preferences.json` and applies from the next generation; a running one finishes with the model it started with. MotionTie is not downloaded for you: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. The `beta57` scheduler is added to ComfyUI by the Imagine Studio node in [`comfy_nodes`](comfy_nodes/imagine_studio), so restart ComfyUI once after updating (no extra node pack needed).
+**Choosing models.** Each generation can use a different model: open the prompt bar's **Options** and look under **Advanced**. For a video you pick the checkpoint (the default fused H3 model with its LoRA stack, or MotionTie, which runs without LoRAs) and the sampler (Euler / simple, or LCM / beta57 as MotionTie recommends); for an edit you pick the edit LoRA (Edit HQ or CharRef). Your last pick is remembered in the browser, a remix keeps the models its source was made with, and a choice that cannot be used right now (a missing file, or ComfyUI not offering the scheduler) is greyed out with the reason as a tooltip. MotionTie is not downloaded for you: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. The `beta57` scheduler is added to ComfyUI by the Imagine Studio node in [`comfy_nodes`](comfy_nodes/imagine_studio), so restart ComfyUI once after updating (no extra node pack needed).
 
 ## Run
 
@@ -137,9 +137,9 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_DATA_DIR` | `backend/data` | Database and generated media |
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `10` | Upper limit for video length (s) |
-| `IMAGINE_EDIT_MODEL` | `hq` | Initial edit LoRA: `hq` or `charref`; a choice saved on the settings page wins (edits that use a reference character always use `charref`) |
-| `IMAGINE_H3_MODEL` | `default` | Initial video checkpoint: `default` or `motiontie`; a choice saved on the settings page wins |
-| `IMAGINE_H3_SAMPLER` | `default` | Initial video sampler/scheduler: `default` (euler / simple) or `lcm_beta57`; a choice saved on the settings page wins |
+| `IMAGINE_EDIT_MODEL` | `hq` | Edit LoRA for requests that do not choose one: `hq` or `charref` (edits that use a reference character always use `charref`) |
+| `IMAGINE_H3_MODEL` | `default` | Video checkpoint for requests that do not choose one: `default` or `motiontie` |
+| `IMAGINE_H3_SAMPLER` | `default` | Video sampler/scheduler for requests that do not choose one: `default` (euler / simple) or `lcm_beta57` |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | Frame interpolation model |
@@ -161,7 +161,7 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `GET /api/jobs/{id}/events`, `GET /api/events` | SSE stream for one job / all jobs |
 | `POST /api/jobs/{id}/cancel` | Cancel a job |
 | `GET /api/setup`, `POST /api/setup/download`, `POST /api/setup/cancel` | Model install status, start (profile, optional Civitai token) and cancel |
-| `GET /api/preferences`, `PUT /api/preferences` | The selectable video and edit models (with what is installed) and switching between them |
+| `GET /api/capabilities` | Limits, aspect ratios, refmods and the selectable models, samplers and edit models (with whether each can be used now). A job picks them in `video.model`, `video.sampler` and `image.edit_model` |
 | `GET /api/gallery`, `GET /api/gallery/{root}` | Stacked gallery and a single asset tree |
 | `GET /api/assets`, `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file`, `/thumbnail`, `/download` | Media; `download` embeds the recipe |

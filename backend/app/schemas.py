@@ -55,6 +55,7 @@ class ImageParams(BaseModel):
     aspect_ratio: str = "2:3 (Portrait Photo)"
     megapixels: float = Field(1.0, gt=0, le=4)
     seed: int | None = None  # None = random per variant
+    edit_model: str | None = None  # edit jobs: a key of workflows.EDIT_MODELS; None = the server default
 
 
 class VideoParams(BaseModel):
@@ -66,6 +67,8 @@ class VideoParams(BaseModel):
     upscale: float = Field(1.0, ge=1, le=4)  # RTX Video Super Resolution factor after generation; 1 = off
     interpolate: int = Field(1, ge=1, le=6)  # RIFE frame-rate multiplier after generation; 1 = off
     refmods: list[RefmodRef] = Field(default_factory=list, max_length=MAX_REFMODS)
+    model: str | None = None  # a key of workflows.H3_MODELS; None = the server default
+    sampler: str | None = None  # a key of workflows.H3_SAMPLERS; None = the server default
 
 
 class PostRequest(BaseModel):
@@ -180,6 +183,14 @@ class RefmodInfo(BaseModel):
     has_thumbnail: bool
 
 
+class ModelOption(BaseModel):
+    id: str
+    label: str
+    note: str
+    available: bool
+    reason: str | None = None  # why it cannot be chosen right now
+
+
 class Capabilities(BaseModel):
     llm_ok: bool
     comfy_ok: bool
@@ -190,6 +201,13 @@ class Capabilities(BaseModel):
     video_max_duration: float
     aspect_ratios: list[str] = []
     refmods: list[RefmodInfo] = []
+    # selectable models and the server's default for each (used when a request leaves its choice empty)
+    h3_models: list[ModelOption] = []
+    h3_samplers: list[ModelOption] = []
+    edit_models: list[ModelOption] = []
+    h3_model: str = "default"
+    h3_sampler: str = "default"
+    edit_model: str = "hq"
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---
@@ -205,29 +223,6 @@ class EventName(StrEnum):
 
 class RatingBody(BaseModel):
     rating: Literal[-1, 0, 1]
-
-
-class ModelOption(BaseModel):
-    id: str
-    label: str
-    note: str
-    available: bool
-    reason: str | None = None  # why it cannot be chosen
-
-
-class Preferences(BaseModel):
-    h3_model: str
-    h3_sampler: str
-    edit_model: str
-    h3_models: list[ModelOption]
-    h3_samplers: list[ModelOption]
-    edit_models: list[ModelOption]
-
-
-class PreferencesBody(BaseModel):
-    h3_model: str | None = None
-    h3_sampler: str | None = None
-    edit_model: str | None = None
 
 
 class DeleteBody(BaseModel):

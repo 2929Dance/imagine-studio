@@ -1,10 +1,18 @@
 import { useRef, useState } from 'react'
 import { refmodThumb, thumbUrl } from '../lib/api'
-import type { Asset, Capabilities, JobCreate, Kind } from '../lib/api'
+import type { Asset, Capabilities, JobCreate, Kind, ModelOption } from '../lib/api'
+import { useChoices } from '../hooks/useChoices'
 import { dimensions, extractMentions, IMAGE_RES, refmodLabel, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
 
 const KIND_LABEL: Record<Kind, string> = { image: 'Image', video: 'Video', edit: 'Edit' }
+
+const asOptions = (list: ModelOption[]) => list.map((o) => ({ value: o.id, label: o.label, disabled: !o.available, title: o.available ? o.note : o.reason ?? undefined }))
+/** Label of the chosen option; a choice that cannot be used right now is flagged. */
+const shown = (list: ModelOption[], id?: string | null) => {
+  const o = list.find((x) => x.id === id)
+  return o ? `${o.label}${o.available ? '' : ' ⚠'}` : id ?? '…'
+}
 
 interface Props {
   req: JobCreate
@@ -45,6 +53,15 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && mentions?.refmods.length))) && !busy
   const [queue, setQueue] = useState(1)
   const [sending, setSending] = useState(false)
+
+  // the model for this request: its own (a remix keeps what the asset was made with), else the last one picked, else the server's default
+  const [choices, remember] = useChoices()
+  const h3Model = req.video.model ?? choices.h3_model ?? caps?.h3_model
+  const h3Sampler = req.video.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
+  const editModel = req.image.edit_model ?? choices.edit_model ?? caps?.edit_model
+  const withChoices = (r: JobCreate): JobCreate =>
+    r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
+      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } } : r
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -94,7 +111,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
   const submit = async () => {
     if (!canSubmit || sending) return
-    const base = buildReq()
+    const base = withChoices(buildReq())
     setSending(true)
     try {
       for (let i = 0; i < queue; i++) {
@@ -252,6 +269,23 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                   display={req.llm_temperature === 0.6 ? 'Consistent' : req.llm_temperature === 1.3 ? 'Creative' : 'Balanced'}
                   onChange={(v) => set({ llm_temperature: v })}
                   options={[{ value: 0.6, label: 'Consistent (0.6)' }, { value: null, label: 'Balanced (1.0)' }, { value: 1.3, label: 'Creative (1.3)' }]} />
+              )}
+            </div>
+          )}
+          {caps && (isVideo || isEdit) && (
+            <div className="chips">
+              <span className="hint">Advanced</span>
+              {isVideo && (
+                <>
+                  <Menu label="Model" display={shown(caps.h3_models, h3Model)} value={h3Model ?? ''}
+                    onChange={(v) => { setParams({ model: v }); remember({ h3_model: v }) }} options={asOptions(caps.h3_models)} />
+                  <Menu label="Sampler" display={shown(caps.h3_samplers, h3Sampler)} value={h3Sampler ?? ''}
+                    onChange={(v) => { setParams({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
+                </>
+              )}
+              {isEdit && (
+                <Menu label="Edit model" display={shown(caps.edit_models, editModel)} value={editModel ?? ''}
+                  onChange={(v) => { setParams({ edit_model: v }); remember({ edit_model: v }) }} options={asOptions(caps.edit_models)} />
               )}
             </div>
           )}

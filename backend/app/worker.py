@@ -341,9 +341,9 @@ class Worker:
         self._progress(job, r, base, share, 0.0)
         v = job.request.video
         post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
-        # the models can be switched in the settings at any time: fix them for this render, graph and metadata alike
-        info["h3_model"], info["edit_model"] = self.d.settings.h3_model, self._edit_model(job.request)
-        info["h3_sampler"] = self.d.settings.h3_sampler
+        # a request may choose its models; an empty choice means the server default
+        info["h3_model"], info["h3_sampler"] = v.model or self.d.settings.h3_model, v.sampler or self.d.settings.h3_sampler
+        info["edit_model"] = self._edit_model(job.request)
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -442,8 +442,9 @@ class Worker:
                 outputs = ev["outputs"]
         return outputs
 
-    def _edit_model(self, req, chosen: str | None = None) -> str:
-        return "charref" if req.reference_refmod else chosen or self.d.settings.edit_model
+    def _edit_model(self, req) -> str:
+        """The edit LoRA: always charref with a reference character, else the request's choice or the server default."""
+        return "charref" if req.reference_refmod else req.image.edit_model or self.d.settings.edit_model
 
     def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
         req = job.request

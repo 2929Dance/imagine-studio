@@ -2,8 +2,11 @@ export type Kind = 'image' | 'video' | 'edit'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
 export interface RefmodRef { name: string; strength: number }
-export interface ImageParams { aspect_ratio: string; megapixels: number; seed: number | null }
-export interface VideoParams extends ImageParams { duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[] }
+export interface ImageParams { aspect_ratio: string; megapixels: number; seed: number | null; edit_model?: string | null }
+export interface VideoParams extends ImageParams {
+  duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]
+  model?: string | null; sampler?: string | null
+}
 
 export interface JobCreate {
   kind: Kind
@@ -50,6 +53,9 @@ export interface Asset {
 }
 export interface AssetNode extends Asset { children: AssetNode[]; activity?: string | null }
 
+/** A selectable model or sampler; one that cannot be used right now says why. */
+export interface ModelOption { id: string; label: string; note: string; available: boolean; reason: string | null }
+
 export interface Capabilities {
   llm_ok: boolean
   comfy_ok: boolean
@@ -58,6 +64,13 @@ export interface Capabilities {
   video_max_duration: number
   aspect_ratios: string[]
   refmods: { name: string; has_thumbnail: boolean }[]
+  h3_models: ModelOption[]
+  h3_samplers: ModelOption[]
+  edit_models: ModelOption[]
+  /** The server's default for each, used when a request does not choose */
+  h3_model: string
+  h3_sampler: string
+  edit_model: string
 }
 
 export type SetupProfile = 'sfw' | 'nsfw'
@@ -73,11 +86,6 @@ export interface SetupItem {
   url: string
 }
 export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
-export interface ModelOption { id: string; label: string; note: string; available: boolean; reason: string | null }
-export interface Preferences {
-  h3_model: string; h3_sampler: string; edit_model: string
-  h3_models: ModelOption[]; h3_samplers: ModelOption[]; edit_models: ModelOption[]
-}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -102,8 +110,6 @@ export const api = {
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),
   cancelSetup: () => req<SetupStatus>('/setup/cancel', json('POST')),
-  preferences: () => req<Preferences>('/preferences'),
-  setPreferences: (b: { h3_model?: string; h3_sampler?: string; edit_model?: string }) => req<Preferences>('/preferences', json('PUT', b)),
   capabilities: () => req<Capabilities>('/capabilities'),
   createJob: (b: JobCreate) => req<Job>('/jobs', json('POST', b)),
   listJobs: () => req<Job[]>('/jobs?limit=30'),
