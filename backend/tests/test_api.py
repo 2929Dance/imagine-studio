@@ -584,6 +584,9 @@ def test_video_post_processing(ctx):
 def test_video_limits_and_unknown_refmod(ctx):
     c, *_ = ctx
     assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 30}}).status_code == 422
+    assert c.get("/api/capabilities").json()["video_max_duration"] == 15  # the default limit
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 15.5}}).status_code == 422
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 15}}).status_code == 202
     r = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"refmods": [{"name": "nope"}]}})
     assert r.status_code == 422
 
