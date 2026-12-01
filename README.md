@@ -136,7 +136,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_LLM_URL` | `http://127.0.0.1:8080` | llama.cpp address |
 | `IMAGINE_DATA_DIR` | `backend/data` | Database and generated media |
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
-| `IMAGINE_VIDEO_MAX_DURATION` | `15` | Upper limit for video length (s) |
+| `IMAGINE_VIDEO_MAX_DURATION` | `20` | Upper limit for video length (s) |
 | `IMAGINE_EDIT_MODEL` | `hq` | Edit LoRA for requests that do not choose one: `hq` or `charref` (edits that use a reference character always use `charref`) |
 | `IMAGINE_H3_MODEL` | `default` | Video checkpoint for requests that do not choose one: `default`, `motiontie` or `silktie` |
 | `IMAGINE_H3_SAMPLER` | `default` | Video sampler/scheduler for requests that do not choose one: `default` (euler / simple) or `lcm_beta57` |

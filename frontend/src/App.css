@@ -131,7 +131,9 @@ main { flex: 1; overflow-y: auto; padding: 16px; }
 .popover .ref img.big { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; height: auto;
   max-width: min(420px, 80vw); max-height: 70vh; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 8px 32px #000a; pointer-events: none; z-index: 30; }
 .popover button:hover .ref img.big { display: block; }
-.popover .strength { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 4px; border-top: 1px solid var(--line); margin-top: 2px; font-size: 12px; color: var(--dim); }.seed { width: 90px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color: inherit; font-size: 12px; }
+.popover .strength { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 4px; border-top: 1px solid var(--line); margin-top: 2px; font-size: 12px; color: var(--dim); }
+.popover .strength.solo { border-top: 0; margin-top: 0; min-width: 170px; }
+.seed { width: 90px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color: inherit; font-size: 12px; }
 .reuse { font-size: 12px; color: var(--accent); }
 
 /* focus page */

@@ -40,7 +40,6 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
 
   const maxMp = caps?.video_max_megapixels ?? 0.4
   const maxDur = caps?.video_max_duration ?? 6
-  const durations = Array.from({ length: Math.max(0, Math.floor(maxDur) - 1) }, (_, i) => i + 2)
   const presets = isVideo ? VIDEO_RES : IMAGE_RES
   const preset = presets.find((p) => Math.abs(p.mp - params.megapixels) < 0.005)
   const refmod = req.video.refmods[0]
@@ -212,8 +211,13 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
         {isVideo ? (
           <>
             <Menu label="Length" display={`${req.video.duration}s`} value={req.video.duration}
-              onChange={(v) => setParams({ duration: v })}
-              options={durations.map((d) => ({ value: d, label: `${d} seconds` }))} />
+              onChange={(v) => setParams({ duration: v })} options={[]}>
+              <label className="strength solo">
+                {req.video.duration} seconds
+                <input type="range" min={2} max={Math.max(2, Math.floor(maxDur))} step={1} value={req.video.duration}
+                  onChange={(e) => setParams({ duration: +e.target.value })} />
+              </label>
+            </Menu>
             {(caps?.refmods.length ?? 0) > 0 && (
               <Menu label="Character" value={refmod?.name ?? ''}
                 display={refmod ? refmodLabel(refmod.name) : 'None'}
