@@ -45,7 +45,7 @@ function Seg<T extends string | number>({ label, options, value, onChange }: {
   return (
     <div className="seg" role="group" aria-label={label}>
       {options.map(([v, text, title]) => (
-        <button type="button" key={String(v)} className={value === v ? 'on' : ''} title={title} aria-label={title} onClick={() => onChange(v)}>{text}</button>
+        <button type="button" key={String(v)} className={value === v ? 'on' : ''} title={title} aria-label={title} aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
       ))}
     </div>
   )
