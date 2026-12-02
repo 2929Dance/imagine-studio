@@ -1,10 +1,53 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+function copyWithSelection(text: string) {
+  const previous = document.activeElement
+  const input = document.createElement('textarea')
+  input.value = text
+  input.readOnly = true
+  Object.assign(input.style, { position: 'fixed', top: '0', left: '0', opacity: '0', pointerEvents: 'none' })
+  document.body.appendChild(input)
+  try {
+    input.focus()
+    input.select()
+    input.setSelectionRange(0, input.value.length)
+    if (!document.execCommand('copy')) throw new Error('Browser refused the copy command')
+  } finally {
+    input.remove()
+    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+  }
+}
 
 export function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  const copy = async () => {
+    if (timer.current) clearTimeout(timer.current)
+    try {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text)
+        } catch (error) {
+          console.warn('Clipboard API failed; trying selection-based copy', error)
+          copyWithSelection(text)
+        }
+      } else {
+        copyWithSelection(text)
+      }
+      setStatus('copied')
+    } catch (error) {
+      console.error('Could not copy prompt:', error)
+      setStatus('failed')
+    }
+    timer.current = setTimeout(() => setStatus('idle'), 3000)
+  }
+
   return (
-    <button className="ghost copy" onClick={() => {
-      navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200) }).catch(() => {})
-    }}>{done ? 'Copied' : 'Copy'}</button>
+    <button type="button" className="ghost copy" onClick={copy} aria-live="polite"
+      title={status === 'failed' ? 'Copy failed. Select the prompt and copy it manually.' : 'Copy prompt'}>
+      {status === 'copied' ? 'Copied' : status === 'failed' ? 'Copy failed' : 'Copy'}
+    </button>
   )
 }

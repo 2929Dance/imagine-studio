@@ -139,6 +139,7 @@ On Linux use `./start.sh`. Services that already answer on their port are left a
 [`scripts/start.ps1`](scripts/start.ps1) does the work and accepts `-Model <gguf>` to pick another LLM, `-ListenAll`, `-Daemon` to detach, and `-Stop`. Logs go to `engines/logs`. The Linux script takes `--model`, `--listen-all`, `--daemon` and `--stop`.
 
 To reach the UI from another device (for example over Tailscale), start with `start.bat -ListenAll` or `./start.sh --listen-all`, or create an empty file named `.listen` in the repo root to make it the default (it is git-ignored), then open `http://<host>:5173`. Only the web UI binds to `0.0.0.0`; it proxies `/api` to the backend, and the backend, ComfyUI and llama.cpp stay on `127.0.0.1`. There is no authentication, so use this only on a network you trust.
+Prompt copying also works over HTTP where the browser supports selection-based copying; if it is blocked, select and copy the prompt manually.
 
 ## Configuration
 
