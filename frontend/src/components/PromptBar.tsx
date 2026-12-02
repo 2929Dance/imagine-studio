@@ -89,7 +89,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   }
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [hi, setHi] = useState(0)
-  const matches = mention && (isVideo || isNewImage)
+  const matches = mention && (isVideo || isNewImage || h3Edit)
     ? (caps?.refmods ?? []).filter((m) => refmodLabel(m.name).toLowerCase().startsWith(mention.query.toLowerCase()))
     : []
   const picking = matches.length > 0
@@ -174,7 +174,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             ref={taRef}
             rows={4}
             style={taHeight ? { height: taHeight } : undefined}
-            placeholder={isEdit ? 'Describe the change, e.g. "make the dress red"…'
+            placeholder={isEdit ? `Describe the change, e.g. "make the dress red"…${h3Edit ? ' (@ to add a character)' : ''}`
               : isVideo ? (source ? 'Describe the motion… (@ to pick a character)' : 'Describe the video… (@ to pick a character)')
               : 'A rough idea is enough… (@ to use a character as the reference image)'}
             value={req.prompt}
