@@ -60,7 +60,7 @@ def test_h3_checkpoints_without_loras(model, ff, refmod):
     assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS[model]["unet"]
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
-    assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.MT_VAES["video"], w.MT_VAES["audio"])  # their own VAEs
+    assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])  # the mt VAEs
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
     from app import metadata as md
 
@@ -69,8 +69,9 @@ def test_h3_checkpoints_without_loras(model, ff, refmod):
     d = h3()  # the default keeps its checkpoint and the whole stack
     assert d["5509"]["inputs"]["unet_name"] == H3["5509"]["inputs"]["unet_name"]
     assert len([n for n in d.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(w.H_LORAS)
-    assert d["5489"]["inputs"]["vae_name"] == H3["5489"]["inputs"]["vae_name"]  # and its own VAEs
-    assert d["5490"]["inputs"]["vae_name"] == H3["5490"]["inputs"]["vae_name"]
+    assert d["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]  # the default model uses the same mt VAEs
+    assert d["5490"]["inputs"]["vae_name"] == w.H3_VAES["audio"]
+    assert (H3["5489"]["inputs"]["vae_name"], H3["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])  # and so does the file
 
 
 def test_checkpoint_resources():

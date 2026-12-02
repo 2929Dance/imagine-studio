@@ -14,7 +14,7 @@ def _files(settings: Settings, field: str, key: str) -> list:
     spec = CATALOGS[field][key]
     if field == "h3_model":
         files = [settings.models_dir / "diffusion_models" / spec["unet"]] if spec["unet"] else []
-        return files + [settings.models_dir / "vae" / name for name in (spec["vae"] or {}).values()]
+        return files + [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]  # every H3 video needs these VAEs
     if field == "edit_model":
         return [settings.loras_dir / spec["lora"]]
     return []

@@ -136,10 +136,18 @@ class FakeComfy:
         pass
 
 
+def install_vaes(models):
+    """Every H3 video needs the mt VAEs; the fake models folder gets empty stand-ins."""
+    (models / "vae").mkdir(parents=True, exist_ok=True)
+    for name in w.H3_VAES.values():
+        (models / "vae" / name).touch()
+
+
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
+    install_vaes(tmp_path / "models")
     s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
     llm, comfy = FakeLlm(), FakeComfy()
     with TestClient(create_app(s, comfy, llm)) as c:
@@ -355,6 +363,7 @@ def test_assets_time_range(ctx):
 def test_h3_model_setting(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
+    install_vaes(tmp_path / "models")
     s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", h3_model="motiontie")
     comfy = FakeComfy()
     with TestClient(create_app(s, comfy, FakeLlm())) as c:
@@ -365,17 +374,11 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         unet.parent.mkdir(parents=True)
         unet.touch()
         r = c.post("/api/jobs", json=body)
-        assert r.status_code == 422 and w.MT_VAES["video"] in r.text  # the checkpoint is there, its VAEs are not
-        vae = tmp_path / "models" / "vae"
-        vae.mkdir()
-        for name in w.MT_VAES.values():
-            (vae / name).touch()
-        r = c.post("/api/jobs", json=body)
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
         g = comfy.graphs[-1]
         assert g["5509"]["inputs"]["unet_name"] == unet.name
-        assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.MT_VAES["video"], w.MT_VAES["audio"])
+        assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])
         video = c.get("/api/assets").json()[0]
         assert video["params"]["h3_model"] == "motiontie"
         # a post-processed copy stays tagged with its source's checkpoint
@@ -395,11 +398,16 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
         assert (caps["h3_model"], caps["h3_sampler"], caps["edit_model"]) == ("default", "default", "hq")  # the server defaults
-        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": True, "motiontie": False, "silktie": False}
-        assert caps["h3_models"][1]["reason"].startswith("motiontie_") and caps["h3_models"][0]["reason"] is None
+        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": False, "motiontie": False, "silktie": False}
+        assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no mt VAEs yet: no video can be made at all
+        assert caps["h3_models"][1]["reason"].startswith("motiontie_")  # the checkpoint is named first
         assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"hq": False, "charref": False}  # no LoRAs in this folder
 
         video = {"kind": "video", "prompt": "x"}
+        r = c.post("/api/jobs", json=video)
+        assert r.status_code == 422 and w.H3_VAES["audio"] in r.text
+        install_vaes(models)
+        assert c.get("/api/capabilities").json()["h3_models"][0]["available"]  # picked up without a restart
         r = c.post("/api/jobs", json={**video, "video": {"model": "motiontie"}})
         assert r.status_code == 422 and "motiontie" in r.text  # the checkpoint is not installed
         r = c.post("/api/jobs", json={**video, "video": {"model": "nope"}})
@@ -407,23 +415,17 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 
         unet.parent.mkdir(parents=True)
         unet.touch()
-        caps = c.get("/api/capabilities").json()
-        assert not caps["h3_models"][1]["available"] and "minimax_h3_video_vae_mt" in caps["h3_models"][1]["reason"]  # the VAEs are missing too
-        vae = models / "vae"
-        vae.mkdir()
-        for name in w.MT_VAES.values():
-            (vae / name).touch()
-        assert c.get("/api/capabilities").json()["h3_models"][1]["available"]  # picked up without a restart
+        assert c.get("/api/capabilities").json()["h3_models"][1]["available"]
         silk = unet.with_name(w.H3_MODELS["silktie"]["unet"])
         r = c.post("/api/jobs", json={**video, "video": {"model": "silktie"}})
         assert r.status_code == 422 and "silktie" in r.text  # only MotionTie was installed
         silk.touch()
         wait(c, c.post("/api/jobs", json={**video, "video": {"model": "silktie"}}).json()["id"])
         g = comfy.graphs[-1]
-        assert g["5509"]["inputs"]["unet_name"] == silk.name and g["5489"]["inputs"]["vae_name"] == w.MT_VAES["video"]
+        assert g["5509"]["inputs"]["unet_name"] == silk.name and g["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]
         assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "silktie"
-        wait(c, c.post("/api/jobs", json=video).json()["id"])  # the default keeps the workflow's own VAEs
-        assert comfy.graphs[-1]["5489"]["inputs"]["vae_name"] == "minimax_h3_sol_vae_int8_convrot.safetensors"
+        wait(c, c.post("/api/jobs", json=video).json()["id"])  # the default model uses the same VAEs
+        assert comfy.graphs[-1]["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]
         r = c.post("/api/jobs", json={**video, "video": {"model": "motiontie"}})
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
@@ -462,6 +464,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 def test_h3_sampler_choice(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
+    install_vaes(tmp_path / "models")
     comfy = FakeComfy()
     comfy.schedulers = ["simple", "beta"]  # ComfyUI has not been restarted since the node learned beta57
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models"), comfy, FakeLlm())) as c:
