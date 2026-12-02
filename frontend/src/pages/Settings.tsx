@@ -3,30 +3,29 @@ import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
 import type { SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { useI18n } from '../i18n/I18nProvider'
+import { isLocale, languages } from '../i18n/messages'
 
-const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
-
-const label = (i: SetupItem) => {
-  if (i.status === 'present') return 'Installed'
-  if (i.status === 'downloading') return i.total ? `${Math.floor((i.bytes / i.total) * 100)}% · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
-  if (i.status === 'queued') return 'Queued'
-  if (i.status === 'error') return i.error ?? 'Failed'
-  return i.needs_token ? 'Needs Civitai token' : 'Missing'
-}
-
-const tabs = [{ id: 'models', label: 'Model files' }, { id: 'tags', label: 'Tags' }] as const
+const tabs = [{ id: 'models' }, { id: 'tags' }] as const
 
 export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
+  const { locale, setLocale, t } = useI18n()
   const [tab, setTab] = useState<(typeof tabs)[number]['id']>('models')
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   return (
     <main className="setup settings">
       <div className="settings-head">
-        <h2>Settings</h2>
-        <button className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
+        <h2>{t('settings')}</h2>
+        <button className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> {t('back')}</button>
       </div>
-      <div className="seg settings-tabs" role="tablist" aria-label="Settings sections">
+      <label className="settings-language">{t('language')}
+        <select value={locale} onChange={(e) => { if (isLocale(e.target.value)) setLocale(e.target.value) }}>
+          {Object.entries(languages).map(([code, lang]) => <option key={code} value={code}>{lang.label}</option>)}
+        </select>
+      </label>
+      <p className="hint">{t('partial')}</p>
+      <div className="seg settings-tabs" role="tablist" aria-label={t('settingsSections')}>
         {tabs.map((item, index) => (
           <button key={item.id} ref={(el) => { tabRefs.current[index] = el }} type="button" role="tab"
             id={`settings-tab-${item.id}`} aria-controls={`settings-panel-${item.id}`}
@@ -40,7 +39,7 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
               e.preventDefault()
               setTab(tabs[next].id)
               tabRefs.current[next]?.focus()
-            }}>{item.label}</button>
+            }}>{t(item.id)}</button>
         ))}
       </div>
       <div role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models" hidden={tab !== 'models'} tabIndex={0}>
@@ -54,6 +53,7 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
 }
 
 function TagManager({ onChanged }: { onChanged: (change: TagChange) => void }) {
+  const { t: tMsg } = useI18n()
   const [tags, setTags] = useState<TagCount[] | null>(null)
   const [newTag, setNewTag] = useState('')
   const [search, setSearch] = useState('')
@@ -124,16 +124,16 @@ function TagManager({ onChanged }: { onChanged: (change: TagChange) => void }) {
   const targetExists = target !== null && tags?.some((t) => t.tag === target)
   return (
     <section className="settings-tags">
-      <h3>Tags</h3>
-      <p className="hint">Manage the vocabulary used for filters and automatic tagging. Renaming or deleting a tag changes every asset using it.</p>
+      <h3>{tMsg('tags')}</h3>
+      <p className="hint">{tMsg('tagHelp')}</p>
       <form className="tag-manage-form" onSubmit={(e) => { e.preventDefault(); void add() }}>
-        <input aria-label="New tag" placeholder="New tag" maxLength={32} value={newTag} onChange={(e) => setNewTag(e.target.value)} disabled={busy} />
-        <button type="submit" disabled={busy || !normalized(newTag)}>Add tag</button>
+        <input aria-label={tMsg('newTag')} placeholder={tMsg('newTag')} maxLength={32} value={newTag} onChange={(e) => setNewTag(e.target.value)} disabled={busy} />
+        <button type="submit" disabled={busy || !normalized(newTag)}>{tMsg('addTag')}</button>
       </form>
-      <input className="tag-manage-search" aria-label="Search tags" placeholder="Search tags" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className="tag-manage-search" aria-label={tMsg('searchTags')} placeholder={tMsg('searchTags')} value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <p className="error" role="alert">{error}</p>}
-      {tags === null ? <p className="hint">{error ? 'Could not load tags.' : 'Loading tags…'}</p>
-        : visible.length === 0 ? <p className="hint">{tags.length ? 'No matching tags.' : 'No tags yet.'}</p>
+      {tags === null ? <p className="hint">{tMsg(error ? 'tagsFailed' : 'loadingTags')}</p>
+        : visible.length === 0 ? <p className="hint">{tMsg(tags.length ? 'noMatchingTags' : 'noTags')}</p>
           : <ul className="tag-manage-list">
               {visible.map((t) => (
                 <li key={t.tag}>
@@ -142,28 +142,28 @@ function TagManager({ onChanged }: { onChanged: (change: TagChange) => void }) {
                       e.preventDefault()
                       if (normalized(name) && normalized(name) !== t.tag) setConfirm({ old: t, next: name })
                     }}>
-                      <input aria-label={`Rename ${t.tag}`} maxLength={32} value={name} onChange={(e) => setName(e.target.value)} disabled={busy} autoFocus />
-                      <button type="submit" disabled={busy || !normalized(name) || normalized(name) === t.tag}>Save</button>
-                      <button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+                      <input aria-label={tMsg('renameNamed', { name: t.tag })} maxLength={32} value={name} onChange={(e) => setName(e.target.value)} disabled={busy} autoFocus />
+                      <button type="submit" disabled={busy || !normalized(name) || normalized(name) === t.tag}>{tMsg('save')}</button>
+                      <button type="button" disabled={busy} onClick={() => setEditing(null)}>{tMsg('cancel')}</button>
                     </form>
                   ) : (
                     <>
                       <span className="tag-manage-name">{t.tag}</span>
-                      <span className="hint">{t.count} asset{t.count === 1 ? '' : 's'}</span>
-                      <button disabled={busy} onClick={() => { setEditing(t.tag); setName(t.tag) }} aria-label={`Rename ${t.tag}`}>Rename</button>
-                      <button className="danger" disabled={busy} onClick={() => setConfirm({ old: t, next: null })} aria-label={`Delete ${t.tag}`}>Delete</button>
+                      <span className="hint">{tMsg('assetCount', { count: t.count })}</span>
+                      <button disabled={busy} onClick={() => { setEditing(t.tag); setName(t.tag) }} aria-label={tMsg('renameNamed', { name: t.tag })}>{tMsg('rename')}</button>
+                      <button className="danger" disabled={busy} onClick={() => setConfirm({ old: t, next: null })} aria-label={tMsg('deleteNamed', { name: t.tag })}>{tMsg('delete')}</button>
                     </>
                   )}
                 </li>
               ))}
             </ul>}
       {confirm && (
-        <ConfirmModal title={confirm.next === null ? `Delete "${confirm.old.tag}"?` : `Rename "${confirm.old.tag}"?`}
-          confirmLabel={confirm.next === null ? 'Delete tag' : targetExists ? 'Merge tags' : 'Rename tag'}
+        <ConfirmModal title={tMsg(confirm.next === null ? 'deleteTagTitle' : 'renameTagTitle', { name: confirm.old.tag })}
+          confirmLabel={tMsg(confirm.next === null ? 'deleteTag' : targetExists ? 'mergeTags' : 'renameTag')}
           danger={confirm.next === null} onCancel={() => setConfirm(null)} onConfirm={() => void change(confirm)}>
           {confirm.next === null
-            ? `This removes the tag from ${confirm.old.count} currently tagged asset${confirm.old.count === 1 ? '' : 's'} and from the vocabulary. Assets are not deleted.`
-            : `This changes the tag on ${confirm.old.count} currently tagged asset${confirm.old.count === 1 ? '' : 's'} to "${normalized(confirm.next)}".${targetExists ? ' The tags will be merged.' : ''}`}
+            ? tMsg('deleteTagDescription', { count: confirm.old.count })
+            : tMsg(targetExists ? 'mergeTagDescription' : 'renameTagDescription', { count: confirm.old.count, name: normalized(confirm.next) })}
         </ConfirmModal>
       )}
     </section>
@@ -171,6 +171,17 @@ function TagManager({ onChanged }: { onChanged: (change: TagChange) => void }) {
 }
 
 function ModelFiles({ onDone }: { onDone: () => void }) {
+  const { locale, t } = useI18n()
+  const gb = (n: number) => n >= 1e9
+    ? `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n / 1e9)} GB`
+    : `${new Intl.NumberFormat(locale).format(Math.max(1, Math.round(n / 1e6)))} MB`
+  const label = (i: SetupItem) => {
+    if (i.status === 'present') return t('installed')
+    if (i.status === 'downloading') return i.total ? `${new Intl.NumberFormat(locale, { style: 'percent' }).format(Math.floor(i.bytes / i.total * 100) / 100)} · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
+    if (i.status === 'queued') return t('queued')
+    if (i.status === 'error') return i.error ?? t('failed')
+    return t(i.needs_token ? 'needsToken' : 'missing')
+  }
   const [st, setSt] = useState<SetupStatus | null>(null)
   const [profile, setProfile] = useState<SetupProfile | null>(null)
   const [token, setToken] = useState('')
@@ -212,24 +223,24 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
 
   return (
     <section className="settings-files">
-      <h3>Model files</h3>
-      <p className="hint">Downloads go to <code>backend/models</code>. Files you already have are kept and interrupted downloads resume.</p>
+      <h3>{t('models')}</h3>
+      <p className="hint">{t('modelHelp', { path: 'backend/models' })}</p>
       <div className="setup-profile">
         {(['sfw', 'nsfw'] as const).map((p) => (
           <button key={p} className={profile === p ? 'on' : ''} disabled={st?.running} onClick={() => pick(p)}>{p.toUpperCase()}</button>
         ))}
-        <span className="hint">{profile === 'nsfw' ? 'Moody Moss Mix and the unlocked H3 LoRAs' : 'The stock Moss Image model'}</span>
+        <span className="hint">{t(profile === 'nsfw' ? 'profileNsfw' : 'profileSfw')}</span>
       </div>
       {needsToken && (
         <label className="setup-token">
-          <span className="hint">Civitai API token (kept in memory only; or download those files yourself)</span>
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Civitai API token" autoComplete="off" />
+          <span className="hint">{t('tokenHelp')}</span>
+          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('token')} autoComplete="off" />
         </label>
       )}
       <ul className="setup-items">
         {st?.items.map((i) => (
           <li key={i.id} className={`${i.status}${open === i.id ? ' open' : ''}`}>
-            <div className="setup-row" role="button" tabIndex={0} title="Show where to get this file manually"
+            <div className="setup-row" role="button" tabIndex={0} title={t('fileLocation')}
               onClick={() => setOpen(open === i.id ? null : i.id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === i.id ? null : i.id) } }}>
               <span className="setup-name" title={i.id}>{i.note || i.id}</span>
@@ -237,8 +248,8 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
             </div>
             {open === i.id && (
               <dl className="setup-detail">
-                <dt>File name</dt><dd><code>{i.id.split('/').pop()}</code></dd>
-                <dt>Folder</dt><dd><code>backend/models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
+                <dt>{t('fileName')}</dt><dd><code>{i.id.split('/').pop()}</code></dd>
+                <dt>{t('folder')}</dt><dd><code>backend/models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
                 <dt>URL</dt><dd><a href={i.url} target="_blank" rel="noreferrer">{i.url}</a></dd>
               </dl>
             )}
@@ -248,16 +259,16 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
       </ul>
       {error && <p className="error">{error}</p>}
       {restart && !st?.running && (
-        <p className="setup-restart"><b>Restart required.</b> Stop and start Imagine Studio again so the new models are loaded.</p>
+        <p className="setup-restart"><b>{t('restartRequired')}</b> {t('restartHelp')}</p>
       )}
       <div className="setup-actions">
         {st?.running
-          ? <button onClick={cancel}>Cancel</button>
+          ? <button onClick={cancel}>{t('cancel')}</button>
           : st?.ready
-            ? <button className="primary" onClick={onDone}>Done</button>
+            ? <button className="primary" onClick={onDone}>{t('done')}</button>
             : <>
-                <button className="primary" disabled={!st || !missing.length} onClick={start}>{failed ? 'Retry' : 'Download'} {missing.length} file{missing.length === 1 ? '' : 's'}</button>
-                <button className="ghost" onClick={onDone}>Skip for now</button>
+                <button className="primary" disabled={!st || !missing.length} onClick={start}>{t(failed ? 'retryFiles' : 'downloadFiles', { count: missing.length })}</button>
+                <button className="ghost" onClick={onDone}>{t('skip')}</button>
               </>}
       </div>
     </section>

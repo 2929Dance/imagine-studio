@@ -33,6 +33,9 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .settings-head { display: flex; align-items: center; justify-content: space-between; }
 .settings h3 { margin: 18px 0 6px; font-size: 15px; }
 .settings-tabs { margin-top: 14px; }
+.settings-language { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.settings-language select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.settings-language + .hint { margin: 6px 0 0; }
 .settings-btn { flex: none; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 8px; }
 .settings-btn.on { background: var(--panel2, #ffffff14); }
 .settings-tags { margin-bottom: 24px; }
@@ -247,10 +250,10 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 .details { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
 .details .hint { min-width: 84px; }
 
-.popover.details { overflow: visible; max-height: none; min-width: 0; padding: 8px 10px; gap: 8px; }
+.popover.details { overflow: visible; max-height: none; min-width: 0; width: max-content; max-width: calc(100vw - 16px); padding: 8px 10px; gap: 8px; }
 .popover.details .chip { border: 1px solid var(--line); border-radius: 14px; padding: 3px 9px; justify-content: flex-start; }
 .popover.details .chip.open { border-color: var(--accent); }
-.popover.details .chips { flex-wrap: nowrap; }
+.popover.details .chips { flex-wrap: wrap; }
 
 /* tablets: the derived list becomes a strip above the viewer */
 @media (max-width: 1100px) {

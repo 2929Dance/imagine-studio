@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { api } from '../lib/api'
+import { useI18n } from '../i18n/I18nProvider'
 
 /** Chips for an asset's tags, with free-text add (suggesting existing tags) and LLM auto-tagging. */
 export function TagEditor({ id, initial, onChanged, onPick }: { id: string; initial: string[]; onChanged: () => void; onPick?: (tag: string) => void }) {
+  const { t: translate } = useI18n()
   const [tags, setTags] = useState(initial)
   const [known, setKnown] = useState<string[]>([])
   const [text, setText] = useState('')
@@ -36,7 +38,7 @@ export function TagEditor({ id, initial, onChanged, onPick }: { id: string; init
       const a = await api.autoTag(id)
       const found = (a.tags ?? []).filter((t) => !tags.includes(t))
       setTags(a.tags ?? [])
-      setNote(found.length ? `Added ${found.join(', ')}` : known.length ? 'No matching tags' : 'Add some tags first so there is a list to choose from')
+      setNote(found.length ? translate('addedTags', { names: found.join(', ') }) : translate(known.length ? 'noTagMatches' : 'addTagsFirst'))
       onChanged()
     } catch (e) {
       setNote((e as Error).message)
@@ -50,16 +52,16 @@ export function TagEditor({ id, initial, onChanged, onPick }: { id: string; init
       {tags.map((t) => (
         <span key={t} className="tag">
           {onPick
-            ? <button type="button" className="tag-name" title={`Show everything tagged ${t}`} onClick={() => onPick(t)}>{t}</button>
+            ? <button type="button" className="tag-name" title={translate('showTagged', { name: t })} onClick={() => onPick(t)}>{t}</button>
             : t}
-          <button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}><X aria-hidden="true" /></button>
+          <button type="button" aria-label={translate('removeNamed', { name: t })} onClick={() => save(tags.filter((x) => x !== t))}><X aria-hidden="true" /></button>
         </span>
       ))}
-      <input list={`tags-${id}`} value={text} placeholder="+ tag" onChange={(e) => setText(e.target.value)}
+      <input list={`tags-${id}`} value={text} placeholder={translate('tagPlaceholder')} aria-label={translate('newTag')} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} onBlur={add} />
       <datalist id={`tags-${id}`}>{known.filter((k) => !tags.includes(k)).map((k) => <option key={k} value={k} />)}</datalist>
-      <button type="button" className="ghost" disabled={busy} onClick={auto} title="Let the LLM pick from the existing tags based on the prompt">
-        {busy ? 'Tagging…' : <><Sparkles aria-hidden="true" /> Auto-tag</>}
+      <button type="button" className="ghost" disabled={busy} onClick={auto} title={translate('autoTagHelp')}>
+        {busy ? translate('tagging') : <><Sparkles aria-hidden="true" /> {translate('autoTag')}</>}
       </button>
       {note && <small className="hint">{note}</small>}
     </div>

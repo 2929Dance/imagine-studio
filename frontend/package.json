@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test:i18n": "node --test tests/i18n.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

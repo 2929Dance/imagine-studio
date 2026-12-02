@@ -12,6 +12,9 @@ import { PromptBar } from '../components/PromptBar'
 import { PromptPanel } from '../components/PromptPanel'
 import { ZoomImage } from '../components/ZoomImage'
 import { useDismissed } from '../hooks/useDismissed'
+import { useI18n } from '../i18n/I18nProvider'
+import { statusLabel } from '../i18n/messages'
+import type { Locale } from '../i18n/messages'
 
 interface Props {
   rootId: string
@@ -29,10 +32,11 @@ interface Props {
 
 type Sel = { type: 'asset' | 'job'; id: string }
 
-const pendingLabel = (j: Job) => j.status === 'failed' ? 'Failed' : j.status === 'queued' ? 'Queued…'
-  : j.status === 'done' ? 'Finishing…' : `${j.stage.charAt(0).toUpperCase()}${j.stage.slice(1)}…`
+const pendingLabel = (j: Job, locale: Locale) => j.status === 'failed' ? statusLabel(locale, 'failed')
+  : j.status === 'done' ? null : `${statusLabel(locale, j.status === 'queued' ? 'queued' : j.stage)}…`
 
 export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onTagFilter, onRemixToHome }: Props) {
+  const { locale, t } = useI18n()
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
   const removingRoot = useRef(false)
@@ -254,22 +258,22 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     setBulkBusy(false)
   }
 
-  if (missing) return <div className="focus-empty"><button onClick={onBack}><ArrowLeft aria-hidden="true" /> Back</button><p className="hint">Not found.</p></div>
-  if (!root) return <div className="focus-empty hint">Loading…</div>
+  if (missing) return <div className="focus-empty"><button onClick={onBack}><ArrowLeft aria-hidden="true" /> {t('back')}</button><p className="hint">{t('notFound')}</p></div>
+  if (!root) return <div className="focus-empty hint">{t('loading')}</div>
 
   return (
     <div className="focus">
       <div className="focus-body">
         <nav className="derived">
-          <button className="ghost back" onClick={onBack}><ArrowLeft aria-hidden="true" /> All</button>
+          <button className="ghost back" onClick={onBack}><ArrowLeft aria-hidden="true" /> {t('all')}</button>
           <div className="focus-select">
             <button type="button" className={`chip ${selecting ? 'open' : ''}`} disabled={bulkBusy}
               onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
-              {selecting ? 'Cancel select' : 'Select'}
+              {t(selecting ? 'cancelSelect' : 'select')}
             </button>
             {selecting && <>
-              <button type="button" className="chip" disabled={bulkBusy} onClick={() => setPicked(new Set(rows.map((r) => r.node.id)))}>Select all</button>
-              <button type="button" className="chip danger" disabled={bulkBusy || !picked.size} onClick={askBulkDelete}>Delete ({picked.size})</button>
+              <button type="button" className="chip" disabled={bulkBusy} onClick={() => setPicked(new Set(rows.map((r) => r.node.id)))}>{t('selectAll')}</button>
+              <button type="button" className="chip danger" disabled={bulkBusy || !picked.size} onClick={askBulkDelete}>{t('deleteCount', { count: picked.size })}</button>
             </>}
             {bulkError && <div className="error" role="alert">{bulkError}</div>}
           </div>
@@ -280,21 +284,21 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
               {selecting && <span className="select-indicator" aria-hidden="true">{picked.has(item.row.node.id) ? <Check /> : <Circle />}</span>}
               <img src={thumbUrl(item.row.node.id)} alt="" />
               <span className="row-text">
-                <b>{item.row.node.kind === 'video' && <><Play aria-hidden="true" /> </>}{item.row.node.kind === 'video' ? videoLabel(item.row.node.params) : item.row.depth === 0 ? 'Original' : item.row.node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
+                <b>{item.row.node.kind === 'video' && <><Play aria-hidden="true" /> </>}{item.row.node.kind === 'video' ? videoLabel(item.row.node.params, locale) : t(item.row.depth === 0 ? 'original' : item.row.node.params.op === 'edit' ? 'edit' : 'image')}</b>
                 <small>{promptWithMentions(item.row.node.user_prompt, item.row.node.params.refmods)}</small>
               </span>
               {ratingOf(item.row.node) !== 0 && (
-                <span className="row-rating" role="img" aria-label={ratingOf(item.row.node) === 1 ? 'Liked' : 'Disliked'}>
+                <span className="row-rating" role="img" aria-label={t(ratingOf(item.row.node) === 1 ? 'liked' : 'disliked')}>
                   {ratingOf(item.row.node) === 1 ? <ThumbsUp aria-hidden="true" /> : <ThumbsDown aria-hidden="true" />}
                 </span>
               )}
             </button>
           ) : (
             <button key={item.job.id} className={`row pending ${cur.type === 'job' && cur.id === item.job.id ? 'on' : ''}`}
-              style={{ marginLeft: item.depth * 14 }} disabled={selecting} title={selecting ? 'Only finished items can be selected' : undefined}
+              style={{ marginLeft: item.depth * 14 }} disabled={selecting} title={selecting ? t('onlyFinished') : undefined}
               onClick={() => setSel({ type: 'job', id: item.job.id })}>
               <div className="ph">{item.job.status === 'failed' ? '!' : '…'}</div>
-              <span><b>{pendingLabel(item.job)}</b><small>{jobPrompt(item.job)}</small></span>
+              <span><b>{pendingLabel(item.job, locale) ?? t('finishing')}</b><small>{jobPrompt(item.job)}</small></span>
             </button>
           ))}
         </nav>
@@ -313,7 +317,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
             <>
               <JobCard job={selJob} frameId={jobFrame} onFinished={onJobsChanged} part="media" />
               {selJob.status === 'failed' && (
-                <button className="ghost" onClick={() => { dismiss(selJob.id); setSel({ type: 'asset', id: root?.id ?? rootId }) }}>Dismiss</button>
+                <button className="ghost" onClick={() => { dismiss(selJob.id); setSel({ type: 'asset', id: root?.id ?? rootId }) }}>{t('dismiss')}</button>
               )}
             </>
           )}
@@ -327,39 +331,39 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
               <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} onPick={onTagFilter} />
               <div className="asset-actions">
                 <div className="asset-toolbar">
-                  <div className="asset-ratings" role="group" aria-label="Rating">
-                    <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" aria-label="Like" aria-pressed={ratingOf(selected) === 1} onClick={() => rate(selected, 1)}><ThumbsUp aria-hidden="true" /></button>
-                    <button className={ratingOf(selected) === -1 ? 'on' : ''} title="Dislike" aria-label="Dislike" aria-pressed={ratingOf(selected) === -1} onClick={() => rate(selected, -1)}><ThumbsDown aria-hidden="true" /></button>
+                  <div className="asset-ratings" role="group" aria-label={t('rating')}>
+                    <button className={ratingOf(selected) === 1 ? 'on' : ''} title={t('like')} aria-label={t('like')} aria-pressed={ratingOf(selected) === 1} onClick={() => rate(selected, 1)}><ThumbsUp aria-hidden="true" /></button>
+                    <button className={ratingOf(selected) === -1 ? 'on' : ''} title={t('dislike')} aria-label={t('dislike')} aria-pressed={ratingOf(selected) === -1} onClick={() => rate(selected, -1)}><ThumbsDown aria-hidden="true" /></button>
                   </div>
                   <div className="asset-file-actions">
-                    <a className="btn" href={downloadUrl(selected.id)} download><Download aria-hidden="true" /> Download</a>
-                    <button className="danger" onClick={() => setConfirmDelete(selected)}><Trash2 aria-hidden="true" /> Delete</button>
+                    <a className="btn" href={downloadUrl(selected.id)} download><Download aria-hidden="true" /> {t('download')}</a>
+                    <button className="danger" onClick={() => setConfirmDelete(selected)}><Trash2 aria-hidden="true" /> {t('delete')}</button>
                   </div>
                 </div>
-                <div className="asset-recipes" role="group" aria-label="Create from this">
-                  <span className="asset-actions-label">Create from this</span>
+                <div className="asset-recipes" role="group" aria-label={t('createFromThis')}>
+                  <span className="asset-actions-label">{t('createFromThis')}</span>
                   <button onClick={() => remix(selected, false)}
-                    title="Load the recipe with a new seed and, if enabled, a fresh prompt enhancement"><Shuffle aria-hidden="true" /> New variation</button>
+                    title={t('newVariationHelp')}><Shuffle aria-hidden="true" /> {t('newVariation')}</button>
                   <button onClick={() => remix(selected, true)}
-                    title="Load the recipe with the saved enhanced prompt and seed"><Target aria-hidden="true" /> Reuse prompt &amp; seed</button>
+                    title={t('reusePromptHelp')}><Target aria-hidden="true" /> {t('reusePrompt')}</button>
                   {selected.kind === 'video' && (
                     <div className="post-wrap">
                       <button className={showPost ? 'on' : ''} onClick={() => setShowPost(!showPost)}
-                        title="Upscale and/or interpolate frames into a new video"><Sparkles aria-hidden="true" /> Upscale / FPS</button>
+                        title={t('upscaleFpsHelp')}><Sparkles aria-hidden="true" /> {t('upscaleFps')}</button>
                       {showPost && (
                         <div className="popover postbox">
-                          <label>Resolution
+                          <label>{t('resolution')}
                             <select value={postUp} onChange={(e) => setPostUp(+e.target.value)}>
-                              <option value={1}>Keep</option><option value={1.5}>1.5x (RTX VSR)</option><option value={2}>2x (RTX VSR)</option>
+                              <option value={1}>{t('keep')}</option><option value={1.5}>{new Intl.NumberFormat(locale).format(1.5)}x (RTX VSR)</option><option value={2}>2x (RTX VSR)</option>
                             </select>
                           </label>
-                          <label>Frame rate
+                          <label>{t('frameRate')}
                             <select value={postFps} onChange={(e) => setPostFps(+e.target.value)}>
-                              {[1, 2, 3, 4].map((m) => <option key={m} value={m}>{m === 1 ? 'Keep' : `${m}x (RIFE)`}</option>)}
+                              {[1, 2, 3, 4].map((m) => <option key={m} value={m}>{m === 1 ? t('keep') : `${m}x (RIFE)`}</option>)}
                             </select>
                           </label>
-                          <button disabled={postUp === 1 && postFps === 1} onClick={() => postprocess(selected)}>Run</button>
-                          <small className="hint">Creates a new video; the original is kept.</small>
+                          <button disabled={postUp === 1 && postFps === 1} onClick={() => postprocess(selected)}>{t('run')}</button>
+                          <small className="hint">{t('newVideoHelp')}</small>
                         </div>
                       )}
                     </div>
@@ -377,13 +381,13 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
             kinds={canEdit ? ['video', 'edit'] : ['video']}
             onSubmit={submit} busy={busy} error={error} />
         ) : (
-          <div className="promptbar hint">Videos can't be a first frame. Select an image to animate it.</div>
+          <div className="promptbar hint">{t('noVideoFrame')}</div>
         )}
       </PromptPanel>
       {confirmDelete && (
-        <ConfirmModal title="Delete this item?" confirmLabel="Delete" danger
+        <ConfirmModal title={t('deleteItemTitle')} confirmLabel={t('delete')} danger
           onConfirm={() => remove(confirmDelete)} onCancel={() => setConfirmDelete(null)}>
-          {derivedCount > 0 ? `Its ${derivedCount} derived item${derivedCount > 1 ? 's' : ''} will be deleted too. ` : ''}This can't be undone.
+          {derivedCount > 0 ? t('deleteDerived', { count: derivedCount }) : t('irreversible')}
         </ConfirmModal>
       )}
       {bulkConfirm && (

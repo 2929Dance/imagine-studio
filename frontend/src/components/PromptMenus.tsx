@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useClickAway } from '../hooks/useClickAway'
+import { useI18n } from '../i18n/I18nProvider'
 
 interface Opt<T> { value: T; label: React.ReactNode; title?: string; disabled?: boolean }
 
@@ -107,16 +108,35 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
 
 /** "Options" button that opens a panel above it; stays open while its own menus are used. */
 export function Options({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState(0)
   const close = useCallback(() => setOpen(false), [])
   useClickAway(ref, open, close)
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !panel.current) return
+    const update = () => {
+      if (!ref.current || !panel.current) return
+      const left = ref.current.getBoundingClientRect().left
+      const width = panel.current.getBoundingClientRect().width
+      setOffset(Math.max(8, Math.min(left, window.innerWidth - width - 8)) - left)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(panel.current)
+    observer.observe(ref.current)
+    if (ref.current.parentElement) observer.observe(ref.current.parentElement)
+    window.addEventListener('resize', update)
+    return () => { observer.disconnect(); window.removeEventListener('resize', update) }
+  }, [open])
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className={`chip ${open ? 'open' : ''}`} onClick={() => setOpen(!open)}>
-        Options <ChevronDown className="caret" aria-hidden="true" />
+      <button type="button" className={`chip ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t('options')} <ChevronDown className="caret" aria-hidden="true" />
       </button>
-      {open && <div className="popover details">{children}</div>}
+      {open && <div ref={panel} className="popover details" style={{ left: offset }}>{children}</div>}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { ArrowLeft, ExternalLink, SkipForward, ThumbsDown, ThumbsUp, Volume2, Vo
 import { api, fileUrl, thumbUrl } from '../lib/api'
 import type { Asset } from '../lib/api'
 import { refmodLabel } from '../lib/presets'
+import { useI18n } from '../i18n/I18nProvider'
 
 const BATCH = 20
 
@@ -11,6 +12,7 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
   onToggleAutoplay: () => void; onToggleMute: () => void; onToggleControls: () => void
   onEnded: () => void; onOpen: () => void; onTag: (t: string) => void
 }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLVideoElement>(null)
   const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
   const rate = (r: -1 | 1) => {
@@ -35,20 +37,20 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
   return (
     <section className="reel-item" data-id={a.id}>
       <video ref={ref} src={near ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop={!autoplay} onEnded={onEnded} playsInline muted={muted}
-        preload={near ? 'auto' : 'none'} role="button" tabIndex={0} aria-label="Show or hide video details and reel controls"
+        preload={near ? 'auto' : 'none'} role="button" tabIndex={0} aria-label={t('reelControls')}
         onClick={toggleInfo} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleInfo() } }} />
       <div className="reel-rate">
-        <button type="button" className={rating === 1 ? 'on' : ''} title="Like" aria-label="Like" aria-pressed={rating === 1} onClick={() => rate(1)}><ThumbsUp aria-hidden="true" /></button>
-        <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" aria-label="Dislike" aria-pressed={rating === -1} onClick={() => rate(-1)}><ThumbsDown aria-hidden="true" /></button>
-        <button type="button" className={autoplay ? 'on' : ''} title={autoplay ? 'Autoplay on: moves to the next video when this one ends' : 'Autoplay off: videos loop'}
-          aria-label="Autoplay" aria-pressed={autoplay} onClick={onToggleAutoplay}><SkipForward aria-hidden="true" /></button>
-        <button type="button" title={muted ? 'Unmute (m)' : 'Mute (m)'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={onToggleMute}>{muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</button>
+        <button type="button" className={rating === 1 ? 'on' : ''} title={t('like')} aria-label={t('like')} aria-pressed={rating === 1} onClick={() => rate(1)}><ThumbsUp aria-hidden="true" /></button>
+        <button type="button" className={rating === -1 ? 'on' : ''} title={t('dislike')} aria-label={t('dislike')} aria-pressed={rating === -1} onClick={() => rate(-1)}><ThumbsDown aria-hidden="true" /></button>
+        <button type="button" className={autoplay ? 'on' : ''} title={t(autoplay ? 'autoplayOn' : 'autoplayOff')}
+          aria-label={t('autoplay')} aria-pressed={autoplay} onClick={onToggleAutoplay}><SkipForward aria-hidden="true" /></button>
+        <button type="button" title={t(muted ? 'unmuteKey' : 'muteKey')} aria-label={t(muted ? 'unmute' : 'mute')} aria-pressed={muted} onClick={onToggleMute}>{muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</button>
       </div>
       <div className={`reel-caption${showInfo ? ' shown' : ''}`}>
         <div className="reel-text">
           <div className="reel-prompt-row">
             <a className="reel-prompt" href={`#/a/${a.id}`} onClick={openAsset}>{a.user_prompt}</a>
-            <a className="reel-open" href={`#/a/${a.id}`} onClick={openAsset} title="Open video details" aria-label="Open video details">
+            <a className="reel-open" href={`#/a/${a.id}`} onClick={openAsset} title={t('openVideo')} aria-label={t('openVideo')}>
               <ExternalLink aria-hidden="true" />
             </a>
           </div>
@@ -65,6 +67,7 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
 
 /** Full-screen vertical feed of random videos, one per screen. */
 export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
+  const { t } = useI18n()
   const [clips, setClips] = useState<Asset[]>([])
   const [active, setActive] = useState(0)
   const activeIndex = useRef(0)
@@ -104,7 +107,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
         setClips((previous) => [...previous, ...next])
       }
     } catch (e) {
-      if (version === requestVersion.current) setError(`Could not load videos: ${e instanceof Error ? e.message : String(e)}`)
+      if (version === requestVersion.current) setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (version === requestVersion.current) {
         inFlight.current = false
@@ -165,9 +168,9 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
   return (
     <div className={`reel ${clips.length ? 'has-clips' : ''} ${controlsShown ? 'controls-shown' : ''}`}>
       <div className="reel-bar">
-        <button type="button" className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
+        <button type="button" className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> {t('back')}</button>
         {(tag || character) && (
-          <button type="button" className="ghost" title="Show all videos"
+          <button type="button" className="ghost" title={t('showAllVideos')}
             onClick={() => resetFilter({})}>{tag ? `#${tag}` : refmodLabel(character ?? '')} <X aria-hidden="true" /></button>
         )}
       </div>
@@ -194,8 +197,8 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
           })}
         </div>
       )}
-      {error && <div className="reel-error" role="alert">{error} <button type="button" onClick={more}>Retry</button></div>}
-      {loaded && !clips.length && !error && <p className="hint empty">No videos yet.</p>}
+      {error && <div className="reel-error" role="alert">{t('loadVideosError', { error })} <button type="button" onClick={more}>{t('retry')}</button></div>}
+      {loaded && !clips.length && !error && <p className="hint empty">{t('noVideos')}</p>}
     </div>
   )
 }

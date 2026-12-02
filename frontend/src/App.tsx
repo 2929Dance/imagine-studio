@@ -9,6 +9,8 @@ import { PromptBar } from './components/PromptBar'
 import { PromptPanel } from './components/PromptPanel'
 import { Reel } from './pages/Reel'
 import { Settings } from './pages/Settings'
+import { useI18n } from './i18n/I18nProvider'
+import { statusLabel } from './i18n/messages'
 import { jobPrompt } from './lib/presets'
 import { useDismissed } from './hooks/useDismissed'
 import './App.css'
@@ -22,6 +24,7 @@ const parseReel = () => window.location.hash.split('?')[0] === '#/reel'
 const parseSettings = () => ['#/settings', '#/setup'].includes(window.location.hash) // #/setup is the page's old address
 
 export default function App() {
+  const { locale, t } = useI18n()
   const [route, setRoute] = useState<string | null>(parseRoute)
   const [jobRoute, setJobRoute] = useState<string | null>(parseJobRoute)
   const [focusJob, setFocusJob] = useState<string | null>(parseFocusJob)
@@ -185,26 +188,26 @@ export default function App() {
           {visible.map((j) => (
             <div key={j.id} className={`job-chip ${j.status}`}>
               <button className="ghost" title={jobPrompt(j)} onClick={() => goToJob(j)}>
-                <span className="kind">{j.request.kind}</span>
+                <span className="kind">{t(j.request.kind)}</span>
                 <span className="job-prompt">{jobPrompt(j)}</span>
-                <span className="stage">{j.status === 'running' ? `${j.stage} ${Math.round((pct[j.id] ?? j.progress) * 100)}%` : j.status}</span>
+                <span className="stage">{j.status === 'running' ? `${statusLabel(locale, j.stage)} ${new Intl.NumberFormat(locale, { style: 'percent' }).format(pct[j.id] ?? j.progress)}` : statusLabel(locale, j.status)}</span>
               </button>
               {(j.status === 'queued' || j.status === 'running') && (
-                <button className="ghost" title="Cancel" aria-label="Cancel" onClick={() => api.cancel(j.id).catch(() => {})}><X aria-hidden="true" /></button>
+                <button className="ghost" title={t('cancel')} aria-label={t('cancel')} onClick={() => api.cancel(j.id).catch(() => {})}><X aria-hidden="true" /></button>
               )}
               {j.status === 'failed' && (
-                <button className="ghost" title="Dismiss" aria-label="Dismiss" onClick={() => dismiss(j.id)}><X aria-hidden="true" /></button>
+                <button className="ghost" title={t('dismiss')} aria-label={t('dismiss')} onClick={() => dismiss(j.id)}><X aria-hidden="true" /></button>
               )}
             </div>
           ))}
         </div>
-        <button type="button" className="reel-btn" title="Watch random videos" onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}><Play aria-hidden="true" /> Reel</button>
-        <button type="button" className={`ghost settings-btn ${settings ? 'on' : ''}`} title="Settings" aria-label="Settings"
+        <button type="button" className="reel-btn" title={t('watchRandom')} onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}><Play aria-hidden="true" /> {t('reel')}</button>
+        <button type="button" className={`ghost settings-btn ${settings ? 'on' : ''}`} title={t('settings')} aria-label={t('settings')}
           onClick={() => { window.location.hash = settings ? '#/' : '#/settings' }}><SettingsIcon aria-hidden="true" /></button>
         <div className="health">
-          {modelsMissing && !settings && <a className="btn setup-link" href="#/settings" title="Some model files are missing">Models missing</a>}
-          <span className={caps?.comfy_ok && caps.llm_ok ? 'ok' : 'bad'} title={`ComfyUI: ${caps?.comfy_ok ? 'up' : 'down'} · LLM: ${caps?.llm_ok ? 'up' : 'down'}`}>
-            {!caps ? 'Backend offline' : !caps.comfy_ok ? 'ComfyUI down' : !caps.llm_ok ? 'LLM down' : 'Backend ready'}
+          {modelsMissing && !settings && <a className="btn setup-link" href="#/settings" title={t('someModelsMissing')}>{t('modelsMissing')}</a>}
+          <span className={caps?.comfy_ok && caps.llm_ok ? 'ok' : 'bad'} title={t('serviceStatus', { comfy: t(caps?.comfy_ok ? 'online' : 'offline'), llm: t(caps?.llm_ok ? 'online' : 'offline') })}>
+            {t(!caps ? 'backendOffline' : !caps.comfy_ok ? 'comfyDown' : !caps.llm_ok ? 'llmDown' : 'backendReady')}
           </span>
         </div>
       </header>
@@ -216,12 +219,12 @@ export default function App() {
       ) : jobRoute ? (
         <div className="focus">
           <div className="focus-body">
-            <nav className="derived"><button className="ghost back" onClick={() => open(null)}><ArrowLeft aria-hidden="true" /> All</button></nav>
+            <nav className="derived"><button className="ghost back" onClick={() => open(null)}><ArrowLeft aria-hidden="true" /> {t('all')}</button></nav>
             <section className="stage-pane">
               {watched
                 ? <JobCard job={watched} onFinished={() => { refreshJobs(); refreshGallery() }} part="media" />
-                : <p className="hint">Loading job…</p>}
-              {watched?.status === 'failed' && <button className="ghost" onClick={() => open(null)}>Back</button>}
+                : <p className="hint">{t('loadingJob')}</p>}
+              {watched?.status === 'failed' && <button className="ghost" onClick={() => open(null)}>{t('back')}</button>}
             </section>
             <aside className="side">
               {watched && <JobCard key={watched.id} job={watched} onFinished={() => {}} part="info" caps={caps} />}
@@ -241,7 +244,7 @@ export default function App() {
             <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
             {showTop && (
               <div className="to-top">
-                <button type="button" title="Back to the top" aria-label="Back to the top"
+                <button type="button" title={t('backToTop')} aria-label={t('backToTop')}
                   onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0 }) }}><ArrowUp aria-hidden="true" /></button>
               </div>
             )}

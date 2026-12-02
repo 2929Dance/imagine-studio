@@ -3,17 +3,10 @@ import { Check, X } from 'lucide-react'
 import { refmodThumb, thumbUrl } from '../lib/api'
 import type { Asset, Capabilities, H3Params, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
-import { dimensions, extractMentions, IMAGE_RES, refmodLabel, refmodMentions, shortAspect, VIDEO_RES } from '../lib/presets'
+import { aspectLabel, dimensions, extractMentions, IMAGE_RES, refmodLabel, refmodMentions, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
-
-const KIND_LABEL: Record<Kind, string> = { image: 'Image', video: 'Video', edit: 'Edit' }
-
+import { useI18n } from '../i18n/I18nProvider'
 const asOptions = (list: ModelOption[]) => list.map((o) => ({ value: o.id, label: o.label, disabled: !o.available, title: o.available ? o.note : o.reason ?? undefined }))
-/** Label of the chosen option; a choice that cannot be used right now is flagged. */
-const shown = (list: ModelOption[], id?: string | null) => {
-  const o = list.find((x) => x.id === id)
-  return o ? `${o.label}${o.available ? '' : ' (unavailable)'}` : id ?? '…'
-}
 
 interface Props {
   req: JobCreate
@@ -32,6 +25,12 @@ interface Props {
 }
 
 export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSource, onSubmit, busy, error }: Props) {
+  const { locale, t } = useI18n()
+  const number = (n: number) => new Intl.NumberFormat(locale).format(n)
+  const shown = (list: ModelOption[], id?: string | null) => {
+    const o = list.find((x) => x.id === id)
+    return o ? o.available ? o.label : t('unavailable', { name: o.label }) : id ?? '…'
+  }
   const isVideo = req.kind === 'video'
   const isEdit = req.kind === 'edit'
   const params = isVideo ? req.video : req.image
@@ -156,21 +155,21 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
 
   return (
     <form className="promptbar" onSubmit={(e) => { e.preventDefault(); submit() }}>
-      <div className="resize-grip" title="Drag to resize · double-click to reset" onPointerDown={startResize}
+      <div className="resize-grip" title={t('dragResize')} onPointerDown={startResize}
         onDoubleClick={() => setTaHeight(null)} />
       {error && <div className="error">{error}</div>}
-      {tooManyRefs && <div className="error">Select at most {maxRefmods} characters. Remove extra mentions or selections.</div>}
+      {tooManyRefs && <div className="error">{t('tooManyCharacters', { count: maxRefmods })}</div>}
       {req.reuse_enhanced_prompt && (
         <div className="reuse">
-          Re-rendering the exact earlier prompt (no LLM).
-          <button type="button" className="ghost" onClick={() => set({ reuse_enhanced_prompt: null })}>Re-enhance</button>
+          {t('rerendering')}
+          <button type="button" className="ghost" onClick={() => set({ reuse_enhanced_prompt: null })}>{t('reEnhance')}</button>
         </div>
       )}
       <div className="input-row">
         {(isVideo || isEdit) && source && (
-          <div className="frame" title={isEdit ? 'Image to edit' : 'First frame (I2VA)'}>
-            <img src={thumbUrl(frameId ?? source.id)} alt="first frame" />
-            {onClearSource && <button type="button" className="x" aria-label="Clear source" onClick={onClearSource}><X aria-hidden="true" /></button>}
+          <div className="frame" title={t(isEdit ? 'imageToEdit' : 'firstFrameI2va')}>
+            <img src={thumbUrl(frameId ?? source.id)} alt={t('firstFrame')} />
+            {onClearSource && <button type="button" className="x" aria-label={t('clearSource')} onClick={onClearSource}><X aria-hidden="true" /></button>}
           </div>
         )}
         <div className="ta">
@@ -199,9 +198,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             ref={taRef}
             rows={4}
             style={taHeight ? { height: taHeight } : undefined}
-            placeholder={isEdit ? 'Describe the change… (@ to choose a character)'
-              : isVideo ? (source ? 'Describe the motion… (@ to choose a character)' : 'Describe the video… (@ to choose a character)')
-              : 'Describe the image… (@ to choose a character)'}
+            placeholder={t(isEdit ? 'describeEdit' : isVideo ? (source ? 'describeMotion' : 'describeVideo') : 'describeImage')}
             value={req.prompt}
             onScroll={(e) => {
               setHoveredRef(null)
@@ -250,46 +247,46 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
           />
         </div>
         <div className="go">
-          <button className="primary" disabled={!canSubmit || sending}>{busy || sending ? '…' : queue > 1 ? `Generate ×${queue}` : 'Generate'}</button>
-          <Menu label="Queue" display={`×${queue}`} value={queue} onChange={setQueue}
-            options={[1, 2, 3, 4, 6, 8].map((v) => ({ value: v, label: v === 1 ? 'Just one' : `${v} jobs`, title: v === 1 ? undefined : `Queue ${v} separate jobs, each with its own prompt and seed` }))} />
+          <button className="primary" disabled={!canSubmit || sending}>{busy || sending ? '…' : queue > 1 ? t('generateCount', { count: queue }) : t('generate')}</button>
+          <Menu label={t('queue')} display={`×${number(queue)}`} value={queue} onChange={setQueue}
+            options={[1, 2, 3, 4, 6, 8].map((v) => ({ value: v, label: v === 1 ? t('justOne') : t('jobCount', { count: v }), title: v === 1 ? undefined : t('queueJobs', { count: v }) }))} />
         </div>
       </div>
 
       <div className="chips">
         {kinds.length > 1 && (
-          <div className="seg" role="group" aria-label="Mode">
+          <div className="seg" role="group" aria-label={t('mode')}>
             {kinds.map((k) => (
               <button type="button" key={k} className={k === req.kind ? 'on' : ''}
-                onClick={() => set({ kind: k })}>{KIND_LABEL[k]}</button>
+                onClick={() => set({ kind: k })}>{t(k)}</button>
             ))}
           </div>
         )}
         {!isEdit && (
-          <Menu label="Aspect" display={shortAspect(params.aspect_ratio)} value={params.aspect_ratio}
+          <Menu label={t('aspect')} display={shortAspect(params.aspect_ratio)} value={params.aspect_ratio}
             onChange={(v) => setParams({ aspect_ratio: v })}
-            options={(caps?.aspect_ratios ?? [params.aspect_ratio]).map((a) => ({ value: a, label: a }))} />
+            options={(caps?.aspect_ratios ?? [params.aspect_ratio]).map((a) => ({ value: a, label: aspectLabel(a, locale) }))} />
         )}
-        <Menu label="Res" value={params.megapixels} onChange={(v) => setParams({ megapixels: v })}
-          display={preset?.label ?? `${params.megapixels} MP`}
+        <Menu label={t('resolutionShort')} value={params.megapixels} onChange={(v) => setParams({ megapixels: v })}
+          display={`${number(preset?.mp ?? params.megapixels)} MP`}
           options={presets.map((p) => ({
             value: p.mp,
-            label: <>{p.label} <small>{dimensions(params.aspect_ratio, p.mp)}</small></>,
+            label: <>{number(p.mp)} MP <small>{dimensions(params.aspect_ratio, p.mp)}</small></>,
             disabled: tooBig(p.mp),
-            title: tooBig(p.mp) ? `Above the server limit of ${maxMp} MP (IMAGINE_VIDEO_MAX_MEGAPIXELS)` : `${p.mp} MP`,
+            title: tooBig(p.mp) ? t('serverLimit', { count: maxMp }) : `${number(p.mp)} MP`,
           }))} />
         {isNewImage && caps && (caps.image_models?.length ?? 0) > 0 && (
-          <Menu label="Image model" display={shown(caps.image_models, activeImageModel)} value={activeImageModel}
+          <Menu label={t('imageModel')} display={shown(caps.image_models, activeImageModel)} value={activeImageModel}
             onChange={(v) => { if (v === 'moss' || v === 'h3still') { setParams({ model: v }); remember({ image_model: v }) } }}
             options={asOptions(caps.image_models).map((o) => hasRef && o.value === 'moss'
-              ? { ...o, disabled: true, title: 'Character references require H3 Still' } : o)} />
+              ? { ...o, disabled: true, title: t('refsRequireH3') } : o)} />
         )}
         {isVideo ? (
           <>
-            <Menu label="Length" display={`${req.video.duration}s`} value={req.video.duration}
+            <Menu label={t('length')} display={t('secondsShort', { count: req.video.duration })} value={req.video.duration}
               onChange={(v) => setParams({ duration: v })} options={[]}>
               <label className="strength solo">
-                {req.video.duration} seconds
+                {t('seconds', { count: req.video.duration })}
                 <input type="range" min={2} max={Math.max(2, Math.floor(maxDur))} step={1} value={req.video.duration}
                   onChange={(e) => setParams({ duration: +e.target.value })} />
               </label>
@@ -297,8 +294,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
           </>
         ) : null}
         {(caps?.refmods.length ?? 0) > 0 && (
-          <Menu label="Character" value={refmods.length ? null : ''}
-            display={refmods.length ? refmods.map((r) => refmodLabel(r.name)).join(', ') : 'None'}
+          <Menu label={t('character')} value={refmods.length ? null : ''}
+            display={refmods.length ? refmods.map((r) => refmodLabel(r.name)).join(', ') : t('none')}
             onChange={(name) => {
               const removed = !name ? names : names.includes(name) ? [name] : []
               setReq({
@@ -310,7 +307,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               })
             }}
             options={[
-              { value: '', label: 'None' },
+              { value: '', label: t('none') },
               ...caps!.refmods.map((m) => ({
                 value: m.name,
                 disabled: !names.includes(m.name) && refmods.length >= maxRefmods,
@@ -319,7 +316,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             ]}>
             {isVideo && refmods.map((refmod) => (
               <label className="strength" key={refmod.name}>
-                {refmods.length > 1 ? `${refmodLabel(refmod.name)} strength` : 'Strength'} {refmod.strength}
+                {refmods.length > 1 ? t('namedStrength', { name: refmodLabel(refmod.name) }) : t('strength')} {number(refmod.strength)}
                 <input type="range" min={0} max={1} step={0.1} value={refmod.strength}
                   onChange={(e) => updateRefmod(refmod.name, { strength: +e.target.value })} />
               </label>
@@ -328,56 +325,56 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
         )}
         <Options>
           <div className="chips">
-            <span className="hint">Detail</span>
+            <span className="hint">{t('detail')}</span>
             {isVideo && (
               <>
-                <Menu label="Quality" display={{ 6: 'Fast', 8: 'Balanced', 10: 'Detailed' }[req.h3.steps] ?? `${req.h3.steps} steps`}
+                <Menu label={t('quality')} display={t(({ 6: 'fast', 8: 'balanced', 10: 'detailed' } as const)[req.h3.steps])}
                   value={req.h3.steps} onChange={(v) => { if (v === 6 || v === 8 || v === 10) setH3({ steps: v }) }}
-                  options={[{ value: 6, label: 'Fast (6 steps)' }, { value: 8, label: 'Balanced (8 steps)' }, { value: 10, label: 'Detailed (10 steps)' }]} />
-                <Menu label="Upscale" display={req.video.upscale > 1 ? `${req.video.upscale}x` : 'Off'} value={req.video.upscale}
+                  options={[{ value: 6, label: t('qualitySteps', { quality: t('fast'), count: 6 }) }, { value: 8, label: t('qualitySteps', { quality: t('balanced'), count: 8 }) }, { value: 10, label: t('qualitySteps', { quality: t('detailed'), count: 10 }) }]} />
+                <Menu label={t('upscale')} display={req.video.upscale > 1 ? `${number(req.video.upscale)}x` : t('off')} value={req.video.upscale}
                   onChange={(v) => setParams({ upscale: v })}
-                  options={[{ value: 1, label: 'Off' }, { value: 1.5, label: '1.5x (RTX VSR)' }, { value: 2, label: '2x (RTX VSR)' }]} />
+                  options={[{ value: 1, label: t('off') }, { value: 1.5, label: `${number(1.5)}x (RTX VSR)` }, { value: 2, label: '2x (RTX VSR)' }]} />
                 <Menu label="FPS" display={`${24 * req.video.interpolate}`} value={req.video.interpolate}
                   onChange={(v) => setParams({ interpolate: v })}
-                  options={[1, 2, 3, 4].map((m) => ({ value: m, label: m === 1 ? '24 fps (off)' : `${24 * m} fps (RIFE ${m}x)` }))} />
+                  options={[1, 2, 3, 4].map((m) => ({ value: m, label: m === 1 ? t('fpsOff', { count: 24 }) : `${number(24 * m)} fps (RIFE ${number(m)}x)` }))} />
               </>
             )}
-            <input className="seed" type="number" placeholder="seed" value={params.seed ?? ''}
+            <input className="seed" type="number" placeholder={t('seed')} aria-label={t('seed')} value={params.seed ?? ''}
               onChange={(e) => setParams({ seed: e.target.value === '' ? null : +e.target.value })} />
           </div>
           {!isEdit && (
             <div className="chips">
-              <span className="hint">Enhancement</span>
+              <span className="hint">{t('enhancement')}</span>
               {isVideo && source && (
                 <Toggle on={req.use_source_context} onChange={(v) => set({ use_source_context: v })}
-                  title="Pass the image's prompt to the LLM so the video stays consistent. With an empty prompt it is used directly, without the LLM">Image context</Toggle>
+                  title={t('contextHelp')}>{t('imageContext')}</Toggle>
               )}
               <Toggle on={req.enhance && !req.reuse_enhanced_prompt} disabled={!!req.reuse_enhanced_prompt}
-                onChange={(v) => set({ enhance: v })} title="Rewrite the prompt with the local LLM">Enhance</Toggle>
+                onChange={(v) => set({ enhance: v })} title={t('enhanceHelp')}>{t('enhance')}</Toggle>
               {req.enhance && !req.reuse_enhanced_prompt && (
-                <Menu label="Variation" value={req.llm_temperature ?? null}
-                  display={req.llm_temperature === 0.6 ? 'Consistent' : req.llm_temperature === 1.3 ? 'Creative' : 'Balanced'}
+                <Menu label={t('variation')} value={req.llm_temperature ?? null}
+                  display={t(req.llm_temperature === 0.6 ? 'consistent' : req.llm_temperature === 1.3 ? 'creative' : 'balanced')}
                   onChange={(v) => set({ llm_temperature: v })}
-                  options={[{ value: 0.6, label: 'Consistent (0.6)' }, { value: null, label: 'Balanced (1.0)' }, { value: 1.3, label: 'Creative (1.3)' }]} />
+                  options={[{ value: 0.6, label: t('variationOption', { name: t('consistent'), value: number(0.6) }) }, { value: null, label: t('variationOption', { name: t('balanced'), value: new Intl.NumberFormat(locale, { minimumFractionDigits: 1 }).format(1) }) }, { value: 1.3, label: t('variationOption', { name: t('creative'), value: number(1.3) }) }]} />
               )}
             </div>
           )}
           {caps && (isVideo || h3still) && (
             <div className="chips">
-              <span className="hint">Advanced</span>
+              <span className="hint">{t('advanced')}</span>
               {(isVideo || h3still) && (
                 <>
-                  <Menu label="Model" display={shown(caps.h3_models, h3Model)} value={h3Model ?? ''}
+                  <Menu label={t('model')} display={shown(caps.h3_models, h3Model)} value={h3Model ?? ''}
                     onChange={(v) => setH3({ model: v })} options={asOptions(caps.h3_models)} />
-                  <Menu label="Sampler" display={shown(caps.h3_samplers, h3Sampler)} value={h3Sampler ?? ''}
+                  <Menu label={t('sampler')} display={shown(caps.h3_samplers, h3Sampler)} value={h3Sampler ?? ''}
                     onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>
               )}
               {!isVideo && refmods.map((refmod) => {
                 const refCopies = refmod.copies ?? choices.ref_copies ?? 1
-                return <Menu key={refmod.name} label={refmods.length > 1 ? `${refmodLabel(refmod.name)} copies` : 'Copies'} display={refCopies} value={refCopies} onChange={() => {}} options={[]}>
-                  <label className="strength solo" title="How many times the character is injected. More copies hold the face tighter (2–3 is the sweet spot) but cost time and VRAM. Strength itself tops out at 1">
-                    {refCopies}
+                return <Menu key={refmod.name} label={refmods.length > 1 ? t('namedCopies', { name: refmodLabel(refmod.name) }) : t('copies')} display={number(refCopies)} value={refCopies} onChange={() => {}} options={[]}>
+                  <label className="strength solo" title={t('copiesHelp')}>
+                    {number(refCopies)}
                     <input type="range" min={1} max={4} step={1} value={refCopies}
                       onChange={(e) => {
                         const v = +e.target.value

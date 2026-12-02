@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
   title: string
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function ConfirmModal({ title, children, confirmLabel, danger, onConfirm, onCancel }: Props) {
+  const { t } = useI18n()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
     window.addEventListener('keydown', onKey)
@@ -23,7 +25,7 @@ export function ConfirmModal({ title, children, confirmLabel, danger, onConfirm,
         <h3>{title}</h3>
         {children && <p>{children}</p>}
         <div className="modal-actions">
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={onCancel}>{t('cancel')}</button>
           <button autoFocus className={danger ? 'danger solid' : 'primary'} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>

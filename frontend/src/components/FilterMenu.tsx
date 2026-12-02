@@ -4,6 +4,7 @@ import { ChevronDown, Film, Image, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { refmodLabel } from '../lib/presets'
 import { useClickAway } from '../hooks/useClickAway'
 import { Menu } from './PromptMenus'
+import { useI18n } from '../i18n/I18nProvider'
 
 export type Rating = 'all' | 1 | -1 | 0
 export type Period = 'all' | 'today' | '7d' | '30d' | 'custom'
@@ -34,12 +35,6 @@ export function periodRange(f: Pick<Filters, 'period' | 'from' | 'to'>): { since
   }
 }
 
-const RATINGS: [Rating, ReactNode, string][] = [['all', 'All', 'All'], [1, <ThumbsUp key="liked" aria-hidden="true" />, 'Liked'], [-1, <ThumbsDown key="disliked" aria-hidden="true" />, 'Disliked'], [0, 'Unrated', 'Unrated']]
-const KINDS: [Filters['kind'], ReactNode, string][] = [['all', 'All', 'All'], ['image', <Image key="image" aria-hidden="true" />, 'Images'], ['video', <Film key="video" aria-hidden="true" />, 'Videos']]
-const PERIODS: [Period, string, string][] = [
-  ['all', 'Any', 'Any time'], ['today', 'Today', 'Today'], ['7d', '7 days', 'The last 7 days'], ['30d', '30 days', 'The last 30 days'], ['custom', 'Custom', 'Choose dates'],
-]
-
 function Seg<T extends string | number>({ label, options, value, onChange }: {
   label: string; options: [T, ReactNode, string][]; value: T; onChange: (v: T) => void
 }) {
@@ -59,6 +54,7 @@ export function FilterMenu({ value, onChange, characters, tags }: {
   characters: { name: string; count: number }[]
   tags: { tag: string; count: number }[]
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [maxHeight, setMaxHeight] = useState<number>()
   const box = useRef<HTMLDivElement>(null)
@@ -81,40 +77,43 @@ export function FilterMenu({ value, onChange, characters, tags }: {
   const active = countFilters(value)
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch })
   const clear = () => onChange(NO_FILTERS)
-  const characterOptions = [{ value: '', label: 'All characters' }, ...characters.map((c) => ({ value: c.name, label: `${refmodLabel(c.name) || c.name} (${c.count})` }))]
-  const tagOptions = [{ value: '', label: 'All tags' }, ...tags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` }))]
+  const ratings: [Rating, ReactNode, string][] = [['all', t('all'), t('all')], [1, <ThumbsUp key="liked" aria-hidden="true" />, t('liked')], [-1, <ThumbsDown key="disliked" aria-hidden="true" />, t('disliked')], [0, t('unrated'), t('unrated')]]
+  const kinds: [Filters['kind'], ReactNode, string][] = [['all', t('all'), t('all')], ['image', <Image key="image" aria-hidden="true" />, t('images')], ['video', <Film key="video" aria-hidden="true" />, t('videos')]]
+  const periods: [Period, string][] = [['all', t('anyTime')], ['today', t('today')], ['7d', t('last7Days')], ['30d', t('last30Days')], ['custom', t('chooseDates')]]
+  const characterOptions = [{ value: '', label: t('allCharacters') }, ...characters.map((c) => ({ value: c.name, label: t('itemCount', { name: refmodLabel(c.name) || c.name, count: c.count }) }))]
+  const tagOptions = [{ value: '', label: t('allTags') }, ...tags.map((tag) => ({ value: tag.tag, label: t('itemCount', { name: tag.tag, count: tag.count }) }))]
 
   return (
     <div className="menu" ref={box}>
       <div className="filter-btn">
         <button type="button" className={`chip ${open || active ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          Filter{active > 0 && <span className="count">{active}</span>} <ChevronDown className="caret" aria-hidden="true" />
+          {t('filter')}{active > 0 && <span className="count">{active}</span>} <ChevronDown className="caret" aria-hidden="true" />
         </button>
-        {active > 0 && <button type="button" className="chip clear-x" title="Clear filters" aria-label="Clear filters" onClick={clear}><X aria-hidden="true" /></button>}
+        {active > 0 && <button type="button" className="chip clear-x" title={t('clearFilters')} aria-label={t('clearFilters')} onClick={clear}><X aria-hidden="true" /></button>}
       </div>
       {open && (
         <div className="popover down filters" style={{ maxHeight }}>
-          <div className="frow"><span>Rating</span><Seg label="Rating" options={RATINGS} value={value.rating} onChange={(rating) => set({ rating })} /></div>
-          <div className="frow"><span>Type</span><Seg label="Type" options={KINDS} value={value.kind} onChange={(kind) => set({ kind })} /></div>
+          <div className="frow"><span>{t('rating')}</span><Seg label={t('rating')} options={ratings} value={value.rating} onChange={(rating) => set({ rating })} /></div>
+          <div className="frow"><span>{t('type')}</span><Seg label={t('type')} options={kinds} value={value.kind} onChange={(kind) => set({ kind })} /></div>
           <div className="frow">
-            <span>Date</span>
-            <Menu className="filter-select" label="Date" showLabel={false} direction="down" floating value={value.period}
-              display={PERIODS.find(([v]) => v === value.period)?.[2]}
-              options={PERIODS.map(([v, , title]) => ({ value: v, label: title }))}
+            <span>{t('date')}</span>
+            <Menu className="filter-select" label={t('date')} showLabel={false} direction="down" floating value={value.period}
+              display={periods.find(([v]) => v === value.period)?.[1]}
+              options={periods.map(([v, title]) => ({ value: v, label: title }))}
               onChange={(period) => set({ period })} />
           </div>
           {value.period === 'custom' && (
             <div className="frow dates">
               <span />
-              <input type="date" aria-label="From" value={value.from} max={value.to || undefined} onChange={(e) => set({ from: e.target.value })} />
+              <input type="date" aria-label={t('from')} value={value.from} max={value.to || undefined} onChange={(e) => set({ from: e.target.value })} />
               <span className="dash">–</span>
-              <input type="date" aria-label="To" value={value.to} min={value.from || undefined} onChange={(e) => set({ to: e.target.value })} />
+              <input type="date" aria-label={t('to')} value={value.to} min={value.from || undefined} onChange={(e) => set({ to: e.target.value })} />
             </div>
           )}
           {characters.length > 0 && (
             <div className="frow">
-              <span>Character</span>
-              <Menu className="filter-select" label="Character" showLabel={false} direction="down" floating value={value.character}
+              <span>{t('character')}</span>
+              <Menu className="filter-select" label={t('character')} showLabel={false} direction="down" floating value={value.character}
                 display={characterOptions.find((o) => o.value === value.character)?.label ?? (refmodLabel(value.character) || value.character)}
                 options={characterOptions}
                 onChange={(character) => set({ character })} />
@@ -122,14 +121,14 @@ export function FilterMenu({ value, onChange, characters, tags }: {
           )}
           {tags.length > 0 && (
             <div className="frow">
-              <span>Tag</span>
-              <Menu className="filter-select" label="Tag" showLabel={false} direction="down" floating value={value.tag}
+              <span>{t('tag')}</span>
+              <Menu className="filter-select" label={t('tag')} showLabel={false} direction="down" floating value={value.tag}
                 display={tagOptions.find((o) => o.value === value.tag)?.label ?? value.tag}
                 options={tagOptions}
                 onChange={(tag) => set({ tag })} />
             </div>
           )}
-          <button type="button" className="ghost" disabled={!active} onClick={clear}>Clear filters</button>
+          <button type="button" className="ghost" disabled={!active} onClick={clear}>{t('clearFilters')}</button>
         </div>
       )}
     </div>

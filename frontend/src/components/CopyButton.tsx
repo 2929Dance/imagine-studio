@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../i18n/I18nProvider'
 
 function copyWithSelection(text: string) {
   const previous = document.activeElement
@@ -19,6 +20,7 @@ function copyWithSelection(text: string) {
 }
 
 export function CopyButton({ text }: { text: string }) {
+  const { t } = useI18n()
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
@@ -46,8 +48,8 @@ export function CopyButton({ text }: { text: string }) {
 
   return (
     <button type="button" className="ghost copy" onClick={copy} aria-live="polite"
-      title={status === 'failed' ? 'Copy failed. Select the prompt and copy it manually.' : 'Copy prompt'}>
-      {status === 'copied' ? 'Copied' : status === 'failed' ? 'Copy failed' : 'Copy'}
+      title={t(status === 'failed' ? 'copyFailedHelp' : 'copyPrompt')}>
+      {t(status === 'copied' ? 'copied' : status === 'failed' ? 'copyFailed' : 'copy')}
     </button>
   )
 }

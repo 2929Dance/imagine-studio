@@ -1,4 +1,6 @@
 import type { Asset, AssetNode, Job } from './api'
+import { formatMessage } from '../i18n/messages'
+import type { Locale, MessageKey } from '../i18n/messages'
 
 // ResolutionSelector computes pixels as megapixels * 1024^2 and snaps to a multiple of 32.
 // At 2:3: 0.4 -> 512x768, 0.8 -> 736x1120.
@@ -17,12 +19,25 @@ export const IMAGE_RES = [
 
 export const shortAspect = (a: string) => a.split(' ')[0]
 
+const aspectNames: Record<string, MessageKey> = {
+  '1:1 (Square)': 'aspectSquare', '2:3 (Portrait Photo)': 'aspectPortraitPhoto', '3:2 (Photo)': 'aspectPhoto',
+  '3:4 (Portrait Standard)': 'aspectPortraitStandard', '4:3 (Standard)': 'aspectStandard',
+  '9:16 (Portrait Widescreen)': 'aspectPortraitWidescreen', '16:9 (Widescreen)': 'aspectWidescreen',
+  '21:9 (Ultrawide)': 'aspectUltrawide',
+}
+
+export function aspectLabel(aspect: string, locale: Locale): string {
+  const name = aspectNames[aspect]
+  return name ? formatMessage(locale, 'aspectWithName', { ratio: shortAspect(aspect), name: formatMessage(locale, name) }) : aspect
+}
+
 /** Tree-row title for a video: its generation size, or what post-processing made it. */
-export function videoLabel(p: Record<string, any>): string {
-  if (p.upscale > 1) return 'Upscaled'
-  if (p.interpolate > 1) return 'Interpolated'
-  const res = VIDEO_RES.find((r) => Math.abs(r.mp - p.megapixels) < 0.01)?.label ?? `${p.megapixels} MP`
-  return `${res}${p.duration ? ` ${p.duration}s` : ''}`
+export function videoLabel(p: Record<string, any>, locale: Locale): string {
+  if (p.upscale > 1) return formatMessage(locale, 'upscaled')
+  if (p.interpolate > 1) return formatMessage(locale, 'interpolated')
+  const mp = VIDEO_RES.find((r) => Math.abs(r.mp - p.megapixels) < 0.01)?.mp ?? p.megapixels
+  const res = `${typeof mp === 'number' ? new Intl.NumberFormat(locale).format(mp) : mp} MP`
+  return `${res}${p.duration ? ` ${formatMessage(locale, 'secondsShort', { count: p.duration })}` : ''}`
 }
 
 export function dimensions(aspect: string, mp: number, multiple = 32): string {

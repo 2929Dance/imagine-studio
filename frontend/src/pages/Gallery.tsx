@@ -7,6 +7,7 @@ import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components
 import type { Filters } from '../components/FilterMenu'
 import { latest, awaitingResult } from '../lib/presets'
 import { PlaceholderTile, Tile } from '../components/Tile'
+import { useI18n } from '../i18n/I18nProvider'
 
 interface GalleryProps {
   items: AssetNode[]
@@ -24,6 +25,7 @@ interface GalleryProps {
 }
 
 export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, tagChange, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+  const { locale, t } = useI18n()
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
@@ -142,13 +144,13 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, ta
     const t = latest(a)
     const key = dayKey(t)
     let s = sections[sections.length - 1]
-    if (!s || s.key !== key) sections.push((s = { key, label: dayLabel(t), full: new Date(t).toLocaleDateString(undefined, { dateStyle: 'full' }), tiles: [] }))
+    if (!s || s.key !== key) sections.push((s = { key, label: dayLabel(t, locale), full: new Date(t).toLocaleDateString(locale, { dateStyle: 'full' }), tiles: [] }))
     s.tiles.push(a)
   }
 
   const now = Date.now()
   if (upcoming.length && sections[0]?.key !== dayKey(now)) {
-    sections.unshift({ key: dayKey(now), label: dayLabel(now), full: new Date(now).toLocaleDateString(undefined, { dateStyle: 'full' }), tiles: [] })
+    sections.unshift({ key: dayKey(now), label: dayLabel(now, locale), full: new Date(now).toLocaleDateString(locale, { dateStyle: 'full' }), tiles: [] })
   }
   const placeholders = (key: string) => (key === dayKey(now) ? upcoming : [])
 
@@ -156,31 +158,31 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, ta
     <div style={{ '--card': `${size}px` } as React.CSSProperties}>
       <div className="gallery-tools">
         <FilterMenu value={filters} onChange={(f) => { setFilters(f); setPicked(new Set()) }} characters={chars} tags={allTags} />
-        <div className="seg" role="group" aria-label="View" title={filtered ? 'Filtered results are always shown flat' : undefined}>
-          {([['stacked', 'Stacked'], ['flat', 'Flat']] as const).map(([v, label]) => (
+        <div className="seg" role="group" aria-label={t('view')} title={filtered ? t('filteredFlat') : undefined}>
+          {(['stacked', 'flat'] as const).map((v) => (
             <button type="button" key={v} className={(filtered ? 'flat' : view) === v ? 'on' : ''} disabled={filtered}
-              onClick={() => { setView(v); setPicked(new Set()); localStorage.setItem('galleryView', v) }}>{label}</button>
+              onClick={() => { setView(v); setPicked(new Set()); localStorage.setItem('galleryView', v) }}>{t(v)}</button>
           ))}
         </div>
-        <button type="button" className={`chip ${previewAll ? 'open' : ''}`} title="Play every video preview (resource intensive)"
-          onClick={() => setPreviewAll((v) => !v)}>{previewAll ? 'Stop previews' : 'Preview all'}</button>
+        <button type="button" className={`chip ${previewAll ? 'open' : ''}`} title={t('previewAllHelp')}
+          onClick={() => setPreviewAll((v) => !v)}>{t(previewAll ? 'stopPreviews' : 'previewAll')}</button>
         <div className="tool-group">
           <button type="button" className={`chip ${selecting ? 'open' : ''}`} disabled={deleteBusy} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
-            {selecting ? 'Cancel select' : 'Select'}
+            {t(selecting ? 'cancelSelect' : 'select')}
           </button>
           {selecting && (<>
-            <button type="button" className="chip" disabled={deleteBusy} onClick={() => setPicked(new Set(items.map((a) => a.id)))}>Select all shown</button>
-            <button type="button" className="chip danger" disabled={deleteBusy || !picked.size} onClick={askDelete}>Delete ({picked.size})</button>
+            <button type="button" className="chip" disabled={deleteBusy} onClick={() => setPicked(new Set(items.map((a) => a.id)))}>{t('selectAllShown')}</button>
+            <button type="button" className="chip danger" disabled={deleteBusy || !picked.size} onClick={askDelete}>{t('deleteCount', { count: picked.size })}</button>
           </>)}
           {deleteError && <div className="error" role="alert">{deleteError}</div>}
         </div>
         <label className="size-ctl">
-          <span>Size</span>
-          <input type="range" min={120} max={480} step={20} value={size} aria-label="Card size"
+          <span>{t('size')}</span>
+          <input type="range" min={120} max={480} step={20} value={size} aria-label={t('cardSize')}
             onChange={(e) => { const v = Number(e.target.value); setSize(v); localStorage.setItem('cardSize', String(v)) }} />
         </label>
       </div>
-      {!items.length && !upcoming.length && !loading && (<p className="hint empty">{flatMode ? 'Nothing matches this filter.' : 'Nothing yet. Write a prompt below to generate.'}</p>)}
+      {!items.length && !upcoming.length && !loading && (<p className="hint empty">{t(flatMode ? 'noMatches' : 'galleryEmpty')}</p>)}
       {sections.map((s) => (
         <section key={s.key} className="day">
           <h2 title={s.full}>{s.label}</h2>
@@ -195,7 +197,7 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, ta
       )}
       {hasMore && (
         <div ref={sentinel} className="more">
-          <button type="button" className="ghost" disabled={loading} onClick={onMore}>{loading ? 'Loading…' : 'Load more'}</button>
+          <button type="button" className="ghost" disabled={loading} onClick={onMore}>{t(loading ? 'loading' : 'loadMore')}</button>
         </div>
       )}
     </div>

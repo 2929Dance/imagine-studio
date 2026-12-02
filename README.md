@@ -1,6 +1,6 @@
 # Imagine Studio
 
-A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM expands it into a detailed prompt, **Moss Image** or **H3 Still** renders it, and **MiniMax-H3** turns any image (or just text) into a short video, with optional reference characters. Everything runs on your own GPU through [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and [llama.cpp](https://github.com/ggml-org/llama.cpp).
+A local, single-user image and video generation studio. Type a rough idea and an LLM expands it into a detailed prompt, **Moss Image** or **H3 Still** renders it, and **MiniMax-H3** turns any image (or just text) into a short video, with optional reference characters. Everything runs on your own GPU through [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ![Gallery](docs/screenshots/gallery.jpg)
 
@@ -19,6 +19,13 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 - **Gallery thumbnails.** Small previews are generated on first view and cached in `backend/data/gallery_thumbnails`; originals and video posters remain unchanged.
 - **Portable metadata.** Recipes are embedded in downloaded PNG and MP4 files, including [Civitai](https://civitai.com) resource hashes so uploads link the models automatically.
 - **Responsive UI** that works down to phone widths. On narrow or short screens, use **Show generation panel** to reveal the prompt controls. On phones, tap a reel video to show or hide its controls and thumbnails.
+- **Languages:** English, Japanese and Spanish. Change the language in Settings; the choice is saved in this browser.
+
+## Localization
+
+The interface defaults to English. Prompts, tags and character names are left as entered; some model information and server errors are supplied by the backend and may still be in English.
+
+To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the key reference and declare it with `satisfies Record<MessageKey, Message>`, as in the existing catalogs. Use a locale-code filename and export a matching identifier (replace hyphens with underscores). Register the locale, catalog and native-language label in `messages.ts`. Keep named placeholders such as `{name}` and `{count}` in every translation; write complete messages rather than assembling translated fragments. For count-dependent messages use an object with an `other` form and any needed CLDR categories (`zero`, `one`, `two`, `few`, `many`); selection uses `Intl.PluralRules`, and numeric placeholders use `Intl.NumberFormat`. Review wording in context, then run `npm --prefix frontend run test:i18n` and `npm --prefix frontend run build` to check placeholders, catalogs and types.
 
 ## Screenshots
 
