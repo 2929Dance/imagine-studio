@@ -141,11 +141,12 @@ EDIT_MODELS = {
 H_EDIT_LOAD, H_EDIT_SCALE, H_EDIT_SIZE = "edit_load", "edit_scale", "edit_size"
 
 
-def build_h3_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, source: str, prefix: str, **kw) -> dict:
-    """The H3 Still graph with the source image as <Picture 1> of MiniMaxH3ReferenceToVideo; the output has the source's
-    aspect ratio at `megapixels`."""
+def build_h3_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, source: str, prefix: str,
+                  refmods: list[RefmodRef] | None = None, **kw) -> dict:
+    """The H3 Still graph with the source image as <Picture 1> of MiniMaxH3ReferenceToVideo (and the refmods, if any applied
+    to its conditioning); the output has the source's aspect ratio at `megapixels`."""
     g = build_h3_still(wf, prompt=f"<Picture 1> and {instruction}", seed=seed, aspect_ratio="1:1", megapixels=megapixels,
-                       prefix=prefix, refmods=None, **kw)
+                       prefix=prefix, refmods=refmods, **kw)
     g[H_EDIT_LOAD] = {"class_type": "LoadImage", "inputs": {"image": source}}
     g[H_EDIT_SCALE] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
         "image": [H_EDIT_LOAD, 0], "upscale_method": "lanczos", "megapixels": megapixels, "resolution_steps": 32}}

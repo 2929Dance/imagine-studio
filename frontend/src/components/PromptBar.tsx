@@ -46,25 +46,27 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const refmod = req.video.refmods[0]
   const tooBig = (mp: number) => isVideo && mp > maxMp + 1e-6
 
-  // "@name" selects that refmod: the character for a video, or the reference image (edit LoRA) for a new image
-  const isNewImage = req.kind === 'image'
-  const mentions = isVideo || isNewImage ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
-  const text = mentions ? mentions.prompt : req.prompt.trim()
-  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && mentions?.refmods.length))) && !busy
-  const [queue, setQueue] = useState(1)
-  const [sending, setSending] = useState(false)
-
   // the model for this request: its own (a remix keeps what the asset was made with), else the last one picked, else the server's default
   const [choices, remember] = useChoices()
   const h3Model = req.video.model ?? choices.h3_model ?? caps?.h3_model
   const h3Sampler = req.video.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
   const editModel = req.image.edit_model ?? choices.edit_model ?? caps?.edit_model
   const refModel = req.image.ref_model ?? choices.ref_model ?? caps?.ref_model
+
+  // "@name" selects that refmod: the character for a video (or an H3 Still edit), or the reference image (edit LoRA) for a new image
+  const isNewImage = req.kind === 'image'
+  const h3Edit = isEdit && editModel === 'h3still'
+  const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
+  const text = mentions ? mentions.prompt : req.prompt.trim()
+  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && mentions?.refmods.length))) && !busy
+  const [queue, setQueue] = useState(1)
+  const [sending, setSending] = useState(false)
+
   const hasRef = isNewImage && !!mentions?.refmods.length  // a new image with a character: how it is read from the icon
   const refStrength = req.image.ref_strength ?? choices.ref_strength ?? 1
   const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
   const snapref = hasRef && refModel === 'snapref'
-  const h3still = (hasRef && refModel === 'h3still') || (isEdit && editModel === 'h3still')  // H3 renders the image, so it takes H3's checkpoint and sampler
+  const h3still = (hasRef && refModel === 'h3still') || h3Edit  // H3 renders the image, so it takes H3's checkpoint and sampler
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
       : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null },
@@ -114,7 +116,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
     }
     // a character left over from a remixed reference image must not follow the request into video or edit mode
     const clean = req.reference_refmod ? { ...req, reference_refmod: null } : req
-    if (!mentions?.refmods.length) return clean
+    if (!mentions?.refmods.length) return h3Edit && clean.video.refmods.length ? { ...clean, video: { ...clean.video, refmods: [] } } : clean
     const names = mentions.refmods.slice(0, caps?.max_refmods ?? 1)
     const refmods = names.map((name) => req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
     return { ...clean, prompt: mentions.prompt, video: { ...clean.video, refmods } }

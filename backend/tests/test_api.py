@@ -482,6 +482,18 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
         assert remix["kind"] == "edit" and remix["image"]["edit_model"] == "h3still" and remix["video"]["model"] == "motiontie"
 
+        (models / "refmods").mkdir(exist_ok=True)
+        (models / "refmods" / "mio_refMod.safetensors").touch()
+        withmod = {**edit, "image": {"edit_model": "h3still"}, "video": {"model": "motiontie", "refmods": [{"name": "mio_refMod", "strength": 0.8}]}}
+        assert c.post("/api/jobs", json={**withmod, "video": {"refmods": [{"name": "nope"}]}}).status_code == 422
+        assert wait(c, c.post("/api/jobs", json=withmod).json()["id"])["status"] == "done"
+        g = comfy.graphs[-1]
+        assert g["5646"]["inputs"]["conditioning"] == ["5645", 0] and g["5645"]["class_type"] == "MiniMaxH3ReferenceToVideo"
+        made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+        assert made["params"]["refmods"] == [{"name": "mio_refMod", "strength": 0.8}] and "mio" in made["tags"]
+        remix = c.post(f"/api/assets/{made['id']}/remix").json()
+        assert remix["video"]["refmods"][0]["name"] == "mio_refMod" and remix["prompt"].startswith("@mio")
+
 def test_h3_sampler_choice(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)

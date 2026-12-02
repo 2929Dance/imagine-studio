@@ -467,7 +467,7 @@ class Worker:
         elif info["h3_still"]:  # an edit by H3: the source is <Picture 1>
             v = req.video
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                 megapixels=req.image.megapixels, source=first_frame, steps=v.steps,
+                                 megapixels=req.image.megapixels, source=first_frame, steps=v.steps, refmods=v.refmods,
                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
             g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
@@ -539,7 +539,8 @@ class Worker:
         wf_info = info.get("workflow", wf_info)
         base_fps = info.get("base_fps", H3_FPS)
         prev_up, prev_ip = info.get("prev", (1, 1))
-        names = [x.name for x in req.video.refmods] if is_video else [req.reference_refmod] if req.reference_refmod else []
+        edit_refmods = info.get("h3_still") and not req.reference_refmod and req.is_edit
+        names = [x.name for x in req.video.refmods] if is_video or edit_refmods else [req.reference_refmod] if req.reference_refmod else []
         tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
@@ -597,6 +598,8 @@ class Worker:
                     params.update(ref_strength=info["ref_strength"], ref_fidelity=info["ref_fidelity"])
                 if info.get("h3_still"):  # the checkpoint and sampler that drew it
                     params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
+                    if not req.reference_refmod:  # an edit can carry refmods of its own
+                        params["refmods"] = [x.model_dump() for x in req.video.refmods]
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod
             meta = AssetMeta(
