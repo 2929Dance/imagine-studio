@@ -21,7 +21,7 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
       </div>
       <label className="settings-language">{t('language')}
         <select value={locale} onChange={(e) => { if (isLocale(e.target.value)) setLocale(e.target.value) }}>
-          {Object.entries(languages).map(([code, lang]) => <option key={code} value={code}>{lang.label}</option>)}
+          {Object.entries(languages).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([code, lang]) => <option key={code} value={code}>{lang.label}</option>)}
         </select>
       </label>
       <p className="hint">{t('partial')}</p>

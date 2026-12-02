@@ -59,7 +59,7 @@ export const es = {
   },
   reel: 'Reel', watchRandom: 'Ver vídeos aleatorios', dismiss: 'Descartar', modelsMissing: 'Faltan modelos',
   someModelsMissing: 'Faltan algunos archivos de modelos', backendOffline: 'Servidor desconectado', comfyDown: 'ComfyUI desconectado',
-  llmDown: 'LLM desconectado', backendReady: 'Servidor preparado', online: 'conectado', offline: 'desconectado',
+  llmDown: 'LLM desconectado', backendReady: 'Listo', online: 'conectado', offline: 'desconectado',
   serviceStatus: 'ComfyUI: {comfy} · LLM: {llm}', loadingJob: 'Cargando tarea…', backToTop: 'Volver arriba',
   showPanel: 'Mostrar panel de generación', hidePanel: 'Ocultar panel de generación',
   image: 'Imagen', video: 'Vídeo', edit: 'Editar', running: 'En curso', finishing: 'Finalizando…',

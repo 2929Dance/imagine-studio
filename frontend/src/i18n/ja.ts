@@ -44,7 +44,7 @@ export const ja = {
   deleteLikedDescription: { other: '高評価のアイテム{count}件が完全に削除されます。よろしいですか？' },
   reel: 'リール', watchRandom: 'ランダムな動画を見る', dismiss: '閉じる', modelsMissing: 'モデルが不足',
   someModelsMissing: '一部のモデルファイルがありません', backendOffline: 'バックエンドに接続できません', comfyDown: 'ComfyUI に接続できません',
-  llmDown: 'LLM に接続できません', backendReady: 'バックエンドは準備完了', online: '接続中', offline: '未接続',
+  llmDown: 'LLM に接続できません', backendReady: '準備完了', online: '接続中', offline: '未接続',
   serviceStatus: 'ComfyUI: {comfy} · LLM: {llm}', loadingJob: 'ジョブを読み込み中…', backToTop: '先頭に戻る',
   showPanel: '生成パネルを表示', hidePanel: '生成パネルを隠す',
   image: '画像', video: '動画', edit: '編集', running: '実行中', finishing: '仕上げ中…',

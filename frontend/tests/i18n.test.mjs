@@ -27,6 +27,8 @@ test('locale-aware plural categories, number formatting and word order', async (
   assert.equal(formatPattern('pl', pl, { count: 2 }), 'few')
   assert.equal(formatPattern('pl', pl, { count: 5 }), 'many')
   assert.equal(formatPattern('pl', { other: '{count}' }, { count: 2 }), '2')
+  assert.equal(formatPattern('pt-BR', { zero: 'zero', one: 'one', other: 'other' }, { count: 0 }), 'zero')
+  assert.equal(formatPattern('pt-BR', { one: 'one', other: 'other' }, { count: 0 }), 'one')
   assert.throws(() => formatPattern('en', en), /numeric count/)
   assert.throws(() => formatPattern('en', '{name}'), /name/)
 })
@@ -40,6 +42,34 @@ test('translated asset counts use each language’s word order', async () => {
   assert.equal(formatPattern('es', es.assetCount, { count: 1 }), '1 elemento')
   assert.equal(formatPattern('es', es.assetCount, { count: 2 }), '2 elementos')
   assert.equal(formatPattern('ja', ja.assetCount, { count: 2 }), '2件')
+})
+
+test('new catalogs use locale-specific plural forms and formatting', async () => {
+  const { formatPattern } = await load('format')
+  const { ru } = await load('ru')
+  const { fr } = await load('fr')
+  const { pt_BR } = await load('pt-BR')
+  const { hi } = await load('hi')
+  const { id } = await load('id')
+  const { zh_CN } = await load('zh-CN')
+  const { zh_TW } = await load('zh-TW')
+  for (const [count, expected] of [[0, '0 элементов'], [1, '1 элемент'], [2, '2 элемента'], [5, '5 элементов'], [21, '21 элемент']]) {
+    assert.equal(formatPattern('ru', ru.assetCount, { count }), expected)
+  }
+  assert.equal(formatPattern('fr', fr.assetCount, { count: 1 }), '1 élément')
+  assert.equal(formatPattern('fr', fr.assetCount, { count: 2 }), '2 éléments')
+  assert.equal(formatPattern('pt-BR', pt_BR.assetCount, { count: 1 }), '1 item')
+  assert.equal(formatPattern('pt-BR', pt_BR.assetCount, { count: 0 }), '0 itens')
+  assert.equal(formatPattern('pt-BR', pt_BR.assetCount, { count: 2 }), '2 itens')
+  assert.equal(formatPattern('hi', hi.downloadFiles, { count: 1 }), '1 फ़ाइल डाउनलोड करें')
+  assert.equal(formatPattern('hi', hi.downloadFiles, { count: 0 }), '0 फ़ाइलें डाउनलोड करें')
+  assert.equal(formatPattern('hi', hi.downloadFiles, { count: 2 }), '2 फ़ाइलें डाउनलोड करें')
+  assert.equal(formatPattern('hi', hi.assetCount, { count: 123456 }), '1,23,456 आइटम')
+  assert.equal(formatPattern('id', id.assetCount, { count: 12345 }), '12.345 item')
+  assert.equal(formatPattern('zh-CN', zh_CN.assetCount, { count: 2 }), '2 个项目')
+  assert.equal(formatPattern('zh-TW', zh_TW.assetCount, { count: 2 }), '2 個項目')
+  assert.equal(formatPattern('fr', '{value}', { value: 0.4 }), '0,4')
+  assert.equal(formatPattern('pt-BR', '{value}', { value: 0.4 }), '0,4')
 })
 
 test('catalogs contain the same keys and interpolation parameters', async () => {

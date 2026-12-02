@@ -124,12 +124,13 @@ export function Options({ children }: { children: React.ReactNode }) {
       setOffset(Math.max(8, Math.min(left, window.innerWidth - width - 8)) - left)
     }
     update()
+    const frame = requestAnimationFrame(update)
     const observer = new ResizeObserver(update)
     observer.observe(panel.current)
     observer.observe(ref.current)
     if (ref.current.parentElement) observer.observe(ref.current.parentElement)
     window.addEventListener('resize', update)
-    return () => { observer.disconnect(); window.removeEventListener('resize', update) }
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', update) }
   }, [open])
   return (
     <div className="menu" ref={ref}>

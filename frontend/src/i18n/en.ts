@@ -58,7 +58,7 @@ export const en = {
   },
   reel: 'Reel', watchRandom: 'Watch random videos', dismiss: 'Dismiss', modelsMissing: 'Models missing',
   someModelsMissing: 'Some model files are missing', backendOffline: 'Backend offline', comfyDown: 'ComfyUI down',
-  llmDown: 'LLM down', backendReady: 'Backend ready', online: 'up', offline: 'down',
+  llmDown: 'LLM down', backendReady: 'Ready', online: 'up', offline: 'down',
   serviceStatus: 'ComfyUI: {comfy} · LLM: {llm}', loadingJob: 'Loading job…', backToTop: 'Back to the top',
   showPanel: 'Show generation panel', hidePanel: 'Hide generation panel',
   image: 'Image', video: 'Video', edit: 'Edit', running: 'Running', finishing: 'Finishing…',
