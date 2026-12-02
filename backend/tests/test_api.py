@@ -886,6 +886,42 @@ def test_video_limits_and_unknown_refmod(ctx):
     assert r.status_code == 422
 
 
+def test_image_enhancement_receives_current_refmod_hint(ctx):
+    c, llm, comfy = ctx
+    settings = c.app.state.deps.settings
+    path = settings.refmod_dir / "runa_refMod.safetensors"
+
+    def update(description):
+        write_refmod(path, {"kind": "bundle", "members": [
+            {"kind": "video", "concept_type": "identity", "description": description},
+        ]})
+
+    update("Her name is \u7460\u5948 (Runa).")
+    image = {"kind": "image", "prompt": "at a cafe", "variants": 2, "h3": {"refmods": [{"name": "runa_refMod"}]}}
+    assert wait(c, c.post("/api/jobs", json=image).json()["id"])["status"] == "done"
+    assert all("'runa' (identity: Her name is \u7460\u5948 (Runa).)" in user for user, _ in llm.calls[-2:])
+    assert all("Do not invent or describe" in user for user, _ in llm.calls[-2:])
+    assert all(g[w.H_COND]["inputs"]["prompt"] == [w.H_PROMPT_WITH_HINT, 0] for g in comfy.graphs[-2:])
+
+    update("updated character")
+    assert wait(c, c.post("/api/jobs", json={**image, "variants": 1}).json()["id"])["status"] == "done"
+    assert "identity: updated character" in llm.calls[-1][0]
+    settings.h3_refmod_hints = False
+    assert wait(c, c.post("/api/jobs", json={**image, "variants": 1}).json()["id"])["status"] == "done"
+    assert "'runa'" in llm.calls[-1][0] and "updated character" not in llm.calls[-1][0]
+    assert w.H_PROMPT_WITH_HINT not in comfy.graphs[-1]
+
+    settings.h3_refmod_hints = True
+    calls = len(llm.calls)
+    assert wait(c, c.post("/api/jobs", json={**image, "variants": 1, "enhance": False}).json()["id"])["status"] == "done"
+    assert wait(c, c.post("/api/jobs", json={**image, "variants": 1, "reuse_enhanced_prompt": "exact prompt"}).json()["id"])["status"] == "done"
+    assert len(llm.calls) == calls
+    path.write_bytes(b"broken")
+    failed = wait(c, c.post("/api/jobs", json={**image, "variants": 1}).json()["id"])
+    assert failed["status"] == "failed" and "Cannot read refmod hint for runa_refMod" in failed["error"]
+    assert len(llm.calls) == calls
+
+
 def test_video_enhancement_receives_current_refmod_hint(ctx):
     c, llm, comfy = ctx
     settings = c.app.state.deps.settings

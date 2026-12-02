@@ -104,7 +104,7 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Refmods are your own files and are not downloaded: put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
-H3 uses a refmod's embedded hint as context when enhancing a video prompt, and prepends it at render time, labeling an identity hint `<Subject 1>`. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
+H3 uses a refmod's embedded hint as context when enhancing a character-image or video prompt, and prepends it at render time, labeling an identity hint `<Subject 1>`. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
 
 The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain non-ASCII text. If you start ComfyUI yourself, use Python's `-X utf8` option. A selected refmod that fails to load causes the job to fail instead of silently rendering without it.
 

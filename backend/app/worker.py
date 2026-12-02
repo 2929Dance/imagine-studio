@@ -326,12 +326,12 @@ class Worker:
             r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
         elif req.enhance and req.kind is not JobKind.edit:
             request = req.prompt.strip() or (source_prompt or "")
+            hints = en.refmod_hints(s.refmod_dir, req.h3.refmods) if s.h3_refmod_hints and req.h3.refmods else {}
             if is_video:
-                hints = en.refmod_hints(s.refmod_dir, req.h3.refmods) if s.h3_refmod_hints else {}
                 user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt, hints)
                 finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
             elif req.h3.refmods:
-                user, finalize = en.image_ref_user_message(request, [ref.name for ref in req.h3.refmods]), en.finalize_image
+                user, finalize = en.image_ref_user_message(request, req.h3.refmods, hints), en.finalize_image
             else:
                 user, finalize = request, en.finalize_image
 
