@@ -9,7 +9,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 - **Rough prompt in, detailed prompt out.** A local LLM rewrites every image and video prompt using the system prompts in [`backend/llm_prompts`](backend/llm_prompts). Each image in a batch gets its own rewrite, so outcomes vary while staying predictable. Enhancement can be switched off, and "Variation" controls how far the rewrite may wander.
 - **Images** with Moss Image (quality) or H3 Still (fast), with up to two independently prompted variants.
 - **Videos** with MiniMax-H3: image-to-video (I2VA) or text-to-video (T2VA), up to 10 s. The first frame is wired in automatically, and the image-loading node is bypassed for text-only jobs.
-- **Reference characters.** Type `@name` to use a character from `backend/models/refmods` as the reference for H3. The backend keeps the refmod list extensible (one per video for now).
+- **Reference characters.** Type `@name` to use a character from `backend/models/refmods` as the reference for H3. The backend keeps the refmod list extensible (one per job for now).
 - **Edit mode.** Describe a change to an existing image ("make it snow instead of rain") with H3 Still and keep going from the result.
 - **Live progress.** Jobs stream stage, progress and sampler previews over SSE; a header chip tracks the running job from any page.
 - **Single FIFO queue.** One task runs at a time. ComfyUI's dynamic unloading swaps Moss, H3 and the LLM in and out of VRAM.
@@ -112,7 +112,7 @@ The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain
 
 Under **Options → Advanced**, H3 images and videos offer a checkpoint (the default fused model with its LoRA stack, or MotionTie / SilkTie without LoRAs) and sampler (Euler / simple, or LCM / beta57). Your last picks are remembered, and a remix retains the original choices. Unavailable choices are greyed out with a reason. MotionTie and SilkTie are not downloaded automatically: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` and `silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. H3 uses `minimax_h3_video_vae_mt_fp16.safetensors` and `minimax_h3_audio_vae_mt_fp32.safetensors` from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT), downloaded by the settings page. The `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
 
-MOSS Edit, CharRef and SnapRef are no longer used or downloaded; existing model files are not deleted. Older images remain viewable and can be edited with H3 Still, but their removed MOSS edit/reference recipes cannot be remixed.
+MOSS Edit, CharRef and SnapRef are no longer used or downloaded; existing model files and supplied workflow exports are not deleted. Older images remain viewable and can be edited with H3 Still, but their removed MOSS edit/reference recipes cannot be remixed. Jobs queued with the previous request format fail instead of running with changed settings; submit them again.
 
 ## Run
 
@@ -170,7 +170,7 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `GET /api/jobs/{id}/events`, `GET /api/events` | SSE stream for one job / all jobs |
 | `POST /api/jobs/{id}/cancel` | Cancel a job |
 | `GET /api/setup`, `POST /api/setup/download`, `POST /api/setup/cancel` | Model install status, start (profile, optional Civitai token) and cancel |
-| `GET /api/capabilities` | Limits, aspect ratios, refmods and selectable models and samplers (with availability). A job picks text-to-image in `image.model`, and H3 checkpoint and sampler in `video.model` and `video.sampler` |
+| `GET /api/capabilities` | Limits, aspect ratios, refmods and selectable models and samplers (with availability). A job picks text-to-image in `image.model`; shared H3 settings use `h3.model`, `h3.sampler`, `h3.steps` and `h3.refmods` for images, edits and videos. Refmod entries contain `name`, `strength` and `copies`; image strength is fixed at 1. Old request fields are rejected. |
 | `GET /api/gallery`, `GET /api/gallery/{root}` | Stacked gallery and a single asset tree |
 | `GET /api/assets`, `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file`, `/thumbnail`, `/download` | Media; `download` embeds the recipe |

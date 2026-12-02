@@ -14,7 +14,7 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
     return labelOf(caps?.image_models, p.image_model)
   }
   if (p.op === 'edit' && p.edit_model) {
-    const label = labelOf([...(caps?.edit_models ?? []), ...(caps?.ref_models ?? [])], p.edit_model)
+    const label = labelOf(caps?.image_models, p.edit_model)
     const tuned = p.edit_model === 'snapref' && (p.ref_strength !== 1 || p.ref_fidelity !== 1)  // only when it differs from as trained
     return tuned ? `${label} (strength ${p.ref_strength}, fidelity ${p.ref_fidelity})` : label
   }
@@ -24,7 +24,7 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
 /** Prompt, enhanced prompt and generation parameters of an asset. */
 export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | null }) {
   const p = a.params
-  const typed = promptWithMentions(a.user_prompt, p.refmods)
+  const typed = promptWithMentions(a.user_prompt, p.refmods ?? (p.reference_refmod ? [{ name: p.reference_refmod }] : []))
   const models = modelsUsed(a, caps)
   return (
     <div className="details">

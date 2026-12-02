@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { refmodThumb, thumbUrl } from '../lib/api'
-import type { Asset, Capabilities, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
+import type { Asset, Capabilities, H3Params, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
 import { dimensions, extractMentions, IMAGE_RES, refmodLabel, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
@@ -37,7 +37,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const set = (patch: Partial<JobCreate>) => setReq({ ...req, ...patch })
   const setParams = (patch: Record<string, unknown>) =>
     setReq(isVideo ? { ...req, video: { ...req.video, ...patch } } : { ...req, image: { ...req.image, ...patch } })
-  const setH3 = (patch: Record<string, unknown>) => setReq({ ...req, video: { ...req.video, ...patch } })  // H3's own options, also for an H3 Still image
+  const setH3 = (patch: Partial<H3Params>) => setReq({ ...req, h3: { ...req.h3, ...patch } })
 
   const maxMp = caps?.video_max_megapixels ?? 0.4
   const maxDur = caps?.video_max_duration ?? 6
@@ -47,14 +47,14 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
 
   // the model for this request: its own (a remix keeps what the asset was made with), else the last one picked, else the server's default
   const [choices, remember] = useChoices()
-  const h3Model = req.video.model ?? choices.h3_model ?? caps?.h3_model
-  const h3Sampler = req.video.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
+  const h3Model = req.h3.model ?? choices.h3_model ?? caps?.h3_model
+  const h3Sampler = req.h3.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
   // "@name" selects a refmod for video, editing, or a new H3 Still image.
   const isNewImage = req.kind === 'image'
   const h3Edit = isEdit
   const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
-  const character = mentions?.refmods[0] ?? (isNewImage ? req.reference_refmod : req.video.refmods[0]?.name)
-  const refmod: RefmodRef | null = character ? req.video.refmods.find((r) => r.name === character) ?? { name: character, strength: 1 } : null
+  const character = mentions?.refmods[0] ?? req.h3.refmods[0]?.name
+  const refmod: RefmodRef | null = character ? req.h3.refmods.find((r) => r.name === character) ?? { name: character, strength: 1 } : null
   const text = mentions ? mentions.prompt : req.prompt.trim()
   const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && character))) && !busy
   const [queue, setQueue] = useState(1)
@@ -64,15 +64,10 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const imageModel = req.image.model ?? choices.image_model ?? caps?.image_model ?? 'moss'
   const activeImageModel = hasRef ? 'h3still' : imageModel
   const h3still = h3Edit || (isNewImage && activeImageModel === 'h3still')
-  // how many times the refmod is injected: an edit carries it on its refmod, a new image with a character on the image params
-  const refCopies = (h3Edit ? refmod?.copies : req.image.ref_copies) ?? choices.ref_copies ?? 1
+  const refCopies = refmod?.copies ?? choices.ref_copies ?? 1
   const withChoices = (r: JobCreate): JobCreate =>
-    r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
-      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: 'h3still' },
-          video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
-      : { ...r, image: { ...r.image, model: r.reference_refmod ? 'h3still' : imageModel,
-          ...(r.reference_refmod ? { ref_model: 'h3still', ref_strength: null, ref_fidelity: null, ref_copies: refCopies } : {}) },
-          ...(r.reference_refmod || imageModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) }
+    ({ ...r, image: { ...r.image, model: r.kind === 'image' ? (r.h3.refmods.length ? 'h3still' : imageModel) : r.image.model },
+      h3: { ...r.h3, model: h3Model ?? null, sampler: h3Sampler ?? null } })
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -109,16 +104,10 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   }
 
   const buildReq = (): JobCreate => {
-    if (isNewImage) {
-      return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, reference_refmod: character ?? null }
-    }
-    // a character left over from a remixed reference image must not follow the request into video or edit mode
-    const clean = req.reference_refmod ? { ...req, reference_refmod: null } : req
-    if (!mentions?.refmods.length) return clean
-    const names = mentions.refmods.slice(0, caps?.max_refmods ?? 1)
-    const refmods = names.map((name) => ({ ...(req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 }),
-      ...(h3Edit ? { copies: refCopies } : {}) }))
-    return { ...clean, prompt: mentions.prompt, video: { ...clean.video, refmods } }
+    const names = mentions?.refmods.length ? mentions.refmods.slice(0, caps?.max_refmods ?? 1) : req.h3.refmods.map((r) => r.name)
+    const refmods = names.map((name) => ({ ...(req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 }),
+      ...(isNewImage ? { strength: 1 } : {}), ...(!isVideo ? { copies: refCopies } : {}) }))
+    return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, h3: { ...req.h3, refmods } }
   }
 
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
@@ -246,9 +235,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             onChange={(name) => setReq({
               ...req,
               prompt: mentions?.refmods.length ? mentions.prompt : req.prompt,
-              ...(isNewImage ? { reference_refmod: name || null }
-                : { video: { ...req.video, refmods: name ? [{ name, strength: refmod?.strength ?? 1,
-                    ...(h3Edit ? { copies: refCopies } : {}) }] : [] } }),
+              h3: { ...req.h3, refmods: name ? [{ name, strength: isNewImage ? 1 : refmod?.strength ?? 1,
+                ...(!isVideo ? { copies: refCopies } : {}) }] : [] },
             })}
             options={[
               { value: '', label: 'None' },
@@ -261,7 +249,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               <label className="strength">
                 Strength {refmod.strength}
                 <input type="range" min={0} max={2} step={0.1} value={refmod.strength}
-                  onChange={(e) => setParams({ refmods: [{ ...refmod, strength: +e.target.value }] })} />
+                  onChange={(e) => setH3({ refmods: [{ ...refmod, strength: +e.target.value }] })} />
               </label>
             )}
           </Menu>
@@ -271,8 +259,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             <span className="hint">Detail</span>
             {isVideo && (
               <>
-                <Menu label="Quality" display={{ 6: 'Fast', 8: 'Balanced', 10: 'Detailed' }[req.video.steps] ?? `${req.video.steps} steps`}
-                  value={req.video.steps} onChange={(v) => setParams({ steps: v })}
+                <Menu label="Quality" display={{ 6: 'Fast', 8: 'Balanced', 10: 'Detailed' }[req.h3.steps] ?? `${req.h3.steps} steps`}
+                  value={req.h3.steps} onChange={(v) => { if (v === 6 || v === 8 || v === 10) setH3({ steps: v }) }}
                   options={[{ value: 6, label: 'Fast (6 steps)' }, { value: 8, label: 'Balanced (8 steps)' }, { value: 10, label: 'Detailed (10 steps)' }]} />
                 <Menu label="Upscale" display={req.video.upscale > 1 ? `${req.video.upscale}x` : 'Off'} value={req.video.upscale}
                   onChange={(v) => setParams({ upscale: v })}
@@ -321,9 +309,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                       onChange={(e) => {
                         const v = +e.target.value
                         remember({ ref_copies: v })
-                        if (h3Edit) {
-                          if (refmod) setH3({ refmods: [{ ...refmod, copies: v }] })
-                        } else setParams({ ref_copies: v })
+                        if (refmod) setH3({ refmods: [{ ...refmod, copies: v }] })
                       }} />
                   </label>
                 </Menu>

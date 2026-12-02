@@ -57,19 +57,19 @@ class Database:
 
     async def get_job(self, job_id: str) -> Job | None:
         data = await self._one("SELECT data FROM jobs WHERE id=?", (job_id,))
-        return Job.model_validate_json(data) if data else None
+        return Job.model_validate_json(data, extra="ignore") if data else None
 
     async def list_jobs(self, limit: int = 50) -> list[Job]:
         rows = await self._all("SELECT data FROM jobs ORDER BY rowid DESC LIMIT ?", (limit,))
-        return [Job.model_validate_json(r) for r in rows]
+        return [Job.model_validate_json(r, extra="ignore") for r in rows]
 
     async def next_queued(self) -> Job | None:
         data = await self._one("SELECT data FROM jobs WHERE status=? ORDER BY rowid LIMIT 1", (JobStatus.queued.value,))
-        return Job.model_validate_json(data) if data else None
+        return Job.model_validate_json(data, extra="ignore") if data else None
 
     async def fail_running(self, message: str) -> None:
         for data in await self._all("SELECT data FROM jobs WHERE status=?", (JobStatus.running.value,)):
-            job = Job.model_validate_json(data)
+            job = Job.model_validate_json(data, extra="ignore")
             job.status, job.error = JobStatus.failed, message
             await self.save_job(job)
 

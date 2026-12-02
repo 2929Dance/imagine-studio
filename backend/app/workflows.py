@@ -66,10 +66,6 @@ IMAGE_MODELS = {
     "moss": dict(label="MOSS Image · Quality", note="MOSS Image text-to-image generation."),
     "h3still": dict(label="H3 Still · Fast", note="MiniMax H3 renders a single frame.", node="FizgigH3StillLatent"),
 }
-REF_MODELS = {
-    "h3still": dict(label="H3 Still", note="MiniMax H3 renders a single frame with the character's refmod. Best at 3 MP and up.",
-                    node="FizgigH3StillLatent"),
-}
 
 
 def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
@@ -107,10 +103,6 @@ def build_moss(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixel
     return g
 
 
-EDIT_MODELS = {
-    "h3still": dict(label="H3 Still", note="MiniMax H3 edits the image as a single frame (experimental). Works best at about 2.5 MP.",
-                    node="FizgigH3StillLatent"),
-}
 H_EDIT_LOAD, H_EDIT_SCALE, H_EDIT_SIZE = "edit_load", "edit_scale", "edit_size"
 
 

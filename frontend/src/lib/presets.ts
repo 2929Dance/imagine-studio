@@ -93,8 +93,7 @@ export function promptWithMentions(prompt: string, refmods?: { name: string }[])
   return tags ? `${tags} ${prompt}` : prompt
 }
 
-export const jobPrompt = (j: Job) => j.request.kind === 'video' ? promptWithMentions(j.request.prompt, j.request.video.refmods)
-  : j.request.reference_refmod ? promptWithMentions(j.request.prompt, [{ name: j.request.reference_refmod }]) : j.request.prompt
+export const jobPrompt = (j: Job) => promptWithMentions(j.request.prompt, j.request.h3.refmods)
 
 /** A job that just finished but whose result is not in `have` (the loaded assets) yet; it stays visible until it is. */
 export const awaitingResult = (j: Job, have: Set<string>) =>

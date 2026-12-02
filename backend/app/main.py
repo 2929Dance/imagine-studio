@@ -34,8 +34,8 @@ from .llm import LlmClient
 from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
-    AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
-    RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
+    AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, H3Params, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
+    REQUEST_VERSION, RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
     VideoParams,
 )
 from .worker import Deps, Worker, source_image_resources
@@ -91,10 +91,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_models=await choices.options(settings, d.comfy, "h3_model"),
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             image_models=await choices.options(settings, d.comfy, "image_model"),
-            edit_models=await choices.options(settings, d.comfy, "edit_model"),
-            ref_models=await choices.options(settings, d.comfy, "ref_model"),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
-            edit_model="h3still", ref_model="h3still",
         )
 
     # ------------------------------------------------------------ model setup
@@ -134,34 +131,19 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                 raise HTTPException(422, f"video megapixels exceed the limit of {settings.video_max_megapixels}")
             if v.duration > settings.video_max_duration + 1e-6:
                 raise HTTPException(422, f"video duration exceeds the limit of {settings.video_max_duration}s")
-            unknown = [r.name for r in v.refmods if r.name not in refmod_names()]
+        if not req.post_of:
+            unknown = [r.name for r in req.h3.refmods if r.name not in refmod_names()]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
-            wanted += [("h3_model", v.model), ("h3_sampler", v.sampler)]
-        if req.kind is JobKind.edit:
-            wanted.append(("edit_model", req.image.edit_model or "h3still"))
-            unknown = [r.name for r in req.video.refmods if r.name not in refmod_names()]
-            if unknown:
-                raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
-            wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
-        if req.reference_refmod:
-            wanted.append(("ref_model", req.image.ref_model or "h3still"))
-            wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
-            if req.image.ref_strength is not None or req.image.ref_fidelity is not None:
-                raise HTTPException(422, "MOSS reference strength and fidelity are no longer supported")
-        elif req.kind is JobKind.image:
-            wanted.append(("image_model", req.image.model))
-            if (req.image.model or settings.image_model) == "h3still":
-                wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
+            if req.kind is JobKind.image:
+                wanted.append(("image_model", "h3still" if req.h3.refmods else req.image.model))
+            if req.kind is JobKind.edit:
+                wanted.append(("image_model", "h3still"))
+            if req.kind is not JobKind.image or req.h3.refmods or (req.image.model or settings.image_model) == "h3still":
+                wanted += [("h3_model", req.h3.model), ("h3_sampler", req.h3.sampler)]
         for field, given in wanted:
             if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
                 raise HTTPException(422, why)
-        if req.kind is JobKind.edit:
-            req.image.edit_model = "h3still"
-        if req.reference_refmod:
-            req.image.ref_model = "h3still"
-        if req.reference_refmod and req.reference_refmod not in refmod_names():
-            raise HTTPException(422, f"unknown refmod: {req.reference_refmod}")
         if req.post_of:
             target = await d.db.get_asset(req.post_of)
             if target is None or target.kind is not JobKind.video:
@@ -172,7 +154,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                 raise HTTPException(422, "source_asset_id must reference an existing image or a video with a first frame")
             if req.kind is JobKind.edit and src.kind is not JobKind.image:
                 raise HTTPException(422, "edit jobs need an image source")
-        job = Job(id=uuid.uuid4().hex[:12], status=JobStatus.queued, request=req, created_at=datetime.now(UTC))
+        job = Job(id=uuid.uuid4().hex[:12], request_version=REQUEST_VERSION, status=JobStatus.queued, request=req, created_at=datetime.now(UTC))
         await d.db.save_job(job)
         payload = {"id": job.id, "status": "queued", "stage": "queued", "progress": 0.0, "error": None}
         d.bus.publish(job.id, "status", payload)
@@ -434,32 +416,30 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         ref = p.get("reference_refmod")
         if m.kind is JobKind.image and (is_edit or ref) and p.get("edit_model") != "h3still":
             raise HTTPException(409, "This asset used a removed MOSS edit/reference model; start a new H3 Still generation instead.")
-        names = [r["name"] for r in p.get("refmods", [])] if m.kind is JobKind.video or p.get("refmods") else [ref] if ref else []
+        refs = [RefmodRef(**r) for r in p.get("refmods", [])]
+        if ref:
+            refs = [RefmodRef(name=ref, copies=p.get("ref_copies", 1))]
+        names = [r.name for r in refs]
         if names:  # refmods were typed as @mentions; put them back so the prompt reads as written
             tags = " ".join(f"@{re.sub(r'_?refmod$', '', n, flags=re.I)}" for n in names)
             prompt = f"{tags} {prompt}".strip()
         req = JobCreate(
             kind=JobKind.edit if is_edit and not ref else m.kind, prompt=prompt, enhance=m.enhance_enabled, parent_id=m.id,
             llm_temperature=(m.llm or {}).get("temperature"),
-            source_asset_id=m.source_asset_id, reference_refmod=ref,
+            source_asset_id=m.source_asset_id,
             reuse_enhanced_prompt=m.enhanced_prompt if reuse_prompt else None,
         )
         common = {"aspect_ratio": p.get("aspect_ratio"), "megapixels": p.get("megapixels"), "seed": seed}
         common = {k: v for k, v in common.items() if v is not None or k == "seed"}
         if m.kind is JobKind.image:
             # H3 Still remixes keep their model and refmod settings.
-            req.image = ImageParams(**common, model=p.get("image_model", "moss"), edit_model=p.get("edit_model") if is_edit and not ref else None,
-                                    ref_model=p.get("edit_model") if ref else None,
-                                    ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None,
-                                    ref_copies=p.get("ref_copies") if ref else None)
-            if p.get("h3_model"):  # H3 Still: the checkpoint and sampler that rendered it
-                req.video = VideoParams(model=p["h3_model"], sampler=p.get("h3_sampler"), steps=p.get("steps", 8),
-                                        refmods=[RefmodRef(**r) for r in p.get("refmods", [])])
+            req.image = ImageParams(**common, model=p.get("image_model", "h3still" if ref else "moss"))
         else:
             # assets from before the model choice existed were made with the defaults
-            req.video = VideoParams(**common, duration=p.get("duration", 6.0), steps=p.get("steps", 8),
-                                    refmods=[RefmodRef(**r) for r in p.get("refmods", [])],
-                                    model=p.get("h3_model", "default"), sampler=p.get("h3_sampler", "default"))
+            req.video = VideoParams(**common, duration=p.get("duration", 6.0))
+        default = "default" if m.kind is JobKind.video else None
+        req.h3 = H3Params(model=p.get("h3_model", default), sampler=p.get("h3_sampler", default),
+                          steps=p.get("steps", 8), refmods=refs)
         return req
 
     @app.post("/api/assets/{asset_id}/postprocess", response_model=Job, status_code=202)
@@ -476,10 +456,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                 kind=JobKind.video, prompt=m.user_prompt, parent_id=m.id, post_of=m.id,
                 video=VideoParams(
                     aspect_ratio=p.get("aspect_ratio", "2:3 (Portrait Photo)"), megapixels=p.get("megapixels", 0.4),
-                    duration=p.get("duration", 6.0), seed=p.get("seed"), steps=p.get("steps", 8),
-                    upscale=body.upscale, interpolate=body.interpolate,
-                    refmods=[RefmodRef(**r) for r in p.get("refmods", [])],
+                    duration=p.get("duration", 6.0), seed=p.get("seed"), upscale=body.upscale, interpolate=body.interpolate,
                 ),
+                h3=H3Params(steps=p.get("steps", 8), refmods=[RefmodRef(**r) for r in p.get("refmods", [])]),
             )
         except ValueError as e:
             raise HTTPException(422, str(e)) from e

@@ -1,4 +1,4 @@
-"""The selectable video models, samplers, edit models and reference models: what exists and whether each can be used right now."""
+"""Selectable image and H3 models and samplers, and whether each can be used right now."""
 
 from __future__ import annotations
 
@@ -6,8 +6,7 @@ from . import workflows as wf
 from .config import Settings
 from .schemas import ModelOption
 
-CATALOGS = {"h3_model": wf.H3_MODELS, "h3_sampler": wf.H3_SAMPLERS, "image_model": wf.IMAGE_MODELS,
-            "edit_model": wf.EDIT_MODELS, "ref_model": wf.REF_MODELS}
+CATALOGS = {"h3_model": wf.H3_MODELS, "h3_sampler": wf.H3_SAMPLERS, "image_model": wf.IMAGE_MODELS}
 
 
 def _files(settings: Settings, field: str, key: str) -> list:
@@ -16,7 +15,7 @@ def _files(settings: Settings, field: str, key: str) -> list:
     if field == "h3_model":
         files = [settings.models_dir / "diffusion_models" / spec["unet"]] if spec["unet"] else []
         return files + [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]  # every H3 video needs these VAEs
-    if field in ("edit_model", "ref_model") or (field == "image_model" and key == "h3still"):
+    if field == "image_model" and key == "h3still":
         return [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]
     return []
 
@@ -26,7 +25,7 @@ async def _probe(comfy, field: str):
     None means it could not be asked; the job then decides."""
     if field == "h3_sampler":
         return await comfy.scheduler_names()
-    if field in ("ref_model", "edit_model", "image_model"):
+    if field == "image_model":
         return {k: await comfy.has_node(v["node"]) for k, v in CATALOGS[field].items() if "node" in v}
     return None
 
@@ -40,8 +39,8 @@ def _problem(settings: Settings, field: str, key: str, probe) -> str | None:
     missing = [f.name for f in _files(settings, field, key) if not f.exists()]
     if missing:
         return f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing from the models folder"
-    if field in ("ref_model", "edit_model", "image_model") and probe and probe.get(key) is False:
-        return f"ComfyUI has no {spec['label']} node. Run the setup script to install it, then restart ComfyUI."
+    if field == "image_model" and probe and probe.get(key) is False:
+        return "ComfyUI has no H3 Still node. Run the setup script to install it, then restart ComfyUI."
     return None
 
 

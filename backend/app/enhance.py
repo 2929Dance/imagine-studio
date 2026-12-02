@@ -94,7 +94,7 @@ def h3_user_message(prompt: str, mode: H3Mode, duration: float, refmods: list[Re
 
 
 def image_ref_user_message(prompt: str, refmods: list[str]) -> str:
-    """Scene description for an image rendered from a reference picture of a character."""
+    """Scene description for an image rendered with a character refmod."""
     names = ", ".join(f"'{refmod_label(n)}'" for n in refmods)
     return (f"A reference character {names} is supplied separately and already defines the face, hair and body. "
             "Do not invent or describe those; write only the scene, pose, expression, outfit, lighting and composition, "

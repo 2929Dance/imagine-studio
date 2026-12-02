@@ -5,11 +5,12 @@ export interface RefmodRef { name: string; strength: number; copies?: number }
 export interface ImageParams {
   aspect_ratio: string; megapixels: number; seed: number | null
   model?: 'moss' | 'h3still' | null
-  edit_model?: string | null; ref_model?: string | null
-  ref_strength?: number | null; ref_fidelity?: number | null; ref_copies?: number | null
 }
 export interface VideoParams extends Omit<ImageParams, 'model'> {
-  duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]
+  duration: number; upscale: number; interpolate: number
+}
+export interface H3Params {
+  steps: 6 | 8 | 10; refmods: RefmodRef[]
   model?: string | null; sampler?: string | null
 }
 
@@ -21,11 +22,11 @@ export interface JobCreate {
   llm_temperature?: number | null
   image: ImageParams
   video: VideoParams
+  h3: H3Params
   source_asset_id: string | null
   use_source_context: boolean
   parent_id: string | null
   reuse_enhanced_prompt: string | null
-  reference_refmod?: string | null
   post_of?: string | null
 }
 
@@ -72,14 +73,10 @@ export interface Capabilities {
   h3_models: ModelOption[]
   h3_samplers: ModelOption[]
   image_models: ModelOption[]
-  edit_models: ModelOption[]
-  ref_models: ModelOption[]
   /** The server's default for each, used when a request does not choose */
   h3_model: string
   h3_sampler: string
   image_model: 'moss' | 'h3still'
-  edit_model: string
-  ref_model: string
 }
 
 export type SetupProfile = 'sfw' | 'nsfw'
@@ -163,7 +160,8 @@ export const defaultRequest = (kind: Kind): JobCreate => ({
   variants: 1,
   enhance: true,
   image: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 1, seed: null },
-  video: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 0.4, duration: 6, steps: 8, upscale: 1, interpolate: 1, seed: null, refmods: [] },
+  video: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 0.4, duration: 6, upscale: 1, interpolate: 1, seed: null },
+  h3: { steps: 8, refmods: [] },
   source_asset_id: null,
   use_source_context: true,
   parent_id: null,

@@ -4,9 +4,10 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MAX_REFMODS = 1  # schema is list-based; lift this limit to support more
+REQUEST_VERSION = 2
 MAX_TAGS = 30
 
 
@@ -47,31 +48,34 @@ class H3Mode(StrEnum):
 
 
 class RefmodRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str  # file stem, e.g. "mio_refMod"
     strength: float = Field(1.0, ge=0, le=2)
     copies: int = Field(1, ge=1, le=4)  # the refmod is injected this many times: a tighter identity lock, at the cost of time and VRAM
 
 
 class ImageParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     aspect_ratio: str = "2:3 (Portrait Photo)"
     megapixels: float = Field(1.0, gt=0, le=4)
     seed: int | None = None  # None = random per variant
     model: Literal["moss", "h3still"] | None = None  # text-to-image model; None = server default
-    edit_model: str | None = None  # edit jobs: a key of workflows.EDIT_MODELS; None = the server default
-    ref_model: str | None = None  # images with a reference character: a key of workflows.REF_MODELS; None = the server default
-    ref_strength: float | None = Field(None, ge=0, le=2)  # SnapRef: how strongly the icon is read (1 = as trained); None = 1
-    ref_fidelity: float | None = Field(None, ge=0, le=1)  # SnapRef: 1 keeps every detail of the icon, lower gives the prompt room; None = 1
-    ref_copies: int | None = Field(None, ge=1, le=4)  # H3 Still: how many copies of the refmod are injected (more = tighter identity); None = 1
 
 
 class VideoParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     aspect_ratio: str = "2:3 (Portrait Photo)"
     megapixels: float = Field(0.4, gt=0)
     duration: float = Field(6.0, gt=0)
     seed: int | None = None
-    steps: Literal[6, 8, 10] = 8  # H3 sampler steps: fast / default / detailed
     upscale: float = Field(1.0, ge=1, le=4)  # RTX Video Super Resolution factor after generation; 1 = off
     interpolate: int = Field(1, ge=1, le=6)  # RIFE frame-rate multiplier after generation; 1 = off
+
+
+class H3Params(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    steps: Literal[6, 8, 10] = 8
     refmods: list[RefmodRef] = Field(default_factory=list, max_length=MAX_REFMODS)
     model: str | None = None  # a key of workflows.H3_MODELS; None = the server default
     sampler: str | None = None  # a key of workflows.H3_SAMPLERS; None = the server default
@@ -83,6 +87,8 @@ class PostRequest(BaseModel):
 
 
 class JobCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     kind: JobKind
     prompt: str = ""  # empty: skip the LLM (see Worker._enhance)
     variants: Literal[1, 2] = 1  # images: separate prompt + render each; video: must be 1
@@ -90,25 +96,20 @@ class JobCreate(BaseModel):
     llm_temperature: float | None = Field(None, gt=0, le=2)  # enhancement creativity; None = server default
     image: ImageParams = Field(default_factory=ImageParams)
     video: VideoParams = Field(default_factory=VideoParams)
+    h3: H3Params = Field(default_factory=H3Params)
     source_asset_id: str | None = None  # I2VA first frame (image asset)
-    reference_refmod: str | None = None  # image jobs: render with H3 Still and this refmod
     use_source_context: bool = True  # pass the source's enhanced prompt to the LLM
     parent_id: str | None = None  # remix lineage
     reuse_enhanced_prompt: str | None = None  # remix: skip LLM, render this exact prompt
     post_of: str | None = None  # video asset to upscale / frame-interpolate (video.upscale / interpolate) instead of generating
 
-    @property
-    def is_edit(self) -> bool:
-        return self.kind is JobKind.edit or bool(self.reference_refmod)
-
     @model_validator(mode="after")
     def _check(self) -> JobCreate:
-        if self.reference_refmod:
-            if self.kind is not JobKind.image or self.source_asset_id or self.post_of:
-                raise ValueError("reference_refmod is only valid for plain image jobs")
+        if self.kind is JobKind.image and self.h3.refmods:
             if not self.prompt.strip():
                 raise ValueError("a reference character needs a prompt")
-            return self
+            if any(ref.strength != 1 for ref in self.h3.refmods):
+                raise ValueError("image character reference strength must be 1")
         if self.post_of:
             if self.kind is not JobKind.video or self.variants != 1:
                 raise ValueError("post_of requires a single video job")
@@ -142,6 +143,7 @@ class Render(BaseModel):
 
 class Job(BaseModel):
     id: str
+    request_version: int = 1  # stored jobs predating versioning must not be executed
     status: JobStatus
     stage: Stage = Stage.queued
     request: JobCreate
@@ -211,13 +213,9 @@ class Capabilities(BaseModel):
     h3_models: list[ModelOption] = []
     h3_samplers: list[ModelOption] = []
     image_models: list[ModelOption] = []
-    edit_models: list[ModelOption] = []
-    ref_models: list[ModelOption] = []
     h3_model: str = "default"
     h3_sampler: str = "default"
     image_model: str = "moss"
-    edit_model: str = "h3still"
-    ref_model: str = "h3still"
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---

@@ -21,7 +21,7 @@ from .db import Database
 from .events import EventBus
 from .llm import LlmClient
 from .tagging import auto_tag
-from .schemas import clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage, RefmodRef
+from .schemas import REQUEST_VERSION, clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage
 
 log = logging.getLogger("worker")
 
@@ -197,18 +197,10 @@ class Worker:
 
     async def _process(self, job: Job, prep: asyncio.Task | None = None) -> None:
         req = job.request
-        if req.kind is JobKind.edit and (req.image.edit_model or self.d.settings.edit_model) != "h3still":
+        if job.request_version != REQUEST_VERSION:
             if prep:
                 prep.cancel()
-            raise ValueError("MOSS image editing is no longer supported")
-        if req.reference_refmod and (req.image.ref_model or self.d.settings.ref_model) != "h3still":
-            if prep:
-                prep.cancel()
-            raise ValueError("MOSS character-reference generation is no longer supported")
-        if req.reference_refmod and (req.image.ref_strength is not None or req.image.ref_fidelity is not None):
-            if prep:
-                prep.cancel()
-            raise ValueError("MOSS reference strength and fidelity are no longer supported")
+            raise ValueError("This queued job uses an unsupported request version; submit a new job.")
         if req.post_of:
             return await self._process_post(job)
         job.status = JobStatus.running
@@ -234,7 +226,7 @@ class Worker:
     @staticmethod
     def _prefetchable(job: Job) -> bool:
         req = job.request
-        return (not req.post_of and req.kind is not JobKind.edit and req.enhance and not req.reuse_enhanced_prompt
+        return (job.request_version == REQUEST_VERSION and not req.post_of and req.kind is not JobKind.edit and req.enhance and not req.reuse_enhanced_prompt
                 and bool(req.prompt.strip()))
 
     def _maybe_prefetch(self) -> None:
@@ -328,17 +320,17 @@ class Worker:
         t = time.monotonic()
         if req.reuse_enhanced_prompt:
             r.enhanced_prompt = req.reuse_enhanced_prompt
-        elif not req.prompt.strip() and not req.is_edit and not (req.enhance and source_prompt):
+        elif not req.prompt.strip() and req.kind is not JobKind.edit and not (req.enhance and source_prompt):
             # empty prompt without enhancement: the source image's prompt is passed through when context was asked for
             text = source_prompt or ""
             r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
         elif req.enhance and req.kind is not JobKind.edit:
             request = req.prompt.strip() or (source_prompt or "")
             if is_video:
-                user = en.h3_user_message(request, mode, req.video.duration, req.video.refmods, source_prompt)
+                user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt)
                 finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
-            elif req.reference_refmod:
-                user, finalize = en.image_ref_user_message(request, [req.reference_refmod]), en.finalize_image
+            elif req.h3.refmods:
+                user, finalize = en.image_ref_user_message(request, [ref.name for ref in req.h3.refmods]), en.finalize_image
             else:
                 user, finalize = request, en.finalize_image
 
@@ -372,11 +364,10 @@ class Worker:
         v = job.request.video
         post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
         # a request may choose its models; an empty choice means the server default
-        info["h3_model"], info["h3_sampler"] = v.model or self.d.settings.h3_model, v.sampler or self.d.settings.h3_sampler
-        info["edit_model"] = "h3still" if job.request.is_edit else None
-        info["ref_model"] = (job.request.image.ref_model or self.d.settings.ref_model) if job.request.reference_refmod else None
-        info["h3_still"] = job.request.is_edit or (
-            job.request.kind is JobKind.image and (job.request.image.model or self.d.settings.image_model) == "h3still")
+        h3 = job.request.h3
+        info["h3_model"], info["h3_sampler"] = h3.model or self.d.settings.h3_model, h3.sampler or self.d.settings.h3_sampler
+        info["h3_still"] = job.request.kind is JobKind.edit or (
+            job.request.kind is JobKind.image and (bool(h3.refmods) or (job.request.image.model or self.d.settings.image_model) == "h3still"))
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -479,23 +470,15 @@ class Worker:
         req = job.request
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
-        if info["ref_model"] == "h3still":  # H3 renders the image itself, the character comes from its refmod
-            v = req.video
-            g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels,
-                                  refmods=[RefmodRef(name=req.reference_refmod, strength=1.0, copies=req.image.ref_copies or 1)], steps=v.steps,
-                                  include_refmod_hint=self.d.settings.h3_refmod_hints,
-                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
-        elif req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
-            v = req.video
+        if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                 megapixels=req.image.megapixels, source=first_frame, steps=v.steps, refmods=v.refmods,
+                                 megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
                                  include_refmod_hint=self.d.settings.h3_refmod_hints,
                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["h3_still"]:
-            v = req.video
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=v.steps,
+                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
+                                  refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints,
                                   loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif req.kind is JobKind.image:
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
@@ -504,7 +487,7 @@ class Worker:
             v = req.video
             g = wf.build_h3(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
-                            first_frame=first_frame, refmods=v.refmods, steps=v.steps,
+                            first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
                             include_refmod_hint=self.d.settings.h3_refmod_hints,
                             loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         wf.assert_valid(g)
@@ -556,8 +539,7 @@ class Worker:
         wf_info = info.get("workflow", wf_info)
         base_fps = info.get("base_fps", H3_FPS)
         prev_up, prev_ip = info.get("prev", (1, 1))
-        edit_refmods = info.get("h3_still") and not req.reference_refmod and req.is_edit
-        names = [x.name for x in req.video.refmods] if is_video or edit_refmods else [req.reference_refmod] if req.reference_refmod else []
+        names = [x.name for x in req.h3.refmods]
         tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
@@ -572,7 +554,7 @@ class Worker:
             if ext == "png" and not is_video and data[:8] == b"\x89PNG\r\n\x1a\n":
                 size, graph = md.png_info(data)
                 details = md.graph_details(graph or {})
-                extra = {"Edit model": info["edit_model"] if req.is_edit else None, "Software": "imagine-studio"}
+                extra = {"Edit model": "h3still" if req.kind is JobKind.edit else None, "Software": "imagine-studio"}
                 text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size or None,
                                           details=details, extra=extra, resources=image_resources)
                 data = md.embed_png(data, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size or None,
@@ -590,7 +572,7 @@ class Worker:
                         "FPS": base_fps * v.interpolate, "Mode": mode.value,
                         "Upscale": f"RTX VSR x{up:g}" if up > 1 else None,
                         "Frame interpolation": f"RIFE x{ip}" if ip > 1 else None,
-                        "Refmods": ", ".join(x.name for x in v.refmods) or None, "Software": "imagine-studio",
+                        "Refmods": ", ".join(x.name for x in req.h3.refmods) or None, "Software": "imagine-studio",
                     }, resources=video_resources)
                     md.embed_mp4(path, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size, details=details,
                                                              resources=video_resources))
@@ -603,27 +585,19 @@ class Worker:
 
             p = req.video if is_video else req.image
             params = {"seed": r.seed, "aspect_ratio": p.aspect_ratio, "megapixels": p.megapixels}
-            if not is_video and not req.is_edit:
+            if not is_video and req.kind is not JobKind.edit:
                 params["image_model"] = "h3still" if info.get("h3_still") else "moss"
-                if info.get("h3_still"):
-                    params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
             if is_video:
                 params.update(
-                    duration=p.duration, steps=p.steps, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
-                    refmods=[x.model_dump() for x in p.refmods], upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
-                    h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler),
+                    duration=p.duration, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
+                    upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
                 )
-            if req.is_edit:
+            if is_video or info.get("h3_still"):
+                params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.h3.steps,
+                              refmods=[x.model_dump() for x in req.h3.refmods])
+            if req.kind is JobKind.edit:
                 params["op"] = "edit"
-                params["edit_model"] = info["edit_model"]
-                if info.get("h3_still"):  # the checkpoint and sampler that drew it
-                    params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
-                    if not req.reference_refmod:  # an edit can carry refmods of its own
-                        params["refmods"] = [x.model_dump() for x in req.video.refmods]
-                    elif req.image.ref_copies:
-                        params["ref_copies"] = req.image.ref_copies
-                if req.reference_refmod:
-                    params["reference_refmod"] = req.reference_refmod
+                params["edit_model"] = "h3still"
             meta = AssetMeta(
                 id=asset_id, kind=JobKind.video if is_video else JobKind.image, created_at=datetime.now(UTC), job_id=job.id,
                 parent_id=req.parent_id, source_asset_id=anchor_id,
