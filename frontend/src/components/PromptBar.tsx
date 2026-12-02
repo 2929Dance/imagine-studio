@@ -111,10 +111,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
       const ref = mentions?.refmods[0] ?? null
       return { ...req, prompt: ref ? mentions!.prompt : req.prompt, reference_refmod: ref }
     }
-    if (!mentions?.refmods.length) return req
+    // a character left over from a remixed reference image must not follow the request into video or edit mode
+    const clean = req.reference_refmod ? { ...req, reference_refmod: null } : req
+    if (!mentions?.refmods.length) return clean
     const names = mentions.refmods.slice(0, caps?.max_refmods ?? 1)
     const refmods = names.map((name) => req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
-    return { ...req, prompt: mentions.prompt, video: { ...req.video, refmods } }
+    return { ...clean, prompt: mentions.prompt, video: { ...clean.video, refmods } }
   }
 
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
