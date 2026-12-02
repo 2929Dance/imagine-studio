@@ -60,10 +60,14 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const editModel = req.image.edit_model ?? choices.edit_model ?? caps?.edit_model
   const refModel = req.image.ref_model ?? choices.ref_model ?? caps?.ref_model
   const hasRef = isNewImage && !!mentions?.refmods.length  // a new image with a character: how it is read from the icon
+  const refStrength = req.image.ref_strength ?? choices.ref_strength ?? 1
+  const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
+  const snapref = hasRef && refModel === 'snapref'
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
       : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } }
-      : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null } } : r
+      : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null,
+          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}) } } : r
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -295,8 +299,26 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                   onChange={(v) => { setParams({ edit_model: v }); remember({ edit_model: v }) }} options={asOptions(caps.edit_models)} />
               )}
               {hasRef && (
-                <Menu label="Character" display={shown(caps.ref_models, refModel)} value={refModel ?? ''}
-                  onChange={(v) => { setParams({ ref_model: v }); remember({ ref_model: v }) }} options={asOptions(caps.ref_models)} />
+                <Menu label="Character" display={shown(caps.ref_models ?? [], refModel)} value={refModel ?? ''}
+                  onChange={(v) => { setParams({ ref_model: v }); remember({ ref_model: v }) }} options={asOptions(caps.ref_models ?? [])} />
+              )}
+              {snapref && (
+                <>
+                  <Menu label="Strength" display={refStrength} value={refStrength} onChange={() => {}} options={[]}>
+                    <label className="strength solo" title="How strongly the icon is read. 1 = as trained, 0 = off">
+                      {refStrength}
+                      <input type="range" min={0} max={2} step={0.05} value={refStrength}
+                        onChange={(e) => { const v = +e.target.value; setParams({ ref_strength: v }); remember({ ref_strength: v }) }} />
+                    </label>
+                  </Menu>
+                  <Menu label="Fidelity" display={refFidelity} value={refFidelity} onChange={() => {}} options={[]}>
+                    <label className="strength solo" title="1 keeps every detail of the icon (the most it goes); lower gives the prompt more room, e.g. to change the outfit">
+                      {refFidelity}
+                      <input type="range" min={0} max={1} step={0.05} value={refFidelity}
+                        onChange={(e) => { const v = +e.target.value; setParams({ ref_fidelity: v }); remember({ ref_fidelity: v }) }} />
+                    </label>
+                  </Menu>
+                </>
               )}
             </div>
           )}

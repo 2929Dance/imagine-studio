@@ -57,6 +57,8 @@ class ImageParams(BaseModel):
     seed: int | None = None  # None = random per variant
     edit_model: str | None = None  # edit jobs: a key of workflows.EDIT_MODELS; None = the server default
     ref_model: str | None = None  # images with a reference character: a key of workflows.REF_MODELS; None = the server default
+    ref_strength: float | None = Field(None, ge=0, le=2)  # SnapRef: how strongly the icon is read (1 = as trained); None = 1
+    ref_fidelity: float | None = Field(None, ge=0, le=1)  # SnapRef: 1 keeps every detail of the icon, lower gives the prompt room; None = 1
 
 
 class VideoParams(BaseModel):

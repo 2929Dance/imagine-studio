@@ -5,6 +5,7 @@ export interface RefmodRef { name: string; strength: number }
 export interface ImageParams {
   aspect_ratio: string; megapixels: number; seed: number | null
   edit_model?: string | null; ref_model?: string | null
+  ref_strength?: number | null; ref_fidelity?: number | null
 }
 export interface VideoParams extends ImageParams {
   duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]

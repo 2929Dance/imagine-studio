@@ -347,6 +347,9 @@ class Worker:
         info["ref_model"] = (job.request.image.ref_model or self.d.settings.ref_model) if job.request.reference_refmod else None
         if info["ref_model"]:  # a reference character: the model that read it is what the asset records
             info["edit_model"] = info["ref_model"]
+            img = job.request.image
+            info["ref_strength"] = 1.0 if img.ref_strength is None else img.ref_strength
+            info["ref_fidelity"] = 1.0 if img.ref_fidelity is None else img.ref_fidelity
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -456,7 +459,8 @@ class Worker:
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
         if info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
             g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                 aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet)
+                                 aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet,
+                                 strength=info["ref_strength"], fidelity=info["ref_fidelity"])
         elif req.is_edit:
             g = wf.build_edit(graph_src, instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               megapixels=req.image.megapixels, source=first_frame, model=info["edit_model"],
@@ -575,6 +579,8 @@ class Worker:
             if req.is_edit:
                 params["op"] = "edit"
                 params["edit_model"] = info["edit_model"]
+                if info.get("ref_model") == "snapref":  # how strongly the icon was read
+                    params.update(ref_strength=info["ref_strength"], ref_fidelity=info["ref_fidelity"])
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod
             meta = AssetMeta(

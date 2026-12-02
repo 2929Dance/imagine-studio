@@ -409,7 +409,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if m.kind is JobKind.image:
             # an edit remix keeps the edit model it was made with (a reference character always uses charref)
             req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None,
-                                    ref_model=p.get("edit_model") if ref else None)
+                                    ref_model=p.get("edit_model") if ref else None,
+                                    ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None)
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0), steps=p.get("steps", 8),

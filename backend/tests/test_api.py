@@ -554,12 +554,25 @@ def test_character_reference_models(tmp_path, monkeypatch):
             assert node["class_type"] == "SnapRefMoss" and node["inputs"]["adapter"] == w.REF_MODELS["snapref"]["adapter"]
             assert node["inputs"]["reference_1"].endswith(".png") and node["inputs"]["reference_1"] in comfy.uploads[-2:]
             assert g["18:27"]["inputs"]["model"] == ["snapref", 0] and "4" not in g  # the Moss graph, not the edit graph
+            assert (node["inputs"]["strength"], node["inputs"]["fidelity"]) == (1.0, 1.0)  # as trained unless asked otherwise
         made = [a for a in c.get("/api/assets").json() if a["params"].get("edit_model") == "snapref"]
         assert len(made) == 2 and made[0]["params"]["reference_refmod"] == "mio_refMod"
         remix = c.post(f"/api/assets/{made[0]['id']}/remix").json()
         assert remix["reference_refmod"] == "mio_refMod" and remix["image"]["ref_model"] == "snapref" and remix["kind"] == "image"
         old = c.post(f"/api/assets/{c.get('/api/assets').json()[-1]['id']}/remix").json()  # the CharRef one from before
-        assert old["image"]["ref_model"] == "charref"
+        assert old["image"]["ref_model"] == "charref" and old["image"]["ref_strength"] is None
+
+        tuned = {**ref, "image": {"ref_model": "snapref", "ref_strength": 1.5, "ref_fidelity": 0.75}}
+        assert wait(c, c.post("/api/jobs", json=tuned).json()["id"])["status"] == "done"
+        inputs = comfy.graphs[-1]["snapref"]["inputs"]
+        assert (inputs["strength"], inputs["fidelity"]) == (1.5, 0.75)
+        newest = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+        assert (newest["params"]["ref_strength"], newest["params"]["ref_fidelity"]) == (1.5, 0.75)
+        again = c.post(f"/api/assets/{newest['id']}/remix").json()["image"]
+        assert (again["ref_strength"], again["ref_fidelity"]) == (1.5, 0.75)
+        too_much = c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_fidelity": 1.5}})
+        assert too_much.status_code == 422  # the adapter's fidelity stops at 1 (as trained)
+        assert c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_strength": 2.5}}).status_code == 422
 
         c.app.state.deps.settings.ref_model = "snapref"  # IMAGINE_REF_MODEL: the default for requests that do not choose
         wait(c, c.post("/api/jobs", json=ref).json()["id"])

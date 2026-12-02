@@ -10,7 +10,12 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
   if (a.kind === 'video') {
     return [labelOf(caps?.h3_models, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
   }
-  return p.op === 'edit' && p.edit_model ? labelOf([...(caps?.edit_models ?? []), ...(caps?.ref_models ?? [])], p.edit_model) : null
+  if (p.op === 'edit' && p.edit_model) {
+    const label = labelOf([...(caps?.edit_models ?? []), ...(caps?.ref_models ?? [])], p.edit_model)
+    const tuned = p.edit_model === 'snapref' && (p.ref_strength !== 1 || p.ref_fidelity !== 1)  // only when it differs from as trained
+    return tuned ? `${label} (strength ${p.ref_strength}, fidelity ${p.ref_fidelity})` : label
+  }
+  return null
 }
 
 /** Prompt, enhanced prompt and generation parameters of an asset. */
