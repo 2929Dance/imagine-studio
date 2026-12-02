@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Check, Play, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { fileUrl, galleryThumbUrl } from '../lib/api'
 import type { AssetNode, Job } from '../lib/api'
 import { countDescendants, newest, pendingFor } from '../lib/presets'
@@ -40,15 +41,16 @@ export function Tile({ a, onOpen, onOpenJob, selecting, picked, onToggle, previe
   const open = () => (selecting ? onToggle(a) : current ? onOpenJob(current) : onOpen(last))
   return (
     <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open} title={a.user_prompt}
+      aria-pressed={selecting ? picked : undefined}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <img src={galleryThumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
       {current && <LivePreview job={current} />}
       {live && !current && (last.kind === 'video'
         ? <video className="hover-preview" src={fileUrl(last.id)} poster={galleryThumbUrl(last.id)} muted loop autoPlay playsInline />
         : last.id !== a.id && <img className="hover-preview" src={galleryThumbUrl(last.id)} alt="" />)}
-      {a.kind === 'video' && <span className="badge play">▶</span>}
-      {a.rating ? <span className="badge rate">{a.rating > 0 ? '👍' : '👎'}</span> : null}
-      {selecting && <span className="check">{picked ? '✔' : ''}</span>}
+      {a.kind === 'video' && <span className="badge play"><Play aria-label="Video" /></span>}
+      {a.rating ? <span className="badge rate">{a.rating > 0 ? <ThumbsUp aria-label="Liked" /> : <ThumbsDown aria-label="Disliked" />}</span> : null}
+      {selecting && <span className="check" aria-hidden="true">{picked && <Check />}</span>}
       {n > 0 && <span className="badge count">+{n}</span>}
       {pending > 0 && (
         <span className={`badge pending ${running ? 'running' : ''}`} title={`${running ? `${running} running` : ''}${running && queued ? ', ' : ''}${queued ? `${queued} queued` : ''}`}>

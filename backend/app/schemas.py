@@ -252,7 +252,9 @@ class ReelRequest(BaseModel):
 class DeleteBody(BaseModel):
     ids: list[str] = Field(max_length=500)
     dry_run: bool = False
+    confirmed_liked_ids: list[str] = Field(default_factory=list)
 
 
 class DeleteResult(BaseModel):
     count: int
+    liked_ids: list[str]

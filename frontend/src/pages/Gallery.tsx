@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import type { Asset, AssetNode, Job } from '../lib/api'
-import { ConfirmModal } from '../components/ConfirmModal'
+import type { Asset, AssetNode, DeleteResult, Job } from '../lib/api'
+import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components/FilterMenu'
 import type { Filters } from '../components/FilterMenu'
@@ -27,7 +27,9 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [confirm, setConfirm] = useState<number | null>(null)
+  const [confirm, setConfirm] = useState<{ ids: string[]; plan: DeleteResult } | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const [view, setView] = useState<'stacked' | 'flat'>(() => (localStorage.getItem('galleryView') === 'flat' ? 'flat' : 'stacked'))
   const [previewAll, setPreviewAll] = useState(false)
@@ -82,17 +84,32 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
   const loading = flatMode ? flatLoading : rootLoading
   const onMore = flatMode ? moreFlat : rootMore
 
-  const toggle = (a: AssetNode) => setPicked((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n })
-  const stopSelecting = () => { setSelecting(false); setPicked(new Set()) }
+  const toggle = (a: AssetNode) => {
+    if (deleteBusy) return
+    setPicked((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n })
+  }
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()); setDeleteError(null) }
   const askDelete = async () => {
-    try { setConfirm((await api.deleteMany([...picked], true)).count) } catch { setConfirm(picked.size) }
+    if (!picked.size || deleteBusy) return
+    const ids = [...picked]
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try { setConfirm({ ids, plan: await api.deleteMany(ids, true) }) } catch (e) { setDeleteError((e as Error).message) }
+    finally { setDeleteBusy(false) }
   }
   const doDelete = async () => {
+    if (!confirm || deleteBusy) return
+    const { ids, plan } = confirm
     setConfirm(null)
-    try { await api.deleteMany([...picked]) } catch { return }
-    stopSelecting()
-    setVersion((v) => v + 1)
-    onChanged()
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await api.deleteMany(ids, false, plan.liked_ids)
+      stopSelecting()
+      setVersion((v) => v + 1)
+      onChanged()
+    } catch (e) { setDeleteError((e as Error).message) }
+    finally { setDeleteBusy(false) }
   }
   const [size, setSize] = useState(() => Number(localStorage.getItem('cardSize')) || 200)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -142,13 +159,14 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
         <button type="button" className={`chip ${previewAll ? 'open' : ''}`} title="Play every video preview (resource intensive)"
           onClick={() => setPreviewAll((v) => !v)}>{previewAll ? 'Stop previews' : 'Preview all'}</button>
         <div className="tool-group">
-          <button type="button" className={`chip ${selecting ? 'open' : ''}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+          <button type="button" className={`chip ${selecting ? 'open' : ''}`} disabled={deleteBusy} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
             {selecting ? 'Cancel select' : 'Select'}
           </button>
           {selecting && (<>
-            <button type="button" className="chip" onClick={() => setPicked(new Set(items.map((a) => a.id)))}>Select all shown</button>
-            <button type="button" className="chip danger" disabled={!picked.size} onClick={askDelete}>Delete ({picked.size})</button>
+            <button type="button" className="chip" disabled={deleteBusy} onClick={() => setPicked(new Set(items.map((a) => a.id)))}>Select all shown</button>
+            <button type="button" className="chip danger" disabled={deleteBusy || !picked.size} onClick={askDelete}>Delete ({picked.size})</button>
           </>)}
+          {deleteError && <div className="error" role="alert">{deleteError}</div>}
         </div>
         <label className="size-ctl">
           <span>Size</span>
@@ -166,11 +184,8 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
           </div>
         </section>
       ))}
-      {confirm !== null && (
-        <ConfirmModal title={`Delete ${picked.size} selected item${picked.size > 1 ? 's' : ''}?`} confirmLabel="Delete" danger
-          onConfirm={doDelete} onCancel={() => setConfirm(null)}>
-          {confirm > picked.size ? `Everything derived from them is deleted too (${confirm} items in total). ` : ''}This can't be undone.
-        </ConfirmModal>
+      {confirm && (
+        <BulkDeleteModal ids={confirm.ids} plan={confirm.plan} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
       )}
       {hasMore && (
         <div ref={sentinel} className="more">

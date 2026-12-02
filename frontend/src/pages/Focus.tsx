@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Check, Circle, Download, Play, Shuffle, Sparkles, Target, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { api, defaultRequest, downloadUrl, fileUrl, thumbUrl } from '../lib/api'
-import type { Asset, AssetNode, Capabilities, Job, JobCreate, Kind } from '../lib/api'
+import type { Asset, AssetNode, Capabilities, DeleteResult, Job, JobCreate, Kind } from '../lib/api'
 import { AssetInfo } from '../components/AssetInfo'
 import { JobCard } from '../components/JobCard'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { TagEditor } from '../components/TagEditor'
 import { awaitingResult, countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
 import { PromptBar } from '../components/PromptBar'
@@ -42,7 +44,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const [confirmDelete, setConfirmDelete] = useState<Asset | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [bulkConfirm, setBulkConfirm] = useState<{ ids: string[]; count: number } | null>(null)
+  const [bulkConfirm, setBulkConfirm] = useState<{ ids: string[]; plan: DeleteResult } | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
   const [ratings, setRatings] = useState<Record<string, -1 | 0 | 1>>({})
@@ -153,9 +155,9 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     }
   }
 
-  const remix = async (a: Asset, exact: boolean) => {
+  const remix = async (a: Asset, reusePrompt: boolean) => {
     try {
-      const r = await api.remix(a.id, exact)
+      const r = await api.remix(a.id, reusePrompt)
       if (r.source_asset_id && ids.has(r.source_asset_id)) {
         setSel({ type: 'asset', id: r.source_asset_id })
         setReq(r)
@@ -202,7 +204,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     setBulkBusy(true)
     setBulkError(null)
     try {
-      setBulkConfirm({ ids, count: (await api.deleteMany(ids, true)).count })
+      setBulkConfirm({ ids, plan: await api.deleteMany(ids, true) })
     } catch (e) {
       setBulkError((e as Error).message)
     } finally {
@@ -218,7 +220,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     setBulkError(null)
     if (deletesRoot) removingRoot.current = true
     try {
-      await api.deleteMany(selectedIds)
+      await api.deleteMany(selectedIds, false, bulkConfirm.plan.liked_ids)
     } catch (e) {
       removingRoot.current = false
       setBulkError((e as Error).message)
@@ -245,14 +247,14 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     setBulkBusy(false)
   }
 
-  if (missing) return <div className="focus-empty"><button onClick={onBack}>← Back</button><p className="hint">Not found.</p></div>
+  if (missing) return <div className="focus-empty"><button onClick={onBack}><ArrowLeft aria-hidden="true" /> Back</button><p className="hint">Not found.</p></div>
   if (!root) return <div className="focus-empty hint">Loading…</div>
 
   return (
     <div className="focus">
       <div className="focus-body">
         <nav className="derived">
-          <button className="ghost back" onClick={onBack}>← All</button>
+          <button className="ghost back" onClick={onBack}><ArrowLeft aria-hidden="true" /> All</button>
           <div className="focus-select">
             <button type="button" className={`chip ${selecting ? 'open' : ''}`} disabled={bulkBusy}
               onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
@@ -265,15 +267,20 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
             {bulkError && <div className="error" role="alert">{bulkError}</div>}
           </div>
           {listing.map((item) => 'row' in item ? (
-            <button key={item.row.node.id} className={`row ${selecting ? picked.has(item.row.node.id) ? 'picked' : '' : cur.type === 'asset' && cur.id === item.row.node.id ? 'on' : ''}`}
+            <button key={item.row.node.id} className={`row ${ratingOf(item.row.node) ? 'row-rated' : ''} ${selecting ? picked.has(item.row.node.id) ? 'picked' : '' : cur.type === 'asset' && cur.id === item.row.node.id ? 'on' : ''}`}
               style={{ marginLeft: item.row.depth * 14 }} disabled={bulkBusy} aria-pressed={selecting ? picked.has(item.row.node.id) : undefined}
               onClick={() => selecting ? togglePicked(item.row.node.id) : setSel({ type: 'asset', id: item.row.node.id })}>
-              {selecting && <span className="select-indicator" aria-hidden="true">{picked.has(item.row.node.id) ? '✓' : '○'}</span>}
+              {selecting && <span className="select-indicator" aria-hidden="true">{picked.has(item.row.node.id) ? <Check /> : <Circle />}</span>}
               <img src={thumbUrl(item.row.node.id)} alt="" />
-              <span>
-                <b>{item.row.node.kind === 'video' ? videoLabel(item.row.node.params) : item.row.depth === 0 ? 'Original' : item.row.node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
-                <small>{ratingOf(item.row.node) === 1 ? '👍 ' : ratingOf(item.row.node) === -1 ? '👎 ' : ''}{promptWithMentions(item.row.node.user_prompt, item.row.node.params.refmods)}</small>
+              <span className="row-text">
+                <b>{item.row.node.kind === 'video' && <><Play aria-hidden="true" /> </>}{item.row.node.kind === 'video' ? videoLabel(item.row.node.params) : item.row.depth === 0 ? 'Original' : item.row.node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
+                <small>{promptWithMentions(item.row.node.user_prompt, item.row.node.params.refmods)}</small>
               </span>
+              {ratingOf(item.row.node) !== 0 && (
+                <span className="row-rating" role="img" aria-label={ratingOf(item.row.node) === 1 ? 'Liked' : 'Disliked'}>
+                  {ratingOf(item.row.node) === 1 ? <ThumbsUp aria-hidden="true" /> : <ThumbsDown aria-hidden="true" />}
+                </span>
+              )}
             </button>
           ) : (
             <button key={item.job.id} className={`row pending ${cur.type === 'job' && cur.id === item.job.id ? 'on' : ''}`}
@@ -311,35 +318,46 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
             <>
               <AssetInfo a={selected} caps={caps} />
               <TagEditor key={selected.id} id={selected.id} initial={selected.tags ?? []} onChanged={onAssetsChanged} onPick={onTagFilter} />
-              <div className="actions">
-                <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" onClick={() => rate(selected, 1)}>👍</button>
-                <button className={ratingOf(selected) === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(selected, -1)}>👎</button>
-                <button onClick={() => remix(selected, false)}>🔀 Remix</button>
-                <button onClick={() => remix(selected, true)} title="Same prompt and seed">🎯 Exact remix</button>
-                {selected.kind === 'video' && (
-                  <div className="post-wrap">
-                    <button className={showPost ? 'on' : ''} onClick={() => setShowPost(!showPost)}
-                      title="Upscale and/or interpolate frames into a new video">✨ Upscale / FPS</button>
-                    {showPost && (
-                      <div className="popover postbox">
-                        <label>Resolution
-                          <select value={postUp} onChange={(e) => setPostUp(+e.target.value)}>
-                            <option value={1}>Keep</option><option value={1.5}>1.5x (RTX VSR)</option><option value={2}>2x (RTX VSR)</option>
-                          </select>
-                        </label>
-                        <label>Frame rate
-                          <select value={postFps} onChange={(e) => setPostFps(+e.target.value)}>
-                            {[1, 2, 3, 4].map((m) => <option key={m} value={m}>{m === 1 ? 'Keep' : `${m}x (RIFE)`}</option>)}
-                          </select>
-                        </label>
-                        <button disabled={postUp === 1 && postFps === 1} onClick={() => postprocess(selected)}>Run</button>
-                        <small className="hint">Creates a new video; the original is kept.</small>
-                      </div>
-                    )}
+              <div className="asset-actions">
+                <div className="asset-toolbar">
+                  <div className="asset-ratings" role="group" aria-label="Rating">
+                    <button className={ratingOf(selected) === 1 ? 'on' : ''} title="Like" aria-label="Like" aria-pressed={ratingOf(selected) === 1} onClick={() => rate(selected, 1)}><ThumbsUp aria-hidden="true" /></button>
+                    <button className={ratingOf(selected) === -1 ? 'on' : ''} title="Dislike" aria-label="Dislike" aria-pressed={ratingOf(selected) === -1} onClick={() => rate(selected, -1)}><ThumbsDown aria-hidden="true" /></button>
                   </div>
-                )}
-                <a className="btn" href={downloadUrl(selected.id)} download>⬇️ Download</a>
-                <button className="danger" onClick={() => setConfirmDelete(selected)}>🗑️ Delete</button>
+                  <div className="asset-file-actions">
+                    <a className="btn" href={downloadUrl(selected.id)} download><Download aria-hidden="true" /> Download</a>
+                    <button className="danger" onClick={() => setConfirmDelete(selected)}><Trash2 aria-hidden="true" /> Delete</button>
+                  </div>
+                </div>
+                <div className="asset-recipes" role="group" aria-label="Create from this">
+                  <span className="asset-actions-label">Create from this</span>
+                  <button onClick={() => remix(selected, false)}
+                    title="Load the recipe with a new seed and, if enabled, a fresh prompt enhancement"><Shuffle aria-hidden="true" /> New variation</button>
+                  <button onClick={() => remix(selected, true)}
+                    title="Load the recipe with the saved enhanced prompt and seed"><Target aria-hidden="true" /> Reuse prompt &amp; seed</button>
+                  {selected.kind === 'video' && (
+                    <div className="post-wrap">
+                      <button className={showPost ? 'on' : ''} onClick={() => setShowPost(!showPost)}
+                        title="Upscale and/or interpolate frames into a new video"><Sparkles aria-hidden="true" /> Upscale / FPS</button>
+                      {showPost && (
+                        <div className="popover postbox">
+                          <label>Resolution
+                            <select value={postUp} onChange={(e) => setPostUp(+e.target.value)}>
+                              <option value={1}>Keep</option><option value={1.5}>1.5x (RTX VSR)</option><option value={2}>2x (RTX VSR)</option>
+                            </select>
+                          </label>
+                          <label>Frame rate
+                            <select value={postFps} onChange={(e) => setPostFps(+e.target.value)}>
+                              {[1, 2, 3, 4].map((m) => <option key={m} value={m}>{m === 1 ? 'Keep' : `${m}x (RIFE)`}</option>)}
+                            </select>
+                          </label>
+                          <button disabled={postUp === 1 && postFps === 1} onClick={() => postprocess(selected)}>Run</button>
+                          <small className="hint">Creates a new video; the original is kept.</small>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -360,10 +378,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
         </ConfirmModal>
       )}
       {bulkConfirm && (
-        <ConfirmModal title={`Delete ${bulkConfirm.ids.length} selected item${bulkConfirm.ids.length === 1 ? '' : 's'}?`} confirmLabel="Delete" danger
-          onConfirm={removePicked} onCancel={() => setBulkConfirm(null)}>
-          {bulkConfirm.count} item{bulkConfirm.count === 1 ? '' : 's'} will be deleted. Items derived from selected images are also deleted; descendants of selected videos are kept unless otherwise selected. This can't be undone.
-        </ConfirmModal>
+        <BulkDeleteModal ids={bulkConfirm.ids} plan={bulkConfirm.plan} onConfirm={removePicked} onCancel={() => setBulkConfirm(null)} />
       )}
     </div>
   )

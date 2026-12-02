@@ -92,6 +92,7 @@ export interface SetupItem {
   url: string
 }
 export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
+export interface DeleteResult { count: number; liked_ids: string[] }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -140,8 +141,8 @@ export const api = {
     if (f.until) q.set('until', f.until)
     return req<Asset[]>(`/assets?${q}`)
   },
-  deleteMany: (ids: string[], dryRun = false) =>
-    req<{ count: number }>('/assets/delete', json('POST', { ids, dry_run: dryRun })),
+  deleteMany: (ids: string[], dryRun = false, confirmedLikedIds: string[] = []) =>
+    req<DeleteResult>('/assets/delete', json('POST', { ids, dry_run: dryRun, confirmed_liked_ids: confirmedLikedIds })),
   remix: (id: string, reusePrompt: boolean) => req<JobCreate>(`/assets/${id}/remix?reuse_prompt=${reusePrompt}`, json('POST')),
   postprocess: (id: string, upscale: number, interpolate: number) =>
     req<Job>(`/assets/${id}/postprocess`, json('POST', { upscale, interpolate })),

@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { ChevronDown, Film, Image, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { refmodLabel } from '../lib/presets'
 import { useClickAway } from '../hooks/useClickAway'
 
@@ -31,14 +33,14 @@ export function periodRange(f: Pick<Filters, 'period' | 'from' | 'to'>): { since
   }
 }
 
-const RATINGS: [Rating, string, string][] = [['all', 'All', 'All'], [1, '👍', 'Liked'], [-1, '👎', 'Disliked'], [0, 'Unrated', 'Unrated']]
-const KINDS: [Filters['kind'], string, string][] = [['all', 'All', 'All'], ['image', '🖼️', 'Images'], ['video', '🎬', 'Videos']]
+const RATINGS: [Rating, ReactNode, string][] = [['all', 'All', 'All'], [1, <ThumbsUp key="liked" aria-hidden="true" />, 'Liked'], [-1, <ThumbsDown key="disliked" aria-hidden="true" />, 'Disliked'], [0, 'Unrated', 'Unrated']]
+const KINDS: [Filters['kind'], ReactNode, string][] = [['all', 'All', 'All'], ['image', <Image key="image" aria-hidden="true" />, 'Images'], ['video', <Film key="video" aria-hidden="true" />, 'Videos']]
 const PERIODS: [Period, string, string][] = [
   ['all', 'Any', 'Any time'], ['today', 'Today', 'Today'], ['7d', '7 days', 'The last 7 days'], ['30d', '30 days', 'The last 30 days'], ['custom', 'Custom', 'Choose dates'],
 ]
 
 function Seg<T extends string | number>({ label, options, value, onChange }: {
-  label: string; options: [T, string, string][]; value: T; onChange: (v: T) => void
+  label: string; options: [T, ReactNode, string][]; value: T; onChange: (v: T) => void
 }) {
   return (
     <div className="seg" role="group" aria-label={label}>
@@ -68,9 +70,9 @@ export function FilterMenu({ value, onChange, characters, tags }: {
     <div className="menu" ref={box}>
       <div className="filter-btn">
         <button type="button" className={`chip ${open || active ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          Filter{active > 0 && <span className="count">{active}</span>} <span className="caret">▾</span>
+          Filter{active > 0 && <span className="count">{active}</span>} <ChevronDown className="caret" aria-hidden="true" />
         </button>
-        {active > 0 && <button type="button" className="chip clear-x" title="Clear filters" aria-label="Clear filters" onClick={clear}>✕</button>}
+        {active > 0 && <button type="button" className="chip clear-x" title="Clear filters" aria-label="Clear filters" onClick={clear}><X aria-hidden="true" /></button>}
       </div>
       {open && (
         <div className="popover down filters">

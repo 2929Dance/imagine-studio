@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useClickAway } from '../hooks/useClickAway'
 
 interface Opt<T> { value: T; label: React.ReactNode; title?: string; disabled?: boolean }
@@ -20,7 +21,7 @@ export function Menu<T>({ label, display, options, value, onChange, children }: 
   return (
     <div className="menu" ref={ref}>
       <button type="button" className={`chip ${open ? 'open' : ''}`} title={label} onClick={() => setOpen(!open)}>
-        <span className="hint">{label}</span> {display} <span className="caret">▾</span>
+        <span className="hint">{label}</span> {display} <ChevronDown className="caret" aria-hidden="true" />
       </button>
       {open && (
         <div className="popover">
@@ -44,7 +45,7 @@ export function Options({ children }: { children: React.ReactNode }) {
   return (
     <div className="menu" ref={ref}>
       <button type="button" className={`chip ${open ? 'open' : ''}`} onClick={() => setOpen(!open)}>
-        Options <span className="caret">▾</span>
+        Options <ChevronDown className="caret" aria-hidden="true" />
       </button>
       {open && <div className="popover details">{children}</div>}
     </div>

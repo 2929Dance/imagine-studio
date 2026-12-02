@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowUp, Play, Settings as SettingsIcon, X } from 'lucide-react'
 import { api, defaultRequest } from './lib/api'
 import type { AssetNode, Capabilities, Job, JobCreate } from './lib/api'
 import { Focus } from './pages/Focus'
@@ -177,17 +178,17 @@ export default function App() {
                 <span className="stage">{j.status === 'running' ? `${j.stage} ${Math.round((pct[j.id] ?? j.progress) * 100)}%` : j.status}</span>
               </button>
               {(j.status === 'queued' || j.status === 'running') && (
-                <button className="ghost" title="Cancel" onClick={() => api.cancel(j.id).catch(() => {})}>✕</button>
+                <button className="ghost" title="Cancel" aria-label="Cancel" onClick={() => api.cancel(j.id).catch(() => {})}><X aria-hidden="true" /></button>
               )}
               {j.status === 'failed' && (
-                <button className="ghost" title="Dismiss" onClick={() => dismiss(j.id)}>✕</button>
+                <button className="ghost" title="Dismiss" aria-label="Dismiss" onClick={() => dismiss(j.id)}><X aria-hidden="true" /></button>
               )}
             </div>
           ))}
         </div>
-        <button type="button" className="reel-btn" title="Watch random videos" onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}>▶ Reel</button>
+        <button type="button" className="reel-btn" title="Watch random videos" onClick={() => { window.location.hash = reelQuery ? `#/reel?${reelQuery}` : '#/reel' }}><Play aria-hidden="true" /> Reel</button>
         <button type="button" className={`ghost settings-btn ${settings ? 'on' : ''}`} title="Settings" aria-label="Settings"
-          onClick={() => { window.location.hash = settings ? '#/' : '#/settings' }}>⚙</button>
+          onClick={() => { window.location.hash = settings ? '#/' : '#/settings' }}><SettingsIcon aria-hidden="true" /></button>
         <div className="health">
           {modelsMissing && !settings && <a className="btn setup-link" href="#/settings" title="Some model files are missing">Models missing</a>}
           <span className={caps?.comfy_ok && caps.llm_ok ? 'ok' : 'bad'} title={`ComfyUI: ${caps?.comfy_ok ? 'up' : 'down'} · LLM: ${caps?.llm_ok ? 'up' : 'down'}`}>
@@ -203,7 +204,7 @@ export default function App() {
       ) : jobRoute ? (
         <div className="focus">
           <div className="focus-body">
-            <nav className="derived"><button className="ghost back" onClick={() => open(null)}>← All</button></nav>
+            <nav className="derived"><button className="ghost back" onClick={() => open(null)}><ArrowLeft aria-hidden="true" /> All</button></nav>
             <section className="stage-pane">
               {watched
                 ? <JobCard job={watched} onFinished={() => { refreshJobs(); refreshGallery() }} part="media" />
@@ -229,7 +230,7 @@ export default function App() {
             {showTop && (
               <div className="to-top">
                 <button type="button" title="Back to the top" aria-label="Back to the top"
-                  onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0 }) }}>↑</button>
+                  onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0 }) }}><ArrowUp aria-hidden="true" /></button>
               </div>
             )}
           </main>

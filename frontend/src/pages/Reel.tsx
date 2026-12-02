@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react'
 import { api, fileUrl, thumbUrl } from '../lib/api'
 import type { Asset } from '../lib/api'
 import { refmodLabel } from '../lib/presets'
@@ -33,11 +34,11 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
       <video ref={ref} src={near ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop={!autoplay} onEnded={onEnded} playsInline muted={muted}
         preload={near ? 'auto' : 'none'} onClick={() => setShowInfo((s) => !s)} />
       <div className="reel-rate">
-        <button type="button" className={rating === 1 ? 'on' : ''} title="Like" onClick={() => rate(1)}>👍</button>
-        <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" onClick={() => rate(-1)}>👎</button>
+        <button type="button" className={rating === 1 ? 'on' : ''} title="Like" aria-label="Like" aria-pressed={rating === 1} onClick={() => rate(1)}><ThumbsUp aria-hidden="true" /></button>
+        <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" aria-label="Dislike" aria-pressed={rating === -1} onClick={() => rate(-1)}><ThumbsDown aria-hidden="true" /></button>
         <button type="button" className={autoplay ? 'on' : ''} title={autoplay ? 'Autoplay on: moves to the next video when this one ends' : 'Autoplay off: videos loop'}
-          aria-pressed={autoplay} onClick={onToggleAutoplay}>⏭</button>
-        <button type="button" title={muted ? 'Unmute (m)' : 'Mute (m)'} aria-pressed={muted} onClick={onToggleMute}>{muted ? '🔇' : '🔊'}</button>
+          aria-label="Autoplay" aria-pressed={autoplay} onClick={onToggleAutoplay}><SkipForward aria-hidden="true" /></button>
+        <button type="button" title={muted ? 'Unmute (m)' : 'Mute (m)'} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={onToggleMute}>{muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</button>
       </div>
       <div className={`reel-caption${showInfo ? ' shown' : ''}`}>
         <div className="reel-text">
@@ -144,10 +145,10 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
   return (
     <div className="reel">
       <div className="reel-bar">
-        <button type="button" className="ghost" onClick={onClose}>← Back</button>
+        <button type="button" className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
         {(tag || character) && (
           <button type="button" className="ghost" title="Show all videos"
-            onClick={() => resetFilter({})}>{tag ? `#${tag}` : refmodLabel(character ?? '')} ✕</button>
+            onClick={() => resetFilter({})}>{tag ? `#${tag}` : refmodLabel(character ?? '')} <X aria-hidden="true" /></button>
         )}
       </div>
       <div className="reel-scroll" ref={box}>

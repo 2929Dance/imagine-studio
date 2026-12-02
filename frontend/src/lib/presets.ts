@@ -19,10 +19,10 @@ export const shortAspect = (a: string) => a.split(' ')[0]
 
 /** Tree-row title for a video: its generation size, or what post-processing made it. */
 export function videoLabel(p: Record<string, any>): string {
-  if (p.upscale > 1) return '🖼️ Upscaled'
-  if (p.interpolate > 1) return '🖼️ Interpolated'
+  if (p.upscale > 1) return 'Upscaled'
+  if (p.interpolate > 1) return 'Interpolated'
   const res = VIDEO_RES.find((r) => Math.abs(r.mp - p.megapixels) < 0.01)?.label ?? `${p.megapixels} MP`
-  return `▶️ ${res}${p.duration ? ` ${p.duration}s` : ''}`
+  return `${res}${p.duration ? ` ${p.duration}s` : ''}`
 }
 
 export function dimensions(aspect: string, mp: number, multiple = 32): string {

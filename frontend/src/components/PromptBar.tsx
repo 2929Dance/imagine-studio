@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Check, X } from 'lucide-react'
 import { refmodThumb, thumbUrl } from '../lib/api'
 import type { Asset, Capabilities, H3Params, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
@@ -11,7 +12,7 @@ const asOptions = (list: ModelOption[]) => list.map((o) => ({ value: o.id, label
 /** Label of the chosen option; a choice that cannot be used right now is flagged. */
 const shown = (list: ModelOption[], id?: string | null) => {
   const o = list.find((x) => x.id === id)
-  return o ? `${o.label}${o.available ? '' : ' ⚠'}` : id ?? '…'
+  return o ? `${o.label}${o.available ? '' : ' (unavailable)'}` : id ?? '…'
 }
 
 interface Props {
@@ -169,7 +170,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
         {(isVideo || isEdit) && source && (
           <div className="frame" title={isEdit ? 'Image to edit' : 'First frame (I2VA)'}>
             <img src={thumbUrl(frameId ?? source.id)} alt="first frame" />
-            {onClearSource && <button type="button" className="x" onClick={onClearSource}>✕</button>}
+            {onClearSource && <button type="button" className="x" aria-label="Clear source" onClick={onClearSource}><X aria-hidden="true" /></button>}
           </div>
         )}
         <div className="ta">
@@ -313,7 +314,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               ...caps!.refmods.map((m) => ({
                 value: m.name,
                 disabled: !names.includes(m.name) && refmods.length >= maxRefmods,
-                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{names.includes(m.name) ? '✓ ' : ''}{refmodLabel(m.name)}</span>,
+                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{names.includes(m.name) && <Check aria-hidden="true" />} {refmodLabel(m.name)}</span>,
               })),
             ]}>
             {isVideo && refmods.map((refmod) => (

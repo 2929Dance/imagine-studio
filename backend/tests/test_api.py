@@ -493,6 +493,43 @@ def test_bulk_delete_ignores_unknown_and_duplicate_ids(ctx):
     assert c.delete(f"/api/assets/{image}").status_code == 404
 
 
+def test_bulk_delete_previews_liked_descendants_and_requires_confirmation(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    video = _asset(c, kind="video", prompt="x", source_asset_id=image)
+    assert c.put(f"/api/assets/{video}/rating", json={"rating": 1}).status_code == 200
+    preview = c.post("/api/assets/delete", json={"ids": [image, video, image], "dry_run": True}).json()
+    assert preview["count"] == 2 and preview["liked_ids"] == [video]
+    denied = c.post("/api/assets/delete", json={"ids": [image]})
+    assert denied.status_code == 409
+    assert c.get(f"/api/assets/{image}").status_code == 200
+    assert c.get(f"/api/assets/{video}").status_code == 200
+    removed = c.post("/api/assets/delete", json={"ids": [image], "confirmed_liked_ids": preview["liked_ids"]})
+    assert removed.status_code == 200 and removed.json()["count"] == 2
+    assert c.get(f"/api/assets/{video}").status_code == 404
+
+
+def test_bulk_delete_rechecks_likes_and_excludes_surviving_video_children(ctx):
+    c, _, _ = ctx
+    image = _asset(c, kind="image", prompt="a cat")
+    video = _asset(c, kind="video", prompt="x", source_asset_id=image)
+    r = c.post(f"/api/assets/{video}/postprocess", json={"upscale": 2, "interpolate": 1})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    post = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])["id"]
+    assert c.put(f"/api/assets/{post}/rating", json={"rating": 1}).status_code == 200
+    preview = c.post("/api/assets/delete", json={"ids": [video], "dry_run": True}).json()
+    assert preview == {"count": 1, "liked_ids": []}
+    assert c.put(f"/api/assets/{video}/rating", json={"rating": 1}).status_code == 200
+    denied = c.post("/api/assets/delete", json={"ids": [video], "confirmed_liked_ids": preview["liked_ids"]})
+    assert denied.status_code == 409
+    assert c.get(f"/api/assets/{video}").status_code == 200
+    preview = c.post("/api/assets/delete", json={"ids": [video], "dry_run": True}).json()
+    assert preview == {"count": 1, "liked_ids": [video]}
+    assert c.post("/api/assets/delete", json={"ids": [video], "confirmed_liked_ids": preview["liked_ids"]}).status_code == 200
+    assert c.get(f"/api/assets/{post}").status_code == 200
+    assert _source(c, post) == image
+
+
 def test_result_of_a_job_whose_source_was_deleted_stays_visible(ctx):
     c, _, comfy = ctx
     image = _asset(c, kind="image", prompt="a cat")

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
 import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
 
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
 
 const label = (i: SetupItem) => {
-  if (i.status === 'present') return '✓ Installed'
+  if (i.status === 'present') return 'Installed'
   if (i.status === 'downloading') return i.total ? `${Math.floor((i.bytes / i.total) * 100)}% · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
   if (i.status === 'queued') return 'Queued'
   if (i.status === 'error') return i.error ?? 'Failed'
@@ -17,7 +18,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
     <main className="setup settings">
       <div className="settings-head">
         <h2>Settings</h2>
-        <button className="ghost" onClick={onClose}>← Back</button>
+        <button className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
       </div>
       <ModelFiles onDone={onClose} />
     </main>

@@ -14,8 +14,8 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 - **Live progress.** Jobs stream stage, progress and sampler previews over SSE; a header chip tracks the running job from any page.
 - **Single FIFO queue.** One task runs at a time. ComfyUI's dynamic unloading swaps Moss, H3 and the LLM in and out of VRAM.
 - **Post-processing.** RTX VSR upscale and RIFE frame interpolation on any video.
-- **Remix.** Every asset stores its full recipe (prompt, enhanced prompt, seed, size, LoRAs, refmods). *Remix* re-enhances the original prompt for a new variation; *Exact remix* replays the same seed and enhanced prompt.
-- **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, 👍/👎 ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel. The reel shuffles matching videos without repeats until each has appeared, then starts another cycle.
+- **Reuse recipes.** Every asset stores its full recipe (prompt, enhanced prompt, seed, size, LoRAs, refmods). *New variation* loads it with a new seed and, when enhancement is enabled, a fresh prompt; *Reuse prompt & seed* loads the saved enhanced prompt and seed. Both let you review settings before generating.
+- **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, like/dislike ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel. Bulk deletion asks for an additional confirmation when liked items, including derived items, would be deleted. The reel shuffles matching videos without repeats until each has appeared, then starts another cycle.
 - **Gallery thumbnails.** Small previews are generated on first view and cached in `backend/data/gallery_thumbnails`; originals and video posters remain unchanged.
 - **Portable metadata.** Recipes are embedded in downloaded PNG and MP4 files, including [Civitai](https://civitai.com) resource hashes so uploads link the models automatically.
 - **Responsive UI** that works down to phone widths.
@@ -106,7 +106,7 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
-H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
+H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so *Reuse prompt & seed* uses the current refmod hint if it has since changed.
 
 Typed `@character` mentions stay in their original positions in the saved prompt; for generation, recognized mentions are converted to the corresponding `<Subject N>` labels.
 Recognized mentions are highlighted in the prompt editor and focus-page prompt; hover to see the character's image when one is available.
@@ -181,6 +181,7 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `GET /api/assets`, `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file`, `/thumbnail`, `/download` | Media; `download` embeds the recipe |
 | `PUT /api/assets/{id}/rating`, `PUT /api/assets/{id}/tags` | Rate and tag |
+| `POST /api/assets/delete` | Bulk delete. `dry_run: true` returns the count and `liked_ids` affected; a delete must send those IDs in `confirmed_liked_ids`, or it returns 409 without deleting anything. |
 | `POST /api/assets/{id}/remix` | Build a new job from an asset's recipe |
 | `POST /api/assets/{id}/postprocess` | Upscale and/or interpolate a video |
 | `GET /api/reel` / `POST /api/reel` | Randomised videos, filterable by rating, tag and character. POST accepts `exclude` IDs and an `avoid_first` ID for non-repeating playlist cycles. |
@@ -220,3 +221,45 @@ If updating a checkout that previously tracked `backend/data`, back up that dire
 ## License
 
 The code in this repository is [MIT](LICENSE), except [comfy_nodes/imagine_studio](comfy_nodes/imagine_studio), a ComfyUI custom node that links against ComfyUI and is [GPL-3.0](comfy_nodes/imagine_studio/LICENSE). ComfyUI, llama.cpp and the models are separate projects that the setup scripts and the settings page download on demand. They are not included here and keep their own licenses, so check the terms of each model (for example the Civitai ones) before redistributing outputs.
+
+### Third-party software notices
+
+The following projects are used by Imagine Studio or installed by its setup scripts. Copyright and attribution are shown as stated upstream where available; the links contain the full license terms and any additional notices.
+
+| Software | Copyright / attribution | License |
+|---|---|---|
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | Comfy and contributors | [GPL-3.0](https://github.com/comfyanonymous/ComfyUI/blob/master/LICENSE) |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Copyright (c) 2023-2026 The ggml authors | [MIT](https://github.com/ggml-org/llama.cpp/blob/b12359/LICENSE) |
+| [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) | Kijai and contributors | [GPL-3.0](https://github.com/kijai/ComfyUI-KJNodes/blob/main/LICENSE) |
+| [ComfyUI-MiniMaxH3Mod](https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod) | Copyright (c) 2026 Luisa (luisacaotica) | [MIT](https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod/blob/main/LICENSE) |
+| [ComfyUI-H3RefModPicker](https://github.com/FranckyB/ComfyUI-H3RefModPicker) | Copyright (c) 2026 Luisa (luisacaotica), as stated in the upstream license | [MIT](https://github.com/FranckyB/ComfyUI-H3RefModPicker/blob/main/LICENSE) |
+| [ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes) | Copyright (c) 2026 PlagueKind | [MIT](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes/blob/main/LICENSE) |
+| [ComfyUI-Fizgig-H3-Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) | Copyright (c) 2026 Peter Neill | [MIT](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still/blob/main/LICENSE) |
+| [minimax-h3-hybrid-cond](https://github.com/kitsune123150/minimax-h3-hybrid-cond) | kitsune123150 and contributors | No license declared in the upstream repository; consult the author for usage and redistribution terms. |
+| [PyTorch](https://github.com/pytorch/pytorch) | PyTorch and Caffe2 contributors; see upstream notice | [BSD-style license](https://github.com/pytorch/pytorch/blob/main/LICENSE) |
+| [torchvision](https://github.com/pytorch/vision) | Copyright (c) Soumith Chintala 2016 | [BSD-3-Clause](https://github.com/pytorch/vision/blob/main/LICENSE) |
+| [torchaudio](https://github.com/pytorch/audio) | Copyright (c) 2017 Facebook Inc. (Soumith Chintala) | [BSD-2-Clause](https://github.com/pytorch/audio/blob/main/LICENSE) |
+
+#### Application libraries and tools
+
+| Software | Copyright / attribution | License |
+|---|---|---|
+| [React and React DOM](https://github.com/facebook/react) | Copyright (c) Meta Platforms, Inc. and affiliates | [MIT](https://github.com/facebook/react/blob/main/LICENSE) |
+| [Lucide](https://github.com/lucide-icons/lucide) | Copyright (c) Lucide Icons and Contributors; some icons are derived from Feather, copyright (c) 2013-present Cole Bemis | [ISC, with MIT for Feather-derived icons](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
+| [Vite](https://github.com/vitejs/vite) | Copyright (c) 2019-present, VoidZero Inc. and Vite contributors | [MIT](https://github.com/vitejs/vite/blob/main/LICENSE) |
+| [Vite React plugin](https://github.com/vitejs/vite-plugin-react) | Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors | [MIT](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/LICENSE) |
+| [TypeScript](https://github.com/microsoft/TypeScript) | Microsoft and contributors | [Apache-2.0](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt) |
+| [Oxlint](https://github.com/oxc-project/oxc) | Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen | [MIT](https://github.com/oxc-project/oxc/blob/main/LICENSE) |
+| [FastAPI](https://github.com/fastapi/fastapi) | Copyright (c) 2018 Sebastián Ramírez | [MIT](https://github.com/fastapi/fastapi/blob/master/LICENSE) |
+| [aiosqlite](https://github.com/omnilib/aiosqlite) | Copyright (c) 2022 Amethyst Reese | [MIT](https://github.com/omnilib/aiosqlite/blob/main/LICENSE) |
+| [PyAV](https://github.com/PyAV-Org/PyAV) | Copyright retained by original committers | [BSD-3-Clause](https://github.com/PyAV-Org/PyAV/blob/main/LICENSE.txt) |
+| [HTTPX](https://github.com/encode/httpx) | Copyright (c) 2019 Encode OSS Ltd | [BSD-3-Clause](https://github.com/encode/httpx/blob/master/LICENSE.md) |
+| [Pillow](https://github.com/python-pillow/Pillow) | Copyright (c) 1997-2011 Secret Labs AB; 1995-2011 Fredrik Lundh and contributors; 2010 Jeffrey 'Alex' Clark and contributors | [MIT-CMU](https://github.com/python-pillow/Pillow/blob/main/LICENSE) |
+| [pydantic-settings](https://github.com/pydantic/pydantic-settings) | Copyright (c) 2022 Samuel Colvin and other contributors | [MIT](https://github.com/pydantic/pydantic-settings/blob/main/LICENSE) |
+| [PyYAML](https://github.com/yaml/pyyaml) | Copyright (c) 2017-2021 Ingy döt Net; 2006-2016 Kirill Simonov | [MIT](https://github.com/yaml/pyyaml/blob/main/LICENSE) |
+| [sse-starlette](https://github.com/sysid/sse-starlette) | Copyright (c) 2020 sysid | [BSD-3-Clause](https://github.com/sysid/sse-starlette/blob/main/LICENSE) |
+| [Uvicorn](https://github.com/Kludex/uvicorn) | Copyright (c) 2017-present Encode OSS Ltd | [BSD-3-Clause](https://github.com/Kludex/uvicorn/blob/main/LICENSE.md) |
+| [websockets](https://github.com/python-websockets/websockets) | Copyright (c) Aymeric Augustin and contributors | [BSD-3-Clause](https://github.com/python-websockets/websockets/blob/main/LICENSE) |
+| [uv](https://github.com/astral-sh/uv) | Copyright (c) 2025 Astral Software Inc. | [MIT](https://github.com/astral-sh/uv/blob/main/LICENSE-MIT) or [Apache-2.0](https://github.com/astral-sh/uv/blob/main/LICENSE-APACHE) |
+
+This is not an exhaustive list of transitive dependencies or model licenses. Check the installed packages, their bundled notices, and each model's own terms, including any [FFmpeg licensing](https://ffmpeg.org/legal.html) applicable to the PyAV build.

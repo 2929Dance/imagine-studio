@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Sparkles, X } from 'lucide-react'
 import { api } from '../lib/api'
 
 /** Chips for an asset's tags, with free-text add (suggesting existing tags) and LLM auto-tagging. */
@@ -51,14 +52,14 @@ export function TagEditor({ id, initial, onChanged, onPick }: { id: string; init
           {onPick
             ? <button type="button" className="tag-name" title={`Show everything tagged ${t}`} onClick={() => onPick(t)}>{t}</button>
             : t}
-          <button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}>×</button>
+          <button type="button" aria-label={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}><X aria-hidden="true" /></button>
         </span>
       ))}
       <input list={`tags-${id}`} value={text} placeholder="+ tag" onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} onBlur={add} />
       <datalist id={`tags-${id}`}>{known.filter((k) => !tags.includes(k)).map((k) => <option key={k} value={k} />)}</datalist>
       <button type="button" className="ghost" disabled={busy} onClick={auto} title="Let the LLM pick from the existing tags based on the prompt">
-        {busy ? 'Tagging…' : '✨ Auto-tag'}
+        {busy ? 'Tagging…' : <><Sparkles aria-hidden="true" /> Auto-tag</>}
       </button>
       {note && <small className="hint">{note}</small>}
     </div>

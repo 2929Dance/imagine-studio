@@ -1,4 +1,5 @@
 import { api, thumbUrl } from '../lib/api'
+import { Square } from 'lucide-react'
 import type { Capabilities, Job } from '../lib/api'
 import { useJobLive } from '../hooks/useJobLive'
 import { jobPrompt } from '../lib/presets'
@@ -33,7 +34,7 @@ export function JobCard({ job, onFinished, frameId, part = 'all', caps }: {
             <div className="job-head"><span className="kind">{job.request.kind}</span><span className="stage">{label}</span></div>
             <div className="bar striped"><div style={{ width: `${Math.round(live.progress * 100)}%` }} /></div>
             <div className="actions">
-              <button className="danger" onClick={() => api.cancel(job.id).catch(() => {})}>⏹️ Cancel</button>
+              <button className="danger" onClick={() => api.cancel(job.id).catch(() => {})}><Square aria-hidden="true" /> Cancel</button>
             </div>
           </div>
         )}

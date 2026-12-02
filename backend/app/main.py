@@ -402,12 +402,15 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     @app.post("/api/assets/delete", response_model=DeleteResult)
     async def delete_assets(body: DeleteBody, request: Request):
-        """Bulk delete; derived assets go too. dry_run only reports how many would be removed."""
+        """Preview or delete the selected assets and their affected descendants."""
         db = deps(request).db
         plan = await plan_delete(db, body.ids)
+        liked_ids = [asset.id for asset in plan.doomed if asset.rating == 1]
         if not body.dry_run:
+            if set(liked_ids) - set(body.confirmed_liked_ids):
+                raise HTTPException(409, "The deletion includes liked items that have not been confirmed. Review the selection and try again.")
             await _remove(db, plan)
-        return DeleteResult(count=len(plan.doomed))
+        return DeleteResult(count=len(plan.doomed), liked_ids=liked_ids)
 
     @app.post("/api/assets/{asset_id}/remix", response_model=JobCreate)
     async def remix(asset_id: str, request: Request, reuse_prompt: bool = False):
