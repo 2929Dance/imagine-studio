@@ -112,7 +112,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const buildReq = (): JobCreate => {
     const selected = refmods.map((r) => ({ ...r, ...(isNewImage ? { strength: 1 } : {}),
       ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}) }))
-    return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, h3: { ...req.h3, refmods: selected } }
+    return { ...req, h3: { ...req.h3, refmods: selected } }
   }
 
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
@@ -244,13 +244,16 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
         {(caps?.refmods.length ?? 0) > 0 && (
           <Menu label="Character" value={refmods.length ? null : ''}
             display={refmods.length ? refmods.map((r) => refmodLabel(r.name)).join(', ') : 'None'}
-            onChange={(name) => setReq({
-              ...req,
-              prompt: mentions?.refmods.length ? mentions.prompt : req.prompt,
-              h3: { ...req.h3, refmods: !name ? [] : names.includes(name)
-                ? refmods.filter((r) => r.name !== name)
-                : [...refmods, { name, strength: 1, ...(!isVideo ? { copies: choices.ref_copies ?? 1 } : {}) }] },
-            })}
+            onChange={(name) => {
+              const removed = !name ? names : names.includes(name) ? [name] : []
+              setReq({
+                ...req,
+                prompt: removed.length ? extractMentions(req.prompt, removed).prompt : req.prompt,
+                h3: { ...req.h3, refmods: !name ? [] : names.includes(name)
+                  ? refmods.filter((r) => r.name !== name)
+                  : [...refmods, { name, strength: 1, ...(!isVideo ? { copies: choices.ref_copies ?? 1 } : {}) }] },
+              })
+            }}
             options={[
               { value: '', label: 'None' },
               ...caps!.refmods.map((m) => ({

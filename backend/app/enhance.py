@@ -85,6 +85,21 @@ def refmod_label(name: str) -> str:
     return re.sub(r"_?refmod$", "", name, flags=re.IGNORECASE) or name
 
 
+def replace_refmod_mentions(prompt: str, refmods: list[RefmodRef]) -> str:
+    subjects = {}
+    for i, ref in enumerate(refmods, 1):
+        subjects.setdefault(refmod_label(ref.name).lower(), f"<Subject {i}>")
+    return re.sub(r"(^|\s)@([\w-]+)", lambda m: m.group(1) + subjects.get(m.group(2).lower(), "@" + m.group(2)),
+                  prompt, flags=re.ASCII)
+
+
+def prompt_with_mentions(prompt: str, refmods: list[RefmodRef]) -> str:
+    if replace_refmod_mentions(prompt, refmods) != prompt:
+        return prompt
+    tags = " ".join(f"@{refmod_label(r.name)}" for r in refmods)
+    return f"{tags} {prompt}".strip() if tags else prompt
+
+
 def refmod_hints(directory: Path, refmods: list[RefmodRef]) -> dict[str, str]:
     """Read the descriptions used by the ComfyUI refmod loader without loading tensors."""
     hints = {}

@@ -5,7 +5,6 @@ import base64
 import json
 import logging
 import mimetypes
-import re
 import shutil
 import tempfile
 import uuid
@@ -22,6 +21,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.background import BackgroundTask
 
 from . import metadata as md
+from . import enhance as en
 from . import workflows as wf
 from .comfy import ComfyClient
 from .config import Settings
@@ -419,10 +419,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         refs = [RefmodRef(**r) for r in p.get("refmods", [])]
         if ref:
             refs = [RefmodRef(name=ref, copies=p.get("ref_copies", 1))]
-        names = [r.name for r in refs]
-        if names:  # refmods were typed as @mentions; put them back so the prompt reads as written
-            tags = " ".join(f"@{re.sub(r'_?refmod$', '', n, flags=re.I)}" for n in names)
-            prompt = f"{tags} {prompt}".strip()
+        prompt = en.prompt_with_mentions(prompt, refs)
         req = JobCreate(
             kind=JobKind.edit if is_edit and not ref else m.kind, prompt=prompt, enhance=m.enhance_enabled, parent_id=m.id,
             llm_temperature=(m.llm or {}).get("temperature"),

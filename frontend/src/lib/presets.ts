@@ -87,8 +87,9 @@ export const newest = (n: AssetNode): AssetNode =>
 
 export const refmodLabel = (name: string) => name.replace(/_?refmod$/i, '')
 
-/** Prompt as the user typed it: refmods are submitted as @mentions but stored separately. */
+/** Preserve typed mentions; show selected characters for prompts without mentions. */
 export function promptWithMentions(prompt: string, refmods?: { name: string }[]): string {
+  if (extractMentions(prompt, (refmods ?? []).map((r) => r.name)).refmods.length) return prompt
   const tags = (refmods ?? []).map((r) => `@${refmodLabel(r.name)}`).join(' ')
   return tags ? `${tags} ${prompt}` : prompt
 }

@@ -313,6 +313,7 @@ class Worker:
         s, req = self.d.settings, job.request
         is_video = req.kind is JobKind.video
         mode = H3Mode.I2VA if first_frame else H3Mode.T2VA
+        prompt = en.replace_refmod_mentions(req.prompt, req.h3.refmods)
         sys_hash, attempts = None, 0
 
         job.stage = Stage.enhancing
@@ -320,12 +321,12 @@ class Worker:
         t = time.monotonic()
         if req.reuse_enhanced_prompt:
             r.enhanced_prompt = req.reuse_enhanced_prompt
-        elif not req.prompt.strip() and req.kind is not JobKind.edit and not (req.enhance and source_prompt):
+        elif not prompt.strip() and req.kind is not JobKind.edit and not (req.enhance and source_prompt):
             # empty prompt without enhancement: the source image's prompt is passed through when context was asked for
             text = source_prompt or ""
             r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
         elif req.enhance and req.kind is not JobKind.edit:
-            request = req.prompt.strip() or (source_prompt or "")
+            request = prompt.strip() or (source_prompt or "")
             hints = en.refmod_hints(s.refmod_dir, req.h3.refmods) if s.h3_refmod_hints and req.h3.refmods else {}
             if is_video:
                 user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt, hints)
@@ -345,7 +346,7 @@ class Worker:
             r.enhanced_prompt, r.enhance_attempts, r.llm_seed, sys_hash = res.prompt, res.attempts, res.seed, res.system_hash
             attempts = res.attempts
         else:
-            r.enhanced_prompt = req.prompt
+            r.enhanced_prompt = prompt
         timings = {"enhance_s": round(time.monotonic() - t, 2)}
         self._emit(job, "enhance.done", {"render": r.index, "prompt": r.enhanced_prompt})
         self._progress(job, r, 0.0, ENHANCE_SHARE, (r.index + 1) / n)

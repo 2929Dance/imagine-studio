@@ -1029,6 +1029,59 @@ def test_multiple_refmods_end_to_end(ctx):
     assert result["status"] == "done" and w.H_PROMPT_WITH_HINT not in comfy.graphs[-1]
 
 
+def test_typed_refmod_mentions_preserve_prompt_and_relationships(ctx):
+    c, llm, comfy = ctx
+    directory = c.app.state.deps.settings.refmod_dir
+    for name in ("mio", "runa"):
+        write_refmod(directory / f"{name}_refMod.safetensors", {
+            "kind": "video", "concept_type": "identity", "description": name,
+        })
+    refs = [{"name": "runa_refMod"}, {"name": "mio_refMod"}]
+    original = "@mio and @runa are talking to @unknown."
+    normalized = "<Subject 2> and <Subject 1> are talking to @unknown."
+    request = {"kind": "image", "prompt": original, "h3": {"refmods": refs}}
+    job = c.post("/api/jobs", json=request).json()
+    assert job["request"]["prompt"] == original
+    result = wait(c, job["id"])
+    assert result["status"] == "done", result
+    assert f"User request: {normalized}" in llm.calls[-1][0]
+    asset = c.get("/api/assets").json()[0]
+    assert asset["user_prompt"] == original
+    for exact in (False, True):
+        remix = c.post(f"/api/assets/{asset['id']}/remix", params={"reuse_prompt": exact}).json()
+        assert remix["prompt"] == original
+        assert [r["name"] for r in remix["h3"]["refmods"]] == ["runa_refMod", "mio_refMod"]
+        assert bool(remix["reuse_enhanced_prompt"]) == exact
+        replay = wait(c, c.post("/api/jobs", json=remix).json()["id"])
+        assert replay["status"] == "done", replay
+        if exact:
+            assert comfy.graphs[-1][w.H_PROMPT]["inputs"]["value"] == asset["enhanced_prompt"]
+        else:
+            assert f"User request: {normalized}" in llm.calls[-1][0]
+
+    video = {**request, "kind": "video", "enhance": False}
+    result = wait(c, c.post("/api/jobs", json=video).json()["id"])
+    assert result["status"] == "done", result
+    assert comfy.graphs[-1][w.H_PROMPT]["inputs"]["value"] == normalized
+    edit = {**request, "kind": "edit", "source_asset_id": asset["id"]}
+    result = wait(c, c.post("/api/jobs", json=edit).json()["id"])
+    assert result["status"] == "done", result
+    assert comfy.graphs[-1][w.H_PROMPT]["inputs"]["value"] == f"<Picture 1> and {normalized}"
+    assert c.get("/api/assets").json()[0]["user_prompt"] == original
+
+
+def test_refmod_mention_matching():
+    from app.enhance import prompt_with_mentions, replace_refmod_mentions
+    from app.schemas import RefmodRef
+
+    refs = [RefmodRef(name="mio_refMod"), RefmodRef(name="runa_refMod")]
+    prompt = "@MIO, @runa and @mio see email@runa and @unknown"
+    assert replace_refmod_mentions(prompt, refs) == (
+        "<Subject 1>, <Subject 2> and <Subject 1> see email@runa and @unknown")
+    assert prompt_with_mentions(prompt, refs) == prompt
+    assert prompt_with_mentions("talking", refs) == "@mio @runa talking"
+
+
 def test_refmod_hint_metadata_formats_and_errors(tmp_path):
     from app.enhance import refmod_hints
     from app.schemas import RefmodRef

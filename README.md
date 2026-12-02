@@ -106,6 +106,8 @@ The backend adapts to what is installed: it uses Moody Moss Mix when present (el
 
 H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
 
+Typed `@character` mentions stay in their original positions in the saved prompt; for generation, recognized mentions are converted to the corresponding `<Subject N>` labels.
+
 The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain non-ASCII text. If you start ComfyUI yourself, use Python's `-X utf8` option. A selected refmod that fails to load causes the job to fail instead of silently rendering without it.
 
 **Choosing models.** For text-to-image, use **Image model** to select MOSS Image (quality, default) or H3 Still (fast). Toggle characters in **Character** or type `@character` mentions; reference images use H3 Still automatically. Edits also use H3 Still, with the source as `<Picture 1>`. Each character has its own video strength (0–1) or image/edit **Copies** slider, injecting it up to four times for a tighter face at additional VRAM and time cost. Edits retain the source's aspect ratio; H3 Still works best at around 2.5–3 MP. H3 Still needs [Fizgig H3 Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) and the H3 VAEs; it unloads Moss and loads H3, like a video.
