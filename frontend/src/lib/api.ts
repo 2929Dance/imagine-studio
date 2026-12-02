@@ -1,11 +1,11 @@
 export type Kind = 'image' | 'video' | 'edit'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
-export interface RefmodRef { name: string; strength: number }
+export interface RefmodRef { name: string; strength: number; copies?: number }
 export interface ImageParams {
   aspect_ratio: string; megapixels: number; seed: number | null
   edit_model?: string | null; ref_model?: string | null
-  ref_strength?: number | null; ref_fidelity?: number | null
+  ref_strength?: number | null; ref_fidelity?: number | null; ref_copies?: number | null
 }
 export interface VideoParams extends ImageParams {
   duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]

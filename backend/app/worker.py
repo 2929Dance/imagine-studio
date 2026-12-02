@@ -462,7 +462,7 @@ class Worker:
             v = req.video
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels,
-                                  refmods=[RefmodRef(name=req.reference_refmod, strength=1.0)], steps=v.steps,
+                                  refmods=[RefmodRef(name=req.reference_refmod, strength=1.0, copies=req.image.ref_copies or 1)], steps=v.steps,
                                   loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["h3_still"]:  # an edit by H3: the source is <Picture 1>
             v = req.video
@@ -600,6 +600,8 @@ class Worker:
                     params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
                     if not req.reference_refmod:  # an edit can carry refmods of its own
                         params["refmods"] = [x.model_dump() for x in req.video.refmods]
+                    elif req.image.ref_copies:
+                        params["ref_copies"] = req.image.ref_copies
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod
             meta = AssetMeta(

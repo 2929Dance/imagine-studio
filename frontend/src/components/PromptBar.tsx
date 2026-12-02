@@ -67,12 +67,15 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
   const snapref = hasRef && refModel === 'snapref'
   const h3still = (hasRef && refModel === 'h3still') || h3Edit  // H3 renders the image, so it takes H3's checkpoint and sampler
+  // how many times the refmod is injected: an edit carries it on its refmod, a new image with a character on the image params
+  const refCopies = (h3Edit ? req.video.refmods[0]?.copies : req.image.ref_copies) ?? choices.ref_copies ?? 1
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
       : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null },
           ...(editModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) }
       : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null,
-          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}) },
+          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}),
+          ...(refModel === 'h3still' ? { ref_copies: refCopies } : {}) },
           ...(refModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) } : r
 
   const taRef = useRef<HTMLTextAreaElement>(null)
@@ -118,7 +121,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
     const clean = req.reference_refmod ? { ...req, reference_refmod: null } : req
     if (!mentions?.refmods.length) return h3Edit && clean.video.refmods.length ? { ...clean, video: { ...clean.video, refmods: [] } } : clean
     const names = mentions.refmods.slice(0, caps?.max_refmods ?? 1)
-    const refmods = names.map((name) => req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
+    const refmods = names.map((name) => ({ ...(req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 }),
+      ...(h3Edit ? { copies: refCopies } : {}) }))
     return { ...clean, prompt: mentions.prompt, video: { ...clean.video, refmods } }
   }
 
@@ -327,6 +331,20 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                     </label>
                   </Menu>
                 </>
+              )}
+              {h3still && (
+                <Menu label="Copies" display={refCopies} value={refCopies} onChange={() => {}} options={[]}>
+                  <label className="strength solo" title="How many times the character is injected. More copies hold the face tighter (2–3 is the sweet spot) but cost time and VRAM. Strength itself tops out at 1">
+                    {refCopies}
+                    <input type="range" min={1} max={4} step={1} value={refCopies}
+                      onChange={(e) => {
+                        const v = +e.target.value
+                        remember({ ref_copies: v })
+                        if (h3Edit) setH3({ refmods: req.video.refmods.map((r) => ({ ...r, copies: v })) })
+                        else setParams({ ref_copies: v })
+                      }} />
+                  </label>
+                </Menu>
               )}
             </div>
           )}

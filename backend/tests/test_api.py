@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 from pathlib import Path
 
@@ -484,13 +485,17 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 
         (models / "refmods").mkdir(exist_ok=True)
         (models / "refmods" / "mio_refMod.safetensors").touch()
-        withmod = {**edit, "image": {"edit_model": "h3still"}, "video": {"model": "motiontie", "refmods": [{"name": "mio_refMod", "strength": 0.8}]}}
+        withmod = {**edit, "image": {"edit_model": "h3still"},
+                   "video": {"model": "motiontie", "refmods": [{"name": "mio_refMod", "strength": 0.8, "copies": 3}]}}
         assert c.post("/api/jobs", json={**withmod, "video": {"refmods": [{"name": "nope"}]}}).status_code == 422
+        assert c.post("/api/jobs", json={**withmod, "video": {"refmods": [{"name": "mio_refMod", "copies": 5}]}}).status_code == 422
         assert wait(c, c.post("/api/jobs", json=withmod).json()["id"])["status"] == "done"
         g = comfy.graphs[-1]
+        stack = {e["mod"]: e for e in json.loads(g["5647"]["inputs"]["stack_data"])}
+        assert stack["mio_refMod"]["copies"] == 3 and g["5646"]["inputs"]["use_audio"] is False  # a still has no audio to carry
         assert g["5646"]["inputs"]["conditioning"] == ["5645", 0] and g["5645"]["class_type"] == "MiniMaxH3ReferenceToVideo"
         made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
-        assert made["params"]["refmods"] == [{"name": "mio_refMod", "strength": 0.8}] and "mio" in made["tags"]
+        assert made["params"]["refmods"] == [{"name": "mio_refMod", "strength": 0.8, "copies": 3}] and "mio" in made["tags"]
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
         assert remix["video"]["refmods"][0]["name"] == "mio_refMod" and remix["prompt"].startswith("@mio")
 
@@ -623,6 +628,13 @@ def test_character_reference_models(tmp_path, monkeypatch):
         assert made["kind"] == "image" and made["params"]["edit_model"] == "h3still" and made["params"]["h3_model"] == "motiontie"
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
         assert remix["image"]["ref_model"] == "h3still" and remix["video"]["model"] == "motiontie"
+        tight = {**still, "image": {"ref_model": "h3still", "ref_copies": 3}}
+        assert c.post("/api/jobs", json={**still, "image": {"ref_model": "h3still", "ref_copies": 9}}).status_code == 422
+        assert wait(c, c.post("/api/jobs", json=tight).json()["id"])["status"] == "done"
+        stack = {e["mod"]: e for e in json.loads(comfy.graphs[-1]["5647"]["inputs"]["stack_data"])}
+        assert stack["mio_refMod"]["copies"] == 3  # the default is one copy
+        made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+        assert c.post(f"/api/assets/{made['id']}/remix").json()["image"]["ref_copies"] == 3
 
         c.app.state.deps.settings.ref_model = "snapref"  # IMAGINE_REF_MODEL: the default for requests that do not choose
         wait(c, c.post("/api/jobs", json=ref).json()["id"])

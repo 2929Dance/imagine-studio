@@ -239,7 +239,7 @@ def build_h3(
             if entry is None:
                 entry = {"mod": r.name, "copies": 1, "components": "All"}
                 stack.append(entry)
-            entry.update(on=True, str=r.strength, vstr=r.strength, astr=r.strength)
+            entry.update(on=True, str=r.strength, vstr=r.strength, astr=r.strength, copies=r.copies)
         g[H_REFMOD_LOADER]["inputs"]["stack_data"] = json.dumps(stack)
     else:  # no refmod: rewire around the apply node and drop it
         g[H_EVICT]["inputs"]["conditioning"] = [H_COND, 0]
@@ -259,6 +259,8 @@ def build_h3_still(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megap
                  first_frame=None, refmods=refmods, **kw)
     for nid in (H_SAVE_VIDEO, H_SAVE_POSTER, "5643", "5596", "5648", "5497"):  # video / poster / audio outputs
         del g[nid]
+    if H_REFMOD_APPLY in g:
+        g[H_REFMOD_APPLY]["inputs"]["use_audio"] = False  # a still has no soundtrack to carry the refmod's voice
     g[STILL_LATENT] = {"class_type": "FizgigH3StillLatent", "inputs": {
         "width": [H_RES, 0], "height": [H_RES, 1], "batch_size": 1}}
     g[H_SAMPLER_ADVANCED]["inputs"]["latent_image"] = [STILL_LATENT, 0]

@@ -417,7 +417,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             # an edit remix keeps the edit model it was made with (a reference character always uses charref)
             req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None,
                                     ref_model=p.get("edit_model") if ref else None,
-                                    ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None)
+                                    ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None,
+                                    ref_copies=p.get("ref_copies") if ref else None)
             if p.get("h3_model"):  # H3 Still: the checkpoint and sampler that rendered it
                 req.video = VideoParams(model=p["h3_model"], sampler=p.get("h3_sampler"), steps=p.get("steps", 8),
                                         refmods=[RefmodRef(**r) for r in p.get("refmods", [])])

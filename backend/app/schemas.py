@@ -49,6 +49,7 @@ class H3Mode(StrEnum):
 class RefmodRef(BaseModel):
     name: str  # file stem, e.g. "mio_refMod"
     strength: float = Field(1.0, ge=0, le=2)
+    copies: int = Field(1, ge=1, le=4)  # the refmod is injected this many times: a tighter identity lock, at the cost of time and VRAM
 
 
 class ImageParams(BaseModel):
@@ -59,6 +60,7 @@ class ImageParams(BaseModel):
     ref_model: str | None = None  # images with a reference character: a key of workflows.REF_MODELS; None = the server default
     ref_strength: float | None = Field(None, ge=0, le=2)  # SnapRef: how strongly the icon is read (1 = as trained); None = 1
     ref_fidelity: float | None = Field(None, ge=0, le=1)  # SnapRef: 1 keeps every detail of the icon, lower gives the prompt room; None = 1
+    ref_copies: int | None = Field(None, ge=1, le=4)  # H3 Still: how many copies of the refmod are injected (more = tighter identity); None = 1
 
 
 class VideoParams(BaseModel):
