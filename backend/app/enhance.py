@@ -88,7 +88,8 @@ def h3_user_message(prompt: str, mode: H3Mode, duration: float, refmods: list[Re
         subjects = "; ".join(f"<Subject {i}> is the reference character '{refmod_label(r.name)}'" for i, r in enumerate(refmods, 1))
         lines.append(f"Reference characters: {subjects}")
     if source_prompt:
-        lines.append(f"The first-frame image was generated from this description; stay consistent with it: {source_prompt}")
+        lines.append("The first-frame image was generated from this description (any edits applied to it afterwards are listed in "
+                     f"order); stay consistent with the result: {source_prompt}")
     return "\n".join(lines) + f"\n\nUser request: {prompt}"
 
 

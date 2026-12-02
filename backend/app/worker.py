@@ -30,6 +30,7 @@ SAMPLER_NODES = {"18:7", "5504", wf.E_SAMPLER}  # Moss KSampler, H3 SamplerCusto
 ENHANCE_SHARE, SAMPLE_SHARE = 0.1, 0.8
 H3_FPS = 24
 OUTPUT_KEYS = ("images", "videos", "gifs", "video")
+MAX_CONTEXT_EDITS = 6  # how many of the latest edits of an image are passed along as context
 
 
 class _Cancelled(Exception):
@@ -270,7 +271,7 @@ class Worker:
             data = (self.d.settings.media_dir / frame).read_bytes()
             first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
             if req.use_source_context:
-                source_prompt = frame_src.enhanced_prompt if frame_src.kind is not JobKind.video else src.user_prompt
+                source_prompt = await self._context_prompt(frame_src) if frame_src.kind is not JobKind.video else src.user_prompt
         elif req.reference_refmod:
             data = (self.d.settings.refmod_dir / f"{req.reference_refmod}.png").read_bytes()
             first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
@@ -281,6 +282,23 @@ class Worker:
             self._check_cancel(job)
             enhanced.append(await self._enhance(job, r, n, first_frame, source_prompt))
         return {"first_frame": first_frame, "anchor_id": anchor_id, "enhanced": enhanced}
+
+    async def _context_prompt(self, image) -> str:
+        """What the first-frame image shows, for the LLM: the prompt of the image it was edited from, then the edits made to
+        it in order. The LLM merges them itself (later edits win) as part of the enhancement, so no extra pass is needed;
+        only the last few edits are kept because the small model copes badly with a long context."""
+        edits: list[str] = []
+        node = image
+        while node.source_asset_id and node.params.get("op") == "edit" and len(edits) < MAX_CONTEXT_EDITS:
+            parent = await self.d.db.get_asset(node.source_asset_id)
+            if parent is None or parent.kind is JobKind.video:
+                break
+            edits.append(node.enhanced_prompt)
+            node = parent
+        if not edits:
+            return image.enhanced_prompt
+        steps = "\n".join(f"{i}. {text}" for i, text in enumerate(reversed(edits), 1))
+        return f"{node.enhanced_prompt}\n\nThen edited, in this order (later edits override earlier details):\n{steps}"
 
     def _progress(self, job: Job, r: Render, base: float, share: float, frac: float, **extra) -> None:
         job.progress = base + share * frac

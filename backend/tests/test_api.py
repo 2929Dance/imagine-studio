@@ -774,6 +774,26 @@ def test_cancel_finished_conflicts_and_delete(ctx):
     assert c.get(f"/api/assets/{aid}").status_code == 404
 
 
+def test_video_context_carries_the_series_of_edits(ctx):
+    c, llm, comfy = ctx
+    loras = c.app.state.deps.settings.loras_dir
+    loras.mkdir(parents=True)
+    (loras / w.EDIT_MODELS["hq"]["lora"]).touch()
+    wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
+    base = c.get("/api/assets").json()[0]
+    prev = base
+    for text in ("make it red", "add a hat"):
+        wait(c, c.post("/api/jobs", json={"kind": "edit", "prompt": text, "source_asset_id": prev["id"]}).json()["id"])
+        prev = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "", "enhance": False, "source_asset_id": prev["id"], "use_source_context": True})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    video = [a for a in c.get("/api/assets").json() if a["kind"] == "video"][0]["enhanced_prompt"]
+    assert base["enhanced_prompt"] in video and video.index("1. make it red") < video.index("2. add a hat")
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "", "enhance": False, "source_asset_id": base["id"], "use_source_context": True})
+    wait(c, r.json()["id"])
+    assert "edited" not in [a for a in c.get("/api/assets").json() if a["kind"] == "video"][0]["enhanced_prompt"]  # an unedited image adds nothing
+
+
 def test_edit_job(ctx):
     c, llm, comfy = ctx
     assert c.post("/api/jobs", json={"kind": "edit", "prompt": "make it red"}).status_code == 422  # needs a source
