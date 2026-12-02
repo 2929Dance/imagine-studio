@@ -365,9 +365,17 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         unet.parent.mkdir(parents=True)
         unet.touch()
         r = c.post("/api/jobs", json=body)
+        assert r.status_code == 422 and w.MT_VAES["video"] in r.text  # the checkpoint is there, its VAEs are not
+        vae = tmp_path / "models" / "vae"
+        vae.mkdir()
+        for name in w.MT_VAES.values():
+            (vae / name).touch()
+        r = c.post("/api/jobs", json=body)
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
-        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == unet.name
+        g = comfy.graphs[-1]
+        assert g["5509"]["inputs"]["unet_name"] == unet.name
+        assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.MT_VAES["video"], w.MT_VAES["audio"])
         video = c.get("/api/assets").json()[0]
         assert video["params"]["h3_model"] == "motiontie"
         # a post-processed copy stays tagged with its source's checkpoint
@@ -399,14 +407,23 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 
         unet.parent.mkdir(parents=True)
         unet.touch()
+        caps = c.get("/api/capabilities").json()
+        assert not caps["h3_models"][1]["available"] and "minimax_h3_video_vae_mt" in caps["h3_models"][1]["reason"]  # the VAEs are missing too
+        vae = models / "vae"
+        vae.mkdir()
+        for name in w.MT_VAES.values():
+            (vae / name).touch()
         assert c.get("/api/capabilities").json()["h3_models"][1]["available"]  # picked up without a restart
         silk = unet.with_name(w.H3_MODELS["silktie"]["unet"])
         r = c.post("/api/jobs", json={**video, "video": {"model": "silktie"}})
         assert r.status_code == 422 and "silktie" in r.text  # only MotionTie was installed
         silk.touch()
         wait(c, c.post("/api/jobs", json={**video, "video": {"model": "silktie"}}).json()["id"])
-        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == silk.name
+        g = comfy.graphs[-1]
+        assert g["5509"]["inputs"]["unet_name"] == silk.name and g["5489"]["inputs"]["vae_name"] == w.MT_VAES["video"]
         assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "silktie"
+        wait(c, c.post("/api/jobs", json=video).json()["id"])  # the default keeps the workflow's own VAEs
+        assert comfy.graphs[-1]["5489"]["inputs"]["vae_name"] == "minimax_h3_sol_vae_int8_convrot.safetensors"
         r = c.post("/api/jobs", json={**video, "video": {"model": "motiontie"}})
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"

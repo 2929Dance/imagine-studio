@@ -19,6 +19,7 @@ H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
 H_UNET = "5509"
+H_VAE_VIDEO, H_VAE_AUDIO = "5489", "5490"
 H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
 # H3 sampler/scheduler pairs selectable with Settings.h3_sampler. beta57 is added to ComfyUI by comfy_nodes/imagine_studio.
 H3_SAMPLERS = {
@@ -26,15 +27,17 @@ H3_SAMPLERS = {
     "lcm_beta57": dict(sampler="lcm", scheduler="beta57", label="LCM / beta57",
                        note="The pair MotionTie recommends: bigger early steps, finer ones near the end."),
 }
-# H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own) and
-# whether the LoRA stack is applied. MotionTie is a turbo-merged model, so it runs without the LoRAs.
+# H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own), whether the
+# LoRA stack is applied, and the VAEs (files in models/vae; None = the workflow's own). MotionTie and SilkTie are turbo-merged, so they
+# run without the LoRAs, and they come with their own "mt" video and audio VAEs.
+MT_VAES = dict(video="minimax_h3_video_vae_mt_fp16.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
 H3_MODELS = {
-    "default": dict(unet=None, loras=True, label="MiniMax H3 + LoRAs",
+    "default": dict(unet=None, loras=True, vae=None, label="MiniMax H3 + LoRAs",
                     note="The fused ref-delta checkpoint with the turbo LoRA stack."),
-    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, label="MotionTie",
+    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, vae=MT_VAES, label="MotionTie",
                       note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57.",
                       resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]),
-    "silktie": dict(unet="silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors", loras=False, label="SilkTie",
+    "silktie": dict(unet="silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors", loras=False, vae=MT_VAES, label="SilkTie",
                     note="Another turbo-merged checkpoint that needs no LoRAs.",
                     resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]),
 }
@@ -150,6 +153,9 @@ def build_h3(
     g[H_SCHEDULER]["inputs"]["scheduler"] = H3_SAMPLERS[sampler]["scheduler"]
     if spec["unet"]:
         g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
+    if spec["vae"]:
+        g[H_VAE_VIDEO]["inputs"]["vae_name"] = spec["vae"]["video"]
+        g[H_VAE_AUDIO]["inputs"]["vae_name"] = spec["vae"]["audio"]
     chain = (H_LORAS if loras is None else loras) if spec["loras"] else []
     prev = H_UNET
     for k, (name, strength, _) in enumerate(chain):

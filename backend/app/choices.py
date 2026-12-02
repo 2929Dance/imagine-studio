@@ -9,14 +9,15 @@ from .schemas import ModelOption
 CATALOGS = {"h3_model": wf.H3_MODELS, "h3_sampler": wf.H3_SAMPLERS, "edit_model": wf.EDIT_MODELS}
 
 
-def _file(settings: Settings, field: str, key: str):
-    """The file that has to exist for a model choice to be usable (None: nothing to check)."""
+def _files(settings: Settings, field: str, key: str) -> list:
+    """The files that have to exist for a model choice to be usable."""
     spec = CATALOGS[field][key]
     if field == "h3_model":
-        return settings.models_dir / "diffusion_models" / spec["unet"] if spec["unet"] else None
+        files = [settings.models_dir / "diffusion_models" / spec["unet"]] if spec["unet"] else []
+        return files + [settings.models_dir / "vae" / name for name in (spec["vae"] or {}).values()]
     if field == "edit_model":
-        return settings.loras_dir / spec["lora"]
-    return None
+        return [settings.loras_dir / spec["lora"]]
+    return []
 
 
 def _problem(settings: Settings, field: str, key: str, schedulers: list[str] | None) -> str | None:
@@ -26,8 +27,10 @@ def _problem(settings: Settings, field: str, key: str, schedulers: list[str] | N
         if schedulers is not None and spec["scheduler"] not in schedulers:
             return f"ComfyUI does not offer the {spec['scheduler']} scheduler yet. Restart ComfyUI so the Imagine Studio node can add it."
         return None
-    f = _file(settings, field, key)
-    return f"{f.name} is missing from the models folder" if f is not None and not f.exists() else None
+    missing = [f.name for f in _files(settings, field, key) if not f.exists()]
+    if not missing:
+        return None
+    return f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing from the models folder"
 
 
 async def problem(settings: Settings, comfy, field: str, key: str) -> str | None:
