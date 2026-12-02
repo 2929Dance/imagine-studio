@@ -30,7 +30,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 
 ![Options](docs/screenshots/options.jpg)
 
-**Focus page.** Every image keeps a tree of its edits and videos. The side panel shows the prompt, the enhanced prompt, render details and actions.
+**Focus page.** Every image keeps a tree of its edits and videos. The side panel shows the prompt, the enhanced prompt, render details and actions. Use **Select** in the tree to delete several items at once; the confirmation shows the total including any image descendants.
 
 ![Focus](docs/screenshots/focus.jpg)
 

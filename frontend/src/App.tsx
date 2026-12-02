@@ -72,8 +72,10 @@ export default function App() {
 
   // older pages are not refetched, so a deleted item (and anything derived from it) is dropped by hand
   const pruneOlder = useCallback((id: string) => {
-    const prune = (n: AssetNode): AssetNode => ({ ...n, children: n.children.filter((c) => c.id !== id).map(prune) })
-    setOlder((o) => o.filter((n) => n.id !== id).map(prune))
+    const prune = (nodes: AssetNode[]): AssetNode[] => nodes.flatMap((n) => n.id === id
+      ? n.kind === 'video' ? n.children.map((c) => ({ ...c, source_asset_id: n.source_asset_id })) : []
+      : [{ ...n, children: prune(n.children) }])
+    setOlder(prune)
   }, [])
 
   // items that also appear in the first page (e.g. a re-fetched root) are shown once

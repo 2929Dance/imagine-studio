@@ -33,12 +33,18 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
   const removingRoot = useRef(false)
+  const treeAnchor = useRef(rootId)
   const [sel, setSel] = useState<Sel>(initialJob ? { type: 'job', id: initialJob } : { type: 'asset', id: rootId })
   const [req, setReq] = useState<JobCreate>(() => defaultRequest('video'))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dismissed, dismiss] = useDismissed()
   const [confirmDelete, setConfirmDelete] = useState<Asset | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [bulkConfirm, setBulkConfirm] = useState<{ ids: string[]; count: number } | null>(null)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkError, setBulkError] = useState<string | null>(null)
   const [ratings, setRatings] = useState<Record<string, -1 | 0 | 1>>({})
   const ratingOf = (a: Asset) => ratings[a.id] ?? a.rating ?? 0
   const rate = async (a: Asset, r: -1 | 1) => {
@@ -58,7 +64,8 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
 
   useEffect(() => {
     let stale = false
-    api.tree(rootId).then((t) => { if (!stale) setRoot(t) }).catch(() => { if (!stale && !removingRoot.current) setMissing(true) })
+    api.tree(treeAnchor.current).then((t) => { if (!stale) { treeAnchor.current = t.id; setRoot(t) } })
+      .catch(() => { if (!stale && !removingRoot.current) setMissing(true) })
     return () => { stale = true }
   }, [rootId, tick])
 
@@ -182,7 +189,61 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     }
   }
   const deleting = confirmDelete ? rows.find((r) => r.node.id === confirmDelete.id)?.node : undefined
-  const derivedCount = deleting ? countDescendants(deleting) : 0
+  const derivedCount = deleting && deleting.kind !== 'video' ? countDescendants(deleting) : 0
+  const stopSelecting = () => { setSelecting(false); setPicked(new Set()); setBulkError(null) }
+  const togglePicked = (id: string) => setPicked((current) => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    return next
+  })
+  const askBulkDelete = async () => {
+    const ids = [...picked].filter((id) => rows.some((r) => r.node.id === id))
+    if (!ids.length || bulkBusy) return
+    setBulkBusy(true)
+    setBulkError(null)
+    try {
+      setBulkConfirm({ ids, count: (await api.deleteMany(ids, true)).count })
+    } catch (e) {
+      setBulkError((e as Error).message)
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+  const removePicked = async () => {
+    if (!bulkConfirm || !root || bulkBusy) return
+    const selectedIds = bulkConfirm.ids
+    const deletesRoot = selectedIds.includes(root.id)
+    setBulkConfirm(null)
+    setBulkBusy(true)
+    setBulkError(null)
+    if (deletesRoot) removingRoot.current = true
+    try {
+      await api.deleteMany(selectedIds)
+    } catch (e) {
+      removingRoot.current = false
+      setBulkError((e as Error).message)
+      setBulkBusy(false)
+      return
+    }
+    selectedIds.forEach(onDeleted)
+    stopSelecting()
+    if (deletesRoot) {
+      onBack()
+      try { await onAssetsChanged() } catch (e) { setBulkError((e as Error).message) }
+    } else {
+      try {
+        const updated = await api.tree(root.id)
+        setRoot(updated)
+        if (cur.type === 'asset' && !flattenTree(updated).some((r) => r.node.id === cur.id)) {
+          setSel({ type: 'asset', id: updated.id })
+        }
+        await onAssetsChanged()
+      } catch (e) {
+        setBulkError((e as Error).message)
+      }
+    }
+    setBulkBusy(false)
+  }
 
   if (missing) return <div className="focus-empty"><button onClick={onBack}>← Back</button><p className="hint">Not found.</p></div>
   if (!root) return <div className="focus-empty hint">Loading…</div>
@@ -192,9 +253,22 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       <div className="focus-body">
         <nav className="derived">
           <button className="ghost back" onClick={onBack}>← All</button>
+          <div className="focus-select">
+            <button type="button" className={`chip ${selecting ? 'open' : ''}`} disabled={bulkBusy}
+              onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
+              {selecting ? 'Cancel select' : 'Select'}
+            </button>
+            {selecting && <>
+              <button type="button" className="chip" disabled={bulkBusy} onClick={() => setPicked(new Set(rows.map((r) => r.node.id)))}>Select all</button>
+              <button type="button" className="chip danger" disabled={bulkBusy || !picked.size} onClick={askBulkDelete}>Delete ({picked.size})</button>
+            </>}
+            {bulkError && <div className="error" role="alert">{bulkError}</div>}
+          </div>
           {listing.map((item) => 'row' in item ? (
-            <button key={item.row.node.id} className={`row ${cur.type === 'asset' && cur.id === item.row.node.id ? 'on' : ''}`}
-              style={{ marginLeft: item.row.depth * 14 }} onClick={() => setSel({ type: 'asset', id: item.row.node.id })}>
+            <button key={item.row.node.id} className={`row ${selecting ? picked.has(item.row.node.id) ? 'picked' : '' : cur.type === 'asset' && cur.id === item.row.node.id ? 'on' : ''}`}
+              style={{ marginLeft: item.row.depth * 14 }} disabled={bulkBusy} aria-pressed={selecting ? picked.has(item.row.node.id) : undefined}
+              onClick={() => selecting ? togglePicked(item.row.node.id) : setSel({ type: 'asset', id: item.row.node.id })}>
+              {selecting && <span className="select-indicator" aria-hidden="true">{picked.has(item.row.node.id) ? '✓' : '○'}</span>}
               <img src={thumbUrl(item.row.node.id)} alt="" />
               <span>
                 <b>{item.row.node.kind === 'video' ? videoLabel(item.row.node.params) : item.row.depth === 0 ? 'Original' : item.row.node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
@@ -203,7 +277,8 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
             </button>
           ) : (
             <button key={item.job.id} className={`row pending ${cur.type === 'job' && cur.id === item.job.id ? 'on' : ''}`}
-              style={{ marginLeft: item.depth * 14 }} onClick={() => setSel({ type: 'job', id: item.job.id })}>
+              style={{ marginLeft: item.depth * 14 }} disabled={selecting} title={selecting ? 'Only finished items can be selected' : undefined}
+              onClick={() => setSel({ type: 'job', id: item.job.id })}>
               <div className="ph">{item.job.status === 'failed' ? '!' : '…'}</div>
               <span><b>{pendingLabel(item.job)}</b><small>{jobPrompt(item.job)}</small></span>
             </button>
@@ -282,6 +357,12 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
         <ConfirmModal title="Delete this item?" confirmLabel="Delete" danger
           onConfirm={() => remove(confirmDelete)} onCancel={() => setConfirmDelete(null)}>
           {derivedCount > 0 ? `Its ${derivedCount} derived item${derivedCount > 1 ? 's' : ''} will be deleted too. ` : ''}This can't be undone.
+        </ConfirmModal>
+      )}
+      {bulkConfirm && (
+        <ConfirmModal title={`Delete ${bulkConfirm.ids.length} selected item${bulkConfirm.ids.length === 1 ? '' : 's'}?`} confirmLabel="Delete" danger
+          onConfirm={removePicked} onCancel={() => setBulkConfirm(null)}>
+          {bulkConfirm.count} item{bulkConfirm.count === 1 ? '' : 's'} will be deleted. Items derived from selected images are also deleted; descendants of selected videos are kept unless otherwise selected. This can't be undone.
         </ConfirmModal>
       )}
     </div>
