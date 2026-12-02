@@ -2,6 +2,7 @@ import asyncio
 import io
 import json
 import os
+import struct
 import time
 from pathlib import Path
 
@@ -149,6 +150,15 @@ def install_vaes(models):
     (models / "vae").mkdir(parents=True, exist_ok=True)
     for name in w.H3_VAES.values():
         (models / "vae" / name).touch()
+
+
+def write_refmod(path, metadata=None):
+    header = {"ref_0": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}
+    if metadata is not None:
+        header["__metadata__"] = {"refmod_meta": json.dumps(metadata, ensure_ascii=False)}
+    data = json.dumps(header, ensure_ascii=False).encode("utf-8")
+    data += b" " * (-len(data) % 8)
+    path.write_bytes(struct.pack("<Q", len(data)) + data + b"\0" * 4)
 
 
 @pytest.fixture
@@ -646,7 +656,9 @@ def test_character_reference_models(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     models = tmp_path / "models"
     (models / "refmods").mkdir(parents=True)
-    (models / "refmods" / "mio_refMod.safetensors").touch()
+    write_refmod(models / "refmods" / "mio_refMod.safetensors", {
+        "kind": "bundle", "members": [{"kind": "video", "concept_type": "identity", "description": "Mio"}],
+    })
     install_vaes(models)
     comfy = FakeComfy()
     comfy.nodes = {}
@@ -872,6 +884,62 @@ def test_video_limits_and_unknown_refmod(ctx):
     assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 20}}).status_code == 202
     r = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "h3": {"refmods": [{"name": "nope"}]}})
     assert r.status_code == 422
+
+
+def test_video_enhancement_receives_current_refmod_hint(ctx):
+    c, llm, comfy = ctx
+    settings = c.app.state.deps.settings
+    path = settings.refmod_dir / "runa_refMod.safetensors"
+    def update(description):
+        write_refmod(path, {"kind": "bundle", "members": [
+            {"kind": "video", "concept_type": "identity", "description": description},
+            {"kind": "audio", "concept_type": "voice", "description": "soft voice"},
+        ]})
+
+    update("Her name is \u7460\u5948 (Runa).")
+    video = {"kind": "video", "prompt": "waves", "h3": {"refmods": [{"name": "runa_refMod"}]}}
+    assert wait(c, c.post("/api/jobs", json=video).json()["id"])["status"] == "done"
+    assert "<Subject 1> is the reference character 'runa'" in llm.calls[-1][0]
+    assert "identity: Her name is \u7460\u5948 (Runa)." in llm.calls[-1][0]
+    assert "voice: soft voice" in llm.calls[-1][0]
+    assert comfy.graphs[-1][w.H_COND]["inputs"]["prompt"] == [w.H_PROMPT_WITH_HINT, 0]
+
+    assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "forest"}).json()["id"])["status"] == "done"
+    src = next(a["id"] for a in c.get("/api/assets").json() if a["kind"] == "image")
+    update("updated character")
+    assert wait(c, c.post("/api/jobs", json={**video, "source_asset_id": src}).json()["id"])["status"] == "done"
+    assert "Mode: I2VA" in llm.calls[-1][0] and "identity: updated character" in llm.calls[-1][0]
+
+    settings.h3_refmod_hints = False
+    assert wait(c, c.post("/api/jobs", json=video).json()["id"])["status"] == "done"
+    assert "'runa'" in llm.calls[-1][0] and "updated character" not in llm.calls[-1][0]
+    assert w.H_PROMPT_WITH_HINT not in comfy.graphs[-1]
+
+    settings.h3_refmod_hints = True
+    path.write_bytes(b"broken")
+    calls = len(llm.calls)
+    failed = wait(c, c.post("/api/jobs", json=video).json()["id"])
+    assert failed["status"] == "failed" and "Cannot read refmod hint for runa_refMod" in failed["error"]
+    assert len(llm.calls) == calls
+
+
+def test_refmod_hint_metadata_formats_and_errors(tmp_path):
+    from app.enhance import refmod_hints
+    from app.schemas import RefmodRef
+
+    ref = RefmodRef(name="character")
+    path = tmp_path / "character.safetensors"
+    write_refmod(path, {"kind": "video", "description": "standalone", "concept_type": "identity"})
+    assert refmod_hints(tmp_path, [ref]) == {"character": "identity: standalone"}
+    write_refmod(path)
+    path.with_suffix(".json").write_text(json.dumps({"description": "legacy hint", "concept_type": "identity"}), encoding="utf-8")
+    assert refmod_hints(tmp_path, [ref]) == {"character": "identity: legacy hint"}
+    write_refmod(path, {"kind": "video", "description": ""})
+    assert refmod_hints(tmp_path, [ref]) == {}
+    path.write_bytes(struct.pack("<Q", 100_000_001))
+    with pytest.raises(ValueError, match="header is too large"):
+        refmod_hints(tmp_path, [ref])
+    assert refmod_hints(tmp_path, [RefmodRef(name="character", strength=0)]) == {}
 
 
 def test_remix_and_events_replay(ctx):

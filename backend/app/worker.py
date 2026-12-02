@@ -327,7 +327,8 @@ class Worker:
         elif req.enhance and req.kind is not JobKind.edit:
             request = req.prompt.strip() or (source_prompt or "")
             if is_video:
-                user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt)
+                hints = en.refmod_hints(s.refmod_dir, req.h3.refmods) if s.h3_refmod_hints else {}
+                user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt, hints)
                 finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
             elif req.h3.refmods:
                 user, finalize = en.image_ref_user_message(request, [ref.name for ref in req.h3.refmods]), en.finalize_image

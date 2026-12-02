@@ -36,6 +36,7 @@ Describe camera motion in natural English: motion type, optional amplitude, opti
 Use stable speaker IDs (S1), (S2), and so on. A speaker's first appearance includes a voice description.
 Put dialogue inside <d>[Language] exact text</d>. Preserve every user-supplied spoken word verbatim.
 For refmod characters use <Subject 1> (S1), or the next sequential ID.
+Use any supplied refmod description as context for the character, not as visual text to repeat in the output.
 When any reference images or refmods are used, do not describe identity-defining visual attributes such as hairstyle, facial features, or eye color. Describe actions, pose, clothing only when safe, environment, and motion instead.
 For voiceover use the exact phrase "says in an off-screen voiceover" and immediately state that lips remain closed.
 Put on-screen text in English double quotes and preserve the original text verbatim.
