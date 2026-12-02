@@ -110,12 +110,20 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 .resize-grip::after { content: ''; width: 36px; height: 4px; border-radius: 2px; background: var(--line); }
 .resize-grip:hover::after { background: #888; }
 .input-row { display: flex; gap: 10px; align-items: stretch; }
-.input-row .ta { position: relative; flex: 1; display: flex; }
+.input-row .ta { position: relative; flex: 1; display: flex; min-width: 0; background: var(--bg); border-radius: 8px; }
 .input-row .go { display: flex; flex-direction: column; gap: 6px; }
 .input-row .go > button.primary { flex: 1; white-space: nowrap; }
 .input-row .go .menu .chip { width: 100%; justify-content: center; }
 .input-row .go .popover { left: 0; right: 0; min-width: 0; }
-.input-row textarea { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: none; min-height: 56px; max-height: 60vh; font: inherit; line-height: 1.4; color: inherit; }
+.input-row textarea { position: relative; flex: 1; min-width: 0; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: none; min-height: 56px; max-height: 60vh; font: inherit; line-height: 1.4; color: inherit; white-space: pre-wrap; overflow-wrap: break-word; }
+.mention-highlights { position: absolute; top: 1px; left: 1px; overflow: hidden; padding: 8px 10px; pointer-events: none; color: transparent; font: inherit; line-height: 1.4; white-space: pre-wrap; overflow-wrap: break-word; }
+.mention-highlights mark, .mention-mark { background: #facc1544; border-radius: 2px; box-decoration-break: clone; }
+.mention-highlights mark { color: transparent; }
+.mention-mark { color: inherit; }
+.mention-preview { position: absolute; bottom: calc(100% + 6px); z-index: 21; width: 168px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0009; pointer-events: none; user-select: none; font-size: 12px; }
+.mention-preview-fixed { position: fixed; bottom: auto; z-index: 40; }
+.mention-preview img { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 4px; }
+.mention-preview span { display: block; padding: 4px 4px 2px; }
 .frame { position: relative; flex: none; }
 .frame img { height: 100%; max-height: 56px; border-radius: 6px; display: block; }
 .frame .x { position: absolute; top: -6px; right: -6px; padding: 0 5px; border-radius: 10px; font-size: 10px; }

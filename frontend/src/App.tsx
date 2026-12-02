@@ -209,7 +209,7 @@ export default function App() {
               {watched?.status === 'failed' && <button className="ghost" onClick={() => open(null)}>Back</button>}
             </section>
             <aside className="side">
-              {watched && <JobCard key={watched.id} job={watched} onFinished={() => {}} part="info" />}
+              {watched && <JobCard key={watched.id} job={watched} onFinished={() => {}} part="info" caps={caps} />}
             </aside>
           </div>
         </div>

@@ -101,14 +101,27 @@ export const awaitingResult = (j: Job, have: Set<string>) =>
   j.status === 'done' && Date.now() - Date.parse(j.finished_at ?? '') < 20000
   && j.renders.some((r) => r.asset_ids.length > 0) && !j.renders.some((r) => r.asset_ids.some((id) => have.has(id)))
 
+/** Positions and names of recognized character mentions, in prompt order. */
+export function refmodMentions(prompt: string, refmods: string[]): { start: number; end: number; name: string }[] {
+  const found: { start: number; end: number; name: string }[] = []
+  for (const match of prompt.matchAll(/(^|\s)@([\w-]+)/g)) {
+    const name = refmods.find((n) => refmodLabel(n).toLowerCase() === match[2].toLowerCase())
+    if (name) {
+      const start = match.index + match[1].length
+      found.push({ start, end: start + match[2].length + 1, name })
+    }
+  }
+  return found
+}
+
 /** Resolve `@name` mentions of known refmods: returns the prompt without them and the matched refmod names. */
 export function extractMentions(prompt: string, refmods: string[]): { prompt: string; refmods: string[] } {
-  const found: string[] = []
-  const text = prompt.replace(/(^|\s)@([\w-]+)/g, (m, lead: string, tag: string) => {
-    const hit = refmods.find((n) => refmodLabel(n).toLowerCase() === tag.toLowerCase())
-    if (!hit) return m
-    if (!found.includes(hit)) found.push(hit)
-    return lead
-  })
-  return { prompt: text.replace(/[ \t]{2,}/g, ' ').trim(), refmods: found }
+  const matches = refmodMentions(prompt, refmods)
+  let text = '', end = 0
+  for (const match of matches) {
+    text += prompt.slice(end, match.start)
+    end = match.end
+  }
+  text += prompt.slice(end)
+  return { prompt: text.replace(/[ \t]{2,}/g, ' ').trim(), refmods: [...new Set(matches.map((m) => m.name))] }
 }

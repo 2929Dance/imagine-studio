@@ -1,6 +1,7 @@
 import type { Asset, Capabilities, ModelOption } from '../lib/api'
 import { CopyButton } from './CopyButton'
 import { promptWithMentions } from '../lib/presets'
+import { MentionText } from './MentionText'
 
 const labelOf = (list: ModelOption[] | undefined, id: string) => list?.find((o) => o.id === id)?.label ?? id
 
@@ -24,11 +25,12 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
 /** Prompt, enhanced prompt and generation parameters of an asset. */
 export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | null }) {
   const p = a.params
-  const typed = promptWithMentions(a.user_prompt, p.refmods ?? (p.reference_refmod ? [{ name: p.reference_refmod }] : []))
+  const refs = p.refmods ?? (p.reference_refmod ? [{ name: p.reference_refmod }] : [])
+  const typed = promptWithMentions(a.user_prompt, refs)
   const models = modelsUsed(a, caps)
   return (
     <div className="details">
-      <div className="field"><b>Prompt</b> <CopyButton text={typed} /><p>{typed}</p></div>
+      <div className="field"><b>Prompt</b> <CopyButton text={typed} /><p><MentionText text={typed} refmods={refs} caps={caps} /></p></div>
       {a.enhanced_prompt && <div className="field"><b>Enhanced</b> <CopyButton text={a.enhanced_prompt} /><p className="enh">{a.enhanced_prompt}</p></div>}
       <p className="hint">
         seed {p.seed} · {p.aspect_ratio}{p.duration ? ` · ${p.duration}s ${p.mode}` : ''}

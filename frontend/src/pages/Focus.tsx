@@ -231,7 +231,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
         </section>
 
         <aside className="side">
-          {selJob && <JobCard key={selJob.id} job={selJob} onFinished={() => {}} part="info" />}
+          {selJob && <JobCard key={selJob.id} job={selJob} onFinished={() => {}} part="info" caps={caps} />}
           {selected && (
             <>
               <AssetInfo a={selected} caps={caps} />

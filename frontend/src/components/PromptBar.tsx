@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { refmodThumb, thumbUrl } from '../lib/api'
 import type { Asset, Capabilities, H3Params, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
-import { dimensions, extractMentions, IMAGE_RES, refmodLabel, shortAspect, VIDEO_RES } from '../lib/presets'
+import { dimensions, extractMentions, IMAGE_RES, refmodLabel, refmodMentions, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
 
 const KIND_LABEL: Record<Kind, string> = { image: 'Image', video: 'Video', edit: 'Edit' }
@@ -76,7 +76,29 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
       h3: { ...r.h3, model: h3Model ?? null, sampler: h3Sampler ?? null } })
 
   const taRef = useRef<HTMLTextAreaElement>(null)
+  const highlightsRef = useRef<HTMLDivElement>(null)
+  const [hoveredRef, setHoveredRef] = useState<{ name: string; left: number } | null>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const ta = taRef.current, highlights = highlightsRef.current
+    if (!ta || !highlights) return
+    const sync = () => {
+      highlights.style.width = `${ta.clientWidth}px`
+      highlights.style.height = `${ta.clientHeight}px`
+      highlights.scrollTop = ta.scrollTop
+      highlights.scrollLeft = ta.scrollLeft
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(ta)
+    return () => observer.disconnect()
+  }, [req.prompt, taHeight])
+  const mentionRanges = refmodMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? [])
+  const highlighted = mentionRanges.map((range, i) => (
+    <span key={range.start}>{req.prompt.slice(i ? mentionRanges[i - 1].end : 0, range.start)}
+      <mark data-refmod={range.name}>{req.prompt.slice(range.start, range.end)}</mark>
+    </span>
+  ))
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     const ta = taRef.current
     if (!ta) return
@@ -164,6 +186,15 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               ))}
             </div>
           )}
+          <div className="mention-highlights" ref={highlightsRef} aria-hidden="true">
+            {highlighted}{req.prompt.slice(mentionRanges.length ? mentionRanges[mentionRanges.length - 1].end : 0)}{' '}
+          </div>
+          {hoveredRef && !picking && (
+            <div className="mention-preview" style={{ left: hoveredRef.left }} aria-hidden="true">
+              <img src={refmodThumb(hoveredRef.name)} alt="" />
+              <span>{refmodLabel(hoveredRef.name)}</span>
+            </div>
+          )}
           <textarea
             ref={taRef}
             rows={4}
@@ -172,13 +203,37 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               : isVideo ? (source ? 'Describe the motion… (@ to choose a character)' : 'Describe the video… (@ to choose a character)')
               : 'Describe the image… (@ to choose a character)'}
             value={req.prompt}
+            onScroll={(e) => {
+              setHoveredRef(null)
+              if (highlightsRef.current) {
+                highlightsRef.current.scrollTop = e.currentTarget.scrollTop
+                highlightsRef.current.scrollLeft = e.currentTarget.scrollLeft
+              }
+            }}
             onChange={(e) => {
+              setHoveredRef(null)
               const prompt = e.target.value
               const nextMentions = extractMentions(prompt, caps?.refmods.map((m) => m.name) ?? []).refmods
               const removed = (mentions?.refmods ?? []).filter((name) => !nextMentions.includes(name))
               setReq({ ...req, prompt, h3: { ...req.h3, refmods: req.h3.refmods.filter((r) => !removed.includes(r.name)) } })
               detect(prompt, e.target.selectionStart)
             }}
+            onMouseMove={(e) => {
+              const area = e.currentTarget.getBoundingClientRect()
+              for (const mark of highlightsRef.current?.querySelectorAll('mark[data-refmod]') ?? []) {
+                const name = mark.getAttribute('data-refmod')
+                if (!name || !caps?.refmods.some((r) => r.name === name && r.has_thumbnail)) continue
+                for (const rect of mark.getClientRects()) {
+                  if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                    const left = Math.max(0, Math.min(rect.left - area.left, area.width - 168))
+                    setHoveredRef((prev) => prev?.name === name && prev.left === left ? prev : { name, left })
+                    return
+                  }
+                }
+              }
+              setHoveredRef(null)
+            }}
+            onMouseLeave={() => setHoveredRef(null)}
             onBlur={() => setMention(null)}
             onKeyDown={(e) => {
               if (picking) {

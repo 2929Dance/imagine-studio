@@ -1,14 +1,15 @@
 import { api, thumbUrl } from '../lib/api'
-import type { Job } from '../lib/api'
+import type { Capabilities, Job } from '../lib/api'
 import { useJobLive } from '../hooks/useJobLive'
 import { jobPrompt } from '../lib/presets'
+import { MentionText } from './MentionText'
 
 const STAGE: Record<string, string> = {
   queued: 'Queued', enhancing: 'Enhancing prompt', rendering: 'Rendering', saving: 'Saving',
 }
 
-export function JobCard({ job, onFinished, frameId, part = 'all' }: {
-  job: Job; onFinished: () => void; frameId?: string
+export function JobCard({ job, onFinished, frameId, part = 'all', caps }: {
+  job: Job; onFinished: () => void; frameId?: string; caps?: Capabilities | null
   /** 'media' = previews only, 'info' = progress and prompts only (for a side panel) */
   part?: 'all' | 'media' | 'info'
 }) {
@@ -22,7 +23,7 @@ export function JobCard({ job, onFinished, frameId, part = 'all' }: {
       <div className={`job job-info ${live.status}`}>
         {live.error && <div className="error">{live.error}</div>}
         <div className="details">
-          <div className="field"><b>Prompt</b><p>{jobPrompt(job)}</p></div>
+          <div className="field"><b>Prompt</b><p><MentionText text={jobPrompt(job)} refmods={job.request.h3.refmods} caps={caps} /></p></div>
           {Array.from({ length: n }, (_, i) => live.renders[i]?.prompt ? (
             <div key={i} className="field"><b>Enhanced{n > 1 ? ` ${i + 1}` : ''}</b><p className="enh">{live.renders[i].prompt}</p></div>
           ) : null)}

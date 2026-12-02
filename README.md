@@ -107,6 +107,7 @@ The backend adapts to what is installed: it uses Moody Moss Mix when present (el
 H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
 
 Typed `@character` mentions stay in their original positions in the saved prompt; for generation, recognized mentions are converted to the corresponding `<Subject N>` labels.
+Recognized mentions are highlighted in the prompt editor and focus-page prompt; hover to see the character's image when one is available.
 
 The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain non-ASCII text. If you start ComfyUI yourself, use Python's `-X utf8` option. A selected refmod that fails to load causes the job to fail instead of silently rendering without it.
 
