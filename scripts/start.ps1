@@ -24,7 +24,7 @@ $services = @(
                 '--repeat-penalty', '1.0', '-n', '1400', '--no-context-shift', '--host', '127.0.0.1', '--port', '8080') },
     @{ Name = 'comfy'; Port = 8188; Dir = Join-Path $root 'engines\ComfyUI'
        Exe = Join-Path $root 'engines\ComfyUI\.venv\Scripts\python.exe'
-       Args = @('main.py', '--port', '8188', '--listen', '127.0.0.1', '--disable-auto-launch', '--preview-method', 'auto') },
+       Args = @('-X', 'utf8', 'main.py', '--port', '8188', '--listen', '127.0.0.1', '--disable-auto-launch', '--preview-method', 'auto') },
     @{ Name = 'backend'; Port = 8000; Dir = Join-Path $root 'backend'
        Exe = 'uv'
        Args = @('run', '--link-mode=copy', 'uvicorn', 'app.main:app', '--port', '8000') },

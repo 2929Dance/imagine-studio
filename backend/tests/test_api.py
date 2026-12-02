@@ -1,15 +1,18 @@
 import asyncio
+import io
 import json
+import os
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.config import Settings
 from app.enhance import I2VA_LINE, finalize_h3
 from app.main import create_app
-from app.schemas import H3Mode
+from app.schemas import AssetMeta, H3Mode, Job, JobCreate, JobStatus
 from app import workflows as w
 from app.workflows import h3_frame_count
 
@@ -205,6 +208,77 @@ def test_image_two_variants(ctx):
     assert c.get(f"/api/assets/{a['id']}/thumbnail").status_code == 200
 
 
+def test_text_to_image_model_and_remix(ctx):
+    c, llm, comfy = ctx
+    caps = c.get("/api/capabilities").json()
+    assert caps["image_model"] == "moss"
+    assert [o["id"] for o in caps["image_models"]] == ["moss", "h3still"]
+    req = {"kind": "image", "prompt": "a cat", "variants": 2,
+           "image": {"model": "h3still", "seed": 42, "megapixels": 2.5},
+           "video": {"model": "default", "sampler": "default"}}
+    comfy.nodes = {}
+    assert c.post("/api/jobs", json=req).status_code == 422
+    comfy.nodes = {"FizgigH3StillLatent": {}}
+    r = c.post("/api/jobs", json=req)
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert [g[w.H_NOISE]["inputs"]["noise_seed"] for g in comfy.graphs] == [42, 43]
+    assert all(w.STILL_LATENT in g and w.H_REFMOD_LOADER not in g and w.H_LOAD_IMAGE not in g for g in comfy.graphs)
+    assert len({g[w.H_PROMPT]["inputs"]["value"] for g in comfy.graphs}) == 2
+    asset = c.get("/api/assets").json()[0]
+    assert asset["params"]["image_model"] == "h3still" and asset["workflow"]["file"] == "h3_refmod_api.json"
+    from app.worker import source_image_resources
+    settings = c.app.state.deps.settings
+    assert c.portal.call(source_image_resources, c.app.state.deps.db, asset["id"], settings) == w.h3_resources(
+        w.available_loras(settings.loras_dir), "default")
+    remix = c.post(f"/api/assets/{asset['id']}/remix", params={"reuse_prompt": True}).json()
+    assert remix["kind"] == "image" and remix["image"]["model"] == "h3still"
+    assert remix["video"]["model"] == "default" and remix["reuse_enhanced_prompt"] == asset["enhanced_prompt"]
+    remix["variants"] = 1
+    assert wait(c, c.post("/api/jobs", json=remix).json()["id"])["status"] == "done"
+    assert w.STILL_LATENT in comfy.graphs[-1]
+    assert c.post("/api/jobs", json={**req, "image": {"model": "unknown"}}).status_code == 422
+    assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
+    assert w.M_LATENT in comfy.graphs[-1]
+    moss = c.get("/api/assets").json()[0]
+    from app.metadata import IMAGE_RESOURCES
+    assert c.portal.call(source_image_resources, c.app.state.deps.db, moss["id"], settings) == IMAGE_RESOURCES
+
+
+def test_legacy_moss_assets_remain_viewable_but_cannot_be_remixed(ctx):
+    c, _, _ = ctx
+    assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
+    original = c.get("/api/assets").json()[0]
+    db = c.app.state.deps.db
+    for i, params in enumerate(({"op": "edit"}, {"op": "edit", "edit_model": "hq"},
+                                {"op": "edit", "edit_model": "snapref", "reference_refmod": "mio_refMod"},
+                                {"reference_refmod": "mio_refMod"})):
+        asset = AssetMeta.model_validate({**original, "id": f"legacy{i}", "params": params})
+        c.portal.call(db.insert_asset, asset)
+        assert c.get(f"/api/assets/{asset.id}/file").status_code == 200
+        assert c.post(f"/api/assets/{asset.id}/remix").status_code == 409
+    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "red", "source_asset_id": "legacy0"})
+    assert r.status_code == 202 and wait(c, r.json()["id"])["status"] == "done"
+
+
+def test_legacy_queued_jobs_fail_visibly(ctx):
+    from datetime import UTC, datetime
+
+    c, _, comfy = ctx
+    worker = c.app.state.worker
+    for i, request in enumerate((
+        {"kind": "edit", "prompt": "red", "source_asset_id": "old", "image": {"edit_model": "hq"}},
+        {"kind": "image", "prompt": "cat", "reference_refmod": "mio", "image": {"ref_model": "snapref"}},
+        {"kind": "image", "prompt": "cat", "reference_refmod": "mio", "image": {"ref_model": "h3still", "ref_strength": 1}},
+    )):
+        job = Job(id=f"old-job-{i}", status=JobStatus.queued, request=JobCreate(**request), created_at=datetime.now(UTC))
+        c.portal.call(c.app.state.deps.db.save_job, job)
+        c.portal.call(worker._run, job)
+        result = c.get(f"/api/jobs/{job.id}").json()
+        assert result["status"] == "failed" and "no longer supported" in result["error"]
+    assert not comfy.graphs
+
+
 def test_video_i2va_with_source(ctx):
     c, llm, comfy = ctx
     j = wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
@@ -398,15 +472,14 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     models = tmp_path / "models"
     unet = models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
-    charref = models / "loras" / w.EDIT_MODELS["charref"]["lora"]
     comfy = FakeComfy()
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
-        assert (caps["h3_model"], caps["h3_sampler"], caps["edit_model"]) == ("default", "default", "hq")  # the server defaults
+        assert (caps["h3_model"], caps["h3_sampler"], caps["edit_model"]) == ("default", "default", "h3still")
         assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": False, "motiontie": False, "silktie": False}
         assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no mt VAEs yet: no video can be made at all
         assert caps["h3_models"][1]["reason"].startswith("motiontie_")  # the checkpoint is named first
-        assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"hq": False, "charref": False, "h3still": False}  # no LoRAs or VAEs in this folder
+        assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"h3still": False}
 
         video = {"kind": "video", "prompt": "x"}
         r = c.post("/api/jobs", json=video)
@@ -453,17 +526,8 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
         src = [a for a in c.get("/api/assets").json() if a["kind"] == "image"][0]["id"]
         edit = {"kind": "edit", "prompt": "red", "source_asset_id": src}
-        for lora in ("hq", "charref"):  # neither LoRA exists yet
+        for lora in ("hq", "charref"):
             assert c.post("/api/jobs", json={**edit, "image": {"edit_model": lora}}).status_code == 422
-        charref.parent.mkdir()
-        charref.touch()
-        r = c.post("/api/jobs", json={**edit, "image": {"edit_model": "charref"}})
-        assert r.status_code == 202, r.text
-        assert wait(c, r.json()["id"])["status"] == "done"
-        assert comfy.graphs[-1]["4"]["inputs"]["lora_name"] == w.EDIT_MODELS["charref"]["lora"]
-        made = [a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit"][0]
-        assert made["params"]["edit_model"] == "charref"
-        assert c.post(f"/api/assets/{made['id']}/remix").json()["image"]["edit_model"] == "charref"
 
         # H3 Still edits the source itself, as <Picture 1> of the reference conditioning
         comfy.nodes = {}
@@ -494,10 +558,14 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         stack = {e["mod"]: e for e in json.loads(g["5647"]["inputs"]["stack_data"])}
         assert stack["mio_refMod"]["copies"] == 3 and g["5646"]["inputs"]["use_audio"] is False  # a still has no audio to carry
         assert g["5646"]["inputs"]["conditioning"] == ["5645", 0] and g["5645"]["class_type"] == "MiniMaxH3ReferenceToVideo"
+        assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
         made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
         assert made["params"]["refmods"] == [{"name": "mio_refMod", "strength": 0.8, "copies": 3}] and "mio" in made["tags"]
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
         assert remix["video"]["refmods"][0]["name"] == "mio_refMod" and remix["prompt"].startswith("@mio")
+        c.app.state.deps.settings.h3_refmod_hints = False
+        assert wait(c, c.post("/api/jobs", json=withmod).json()["id"])["status"] == "done"
+        assert comfy.graphs[-1]["5645"]["inputs"]["prompt"] == ["5510:523", 0] and "refmod_prompt" not in comfy.graphs[-1]
 
 def test_h3_sampler_choice(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
@@ -548,72 +616,23 @@ def test_character_reference_models(tmp_path, monkeypatch):
     models = tmp_path / "models"
     (models / "refmods").mkdir(parents=True)
     (models / "refmods" / "mio_refMod.safetensors").touch()
-    (models / "refmods" / "mio_refMod.png").write_bytes(b"icon")
     install_vaes(models)
     comfy = FakeComfy()
-    comfy.nodes = {}  # ComfyUI is up, but has no SnapRef node (yet)
-    charref = models / "loras" / w.EDIT_MODELS["charref"]["lora"]
-    adapter = models / w.REF_MODELS["snapref"]["adapter"]
+    comfy.nodes = {}
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
-        assert caps["ref_model"] == "charref" and [o["id"] for o in caps["ref_models"]] == ["charref", "snapref", "h3still"]
-        assert [o["available"] for o in caps["ref_models"]] == [False, False, False]  # no file or node is installed
-        assert "moss_image_charref" in caps["ref_models"][0]["reason"] and "snapref_moss" in caps["ref_models"][1]["reason"]
-        assert "no H3 Still node" in caps["ref_models"][2]["reason"]
-
+        assert caps["ref_model"] == "h3still" and [o["id"] for o in caps["ref_models"]] == ["h3still"]
+        assert "no H3 Still node" in caps["ref_models"][0]["reason"]
         ref = {"kind": "image", "prompt": "in a cafe", "reference_refmod": "mio_refMod"}
-        r = c.post("/api/jobs", json=ref)  # the default (CharRef) was never checked before it failed inside ComfyUI
-        assert r.status_code == 422 and "moss_image_charref" in r.text
-        charref.parent.mkdir(parents=True)
-        charref.touch()
         r = c.post("/api/jobs", json=ref)
-        assert r.status_code == 202, r.text
-        assert wait(c, r.json()["id"])["status"] == "done"
-        assert comfy.graphs[-1]["4"]["inputs"]["lora_name"] == w.EDIT_MODELS["charref"]["lora"]  # the edit workflow, as before
-        made = c.get("/api/assets").json()[0]
-        assert made["params"]["edit_model"] == "charref" and made["params"]["reference_refmod"] == "mio_refMod"
-
-        snap = {**ref, "image": {"ref_model": "snapref"}}
-        r = c.post("/api/jobs", json=snap)
-        assert r.status_code == 422 and "snapref_moss" in r.text  # the adapter file is missing
-        adapter.touch()
-        r = c.post("/api/jobs", json=snap)
-        assert r.status_code == 422 and "no SnapRef node" in r.text  # ComfyUI has not loaded the node
-        comfy.nodes = {"SnapRefMoss": {}}
-        assert [o["available"] for o in c.get("/api/capabilities").json()["ref_models"]] == [True, True, False]  # picked up without a restart
-        r = c.post("/api/jobs", json={**snap, "variants": 2})
-        assert r.status_code == 202, r.text
-        assert wait(c, r.json()["id"])["status"] == "done"
-        for g in comfy.graphs[-2:]:
-            node = g["snapref"]
-            assert node["class_type"] == "SnapRefMoss" and node["inputs"]["adapter"] == w.REF_MODELS["snapref"]["adapter"]
-            assert node["inputs"]["reference_1"].endswith(".png") and node["inputs"]["reference_1"] in comfy.uploads[-2:]
-            assert g["18:27"]["inputs"]["model"] == ["snapref", 0] and "4" not in g  # the Moss graph, not the edit graph
-            assert (node["inputs"]["strength"], node["inputs"]["fidelity"]) == (1.0, 1.0)  # as trained unless asked otherwise
-        made = [a for a in c.get("/api/assets").json() if a["params"].get("edit_model") == "snapref"]
-        assert len(made) == 2 and made[0]["params"]["reference_refmod"] == "mio_refMod"
-        remix = c.post(f"/api/assets/{made[0]['id']}/remix").json()
-        assert remix["reference_refmod"] == "mio_refMod" and remix["image"]["ref_model"] == "snapref" and remix["kind"] == "image"
-        old = c.post(f"/api/assets/{c.get('/api/assets').json()[-1]['id']}/remix").json()  # the CharRef one from before
-        assert old["image"]["ref_model"] == "charref" and old["image"]["ref_strength"] is None
-
-        tuned = {**ref, "image": {"ref_model": "snapref", "ref_strength": 1.5, "ref_fidelity": 0.75}}
-        assert wait(c, c.post("/api/jobs", json=tuned).json()["id"])["status"] == "done"
-        inputs = comfy.graphs[-1]["snapref"]["inputs"]
-        assert (inputs["strength"], inputs["fidelity"]) == (1.5, 0.75)
-        newest = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
-        assert (newest["params"]["ref_strength"], newest["params"]["ref_fidelity"]) == (1.5, 0.75)
-        again = c.post(f"/api/assets/{newest['id']}/remix").json()["image"]
-        assert (again["ref_strength"], again["ref_fidelity"]) == (1.5, 0.75)
-        too_much = c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_fidelity": 1.5}})
-        assert too_much.status_code == 422  # the adapter's fidelity stops at 1 (as trained)
-        assert c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_strength": 2.5}}).status_code == 422
-
-        # H3 renders the image as one frame, with the refmod and its own checkpoint / sampler choices
+        assert r.status_code == 422 and "no H3 Still node" in r.text
+        for removed in ("charref", "snapref"):
+            assert c.post("/api/jobs", json={**ref, "image": {"ref_model": removed}}).status_code == 422
+        assert c.post("/api/jobs", json={**ref, "image": {"ref_strength": 1}}).status_code == 422
         still = {**ref, "image": {"ref_model": "h3still"}, "video": {"model": "motiontie", "sampler": "default"}}
         r = c.post("/api/jobs", json=still)
         assert r.status_code == 422 and "no H3 Still node" in r.text
-        comfy.nodes = {"SnapRefMoss": {}, "FizgigH3StillLatent": {}}
+        comfy.nodes = {"FizgigH3StillLatent": {}}
         assert c.post("/api/jobs", json={**still, "video": {"model": "nope"}}).status_code == 422
         (models / "diffusion_models").mkdir(exist_ok=True)
         (models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]).touch()
@@ -624,6 +643,7 @@ def test_character_reference_models(tmp_path, monkeypatch):
         assert g["still_latent"]["class_type"] == "FizgigH3StillLatent" and g["5504"]["inputs"]["latent_image"] == ["still_latent", 0]
         assert g["9"]["class_type"] == "SaveImage" and "5641" not in g and "5640" not in g  # no video, no first frame
         assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"] and "5647" in g  # the refmod is applied
+        assert not comfy.uploads  # H3 uses the refmod, not an icon
         made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
         assert made["kind"] == "image" and made["params"]["edit_model"] == "h3still" and made["params"]["h3_model"] == "motiontie"
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
@@ -636,9 +656,8 @@ def test_character_reference_models(tmp_path, monkeypatch):
         made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
         assert c.post(f"/api/assets/{made['id']}/remix").json()["image"]["ref_copies"] == 3
 
-        c.app.state.deps.settings.ref_model = "snapref"  # IMAGINE_REF_MODEL: the default for requests that do not choose
-        wait(c, c.post("/api/jobs", json=ref).json()["id"])
-        assert "snapref" in comfy.graphs[-1]
+        assert wait(c, c.post("/api/jobs", json=ref).json()["id"])["status"] == "done"
+        assert comfy.graphs[-1]["still_latent"]["class_type"] == "FizgigH3StillLatent"
         assert c.post("/api/jobs", json={**ref, "image": {"ref_model": "nope"}}).status_code == 422
         # plain images and videos are untouched by all of this
         assert c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).status_code == 202
@@ -648,9 +667,48 @@ def test_missing_media_file_is_a_404(ctx):
     c, _, _ = ctx
     image = _asset(c, kind="image", prompt="a cat")
     (c.app.state.deps.settings.media_dir / c.get(f"/api/assets/{image}").json()["file"]).unlink()
-    for tail in ("file", "download", "thumbnail"):
+    for tail in ("file", "download", "thumbnail", "gallery-thumbnail"):
         assert c.get(f"/api/assets/{image}/{tail}").status_code == 404, tail
     assert c.delete(f"/api/assets/{image}").status_code == 204  # the entry can still be cleaned up
+
+
+def test_gallery_thumbnail_is_small_cached_and_removed(ctx):
+    c, _, _ = ctx
+    asset_id = _asset(c, kind="image", prompt="a cat")
+    settings = c.app.state.deps.settings
+    meta = c.get(f"/api/assets/{asset_id}").json()
+    source = settings.media_dir / meta["file"]
+    Image.new("RGBA", (1600, 1000), (12, 34, 56, 128)).save(source)
+    original = source.read_bytes()
+    url = f"/api/assets/{asset_id}/gallery-thumbnail"
+    first = c.get(url)
+    assert first.status_code == 200 and first.headers["content-type"] == "image/webp"
+    with Image.open(io.BytesIO(first.content)) as thumbnail:
+        assert thumbnail.size == (768, 480) and thumbnail.mode == "RGBA"
+    assert c.get(f"/api/assets/{asset_id}/thumbnail").content == original
+    cached = settings.data_dir / "gallery_thumbnails" / f"{asset_id}.webp"
+    stamp = cached.stat().st_mtime_ns
+    assert c.get(url).content == first.content and cached.stat().st_mtime_ns == stamp
+
+    Image.new("RGB", (800, 1200), "blue").save(source)
+    os.utime(source, ns=(stamp + 1_000_000_000, stamp + 1_000_000_000))
+    with Image.open(io.BytesIO(c.get(url).content)) as thumbnail:
+        assert thumbnail.size == (512, 768)
+    assert c.delete(f"/api/assets/{asset_id}").status_code == 204
+    assert not cached.exists() and c.get(url).status_code == 404
+
+
+def test_gallery_thumbnail_uses_video_poster(ctx):
+    c, _, _ = ctx
+    asset_id = _asset(c, kind="video", prompt="a cat")
+    meta = c.get(f"/api/assets/{asset_id}").json()
+    poster = c.app.state.deps.settings.media_dir / meta["thumbnail"]
+    Image.new("RGB", (1200, 800), "red").save(poster)
+    original = poster.read_bytes()
+    response = c.get(f"/api/assets/{asset_id}/gallery-thumbnail")
+    with Image.open(io.BytesIO(response.content)) as thumbnail:
+        assert thumbnail.size == (768, 512)
+    assert c.get(f"/api/assets/{asset_id}/thumbnail").content == original
 
 
 def test_delete_survives_a_file_that_cannot_be_removed(ctx, monkeypatch):
@@ -776,9 +834,6 @@ def test_cancel_finished_conflicts_and_delete(ctx):
 
 def test_video_context_carries_the_series_of_edits(ctx):
     c, llm, comfy = ctx
-    loras = c.app.state.deps.settings.loras_dir
-    loras.mkdir(parents=True)
-    (loras / w.EDIT_MODELS["hq"]["lora"]).touch()
     wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
     base = c.get("/api/assets").json()[0]
     prev = base
@@ -799,20 +854,14 @@ def test_edit_job(ctx):
     assert c.post("/api/jobs", json={"kind": "edit", "prompt": "make it red"}).status_code == 422  # needs a source
     wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
     src = c.get("/api/assets").json()[0]["id"]
-    loras = c.app.state.deps.settings.loras_dir
-    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "make the cat red", "source_asset_id": src})
-    assert r.status_code == 422 and "moss_edit_hq" in r.text  # the edit LoRA is not installed: refused up front
-    loras.mkdir(parents=True)
-    (loras / w.EDIT_MODELS["hq"]["lora"]).touch()
     r = c.post("/api/jobs", json={"kind": "edit", "prompt": "make the cat red", "variants": 2, "source_asset_id": src})
     assert r.status_code == 202, r.text
     assert wait(c, r.json()["id"])["status"] == "done"
     g = comfy.graphs[-1]
-    assert g["14"]["inputs"]["prompt"] == "make the cat red"  # verbatim, not LLM-enhanced
-    assert g["4"]["inputs"]["lora_name"] == "moss_edit_hq_armV5.safetensors"
-    assert g["14"]["inputs"]["edit_format"] == g["15"]["inputs"]["edit_format"] == "ai-toolkit"
-    assert g["10"]["inputs"]["image"].endswith(".png")
-    assert comfy.graphs[-1]["16"]["inputs"]["seed"] != comfy.graphs[-2]["16"]["inputs"]["seed"]
+    assert g[w.H_PROMPT]["inputs"]["value"] == "<Picture 1> and make the cat red"
+    assert g[w.H_COND]["class_type"] == "MiniMaxH3ReferenceToVideo"
+    assert g[w.H_EDIT_LOAD]["inputs"]["image"].endswith(".png")
+    assert comfy.graphs[-1][w.H_NOISE]["inputs"]["noise_seed"] != comfy.graphs[-2][w.H_NOISE]["inputs"]["noise_seed"]
     edits = [a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit"]
     assert len(edits) == 2
     assert all(a["kind"] == "image" and a["source_asset_id"] == src and not a["enhance_enabled"] for a in edits)

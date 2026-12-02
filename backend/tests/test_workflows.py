@@ -1,5 +1,8 @@
+import importlib.util
 import json
+import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -27,8 +30,10 @@ def test_moss():
 
 @pytest.mark.parametrize("ff", [None, "a.png"])
 @pytest.mark.parametrize("refmod", [False, True])
-def test_h3_combinations(ff, refmod):
-    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod", strength=0.8)] if refmod else None)
+@pytest.mark.parametrize("include_hint", [False, True])
+def test_h3_combinations(ff, refmod, include_hint):
+    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod", strength=0.8)] if refmod else None,
+           include_refmod_hint=include_hint)
     w.assert_valid(g)
     assert ("5640" in g) == bool(ff)
     assert ("first_frame" in g["5645"]["inputs"]) == bool(ff)
@@ -37,7 +42,18 @@ def test_h3_combinations(ff, refmod):
         stack = {e["mod"]: e for e in json.loads(g["5647"]["inputs"]["stack_data"])}
         assert stack["mio_refMod"]["on"] and stack["mio_refMod"]["str"] == 0.8
         assert not stack["runa_refMod"]["on"]
+        assert g["require_refmods"] == {"class_type": "ImagineRequireRefMods", "inputs": {"mods": ["5647", 0]}}
+        assert g["5646"]["inputs"]["mods"] == ["require_refmods", 0]
+    if refmod and include_hint:
+        assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
+        assert g["refmod_prompt"] == {"class_type": "StringConcatenate", "inputs": {
+            "string_a": ["refmod_subject_hint", 0], "string_b": ["5510:523", 0], "delimiter": "\n\n"}}
+        assert g["refmod_subject_hint"] == {"class_type": "RegexReplace", "inputs": {
+            "string": ["5647", 1], "regex_pattern": r"(^|; )identity: ",
+            "replace": r"\1identity: <Subject 1>: ", "case_insensitive": False}}
     else:
+        assert g["5645"]["inputs"]["prompt"] == ["5510:523", 0] and "refmod_prompt" not in g
+    if not refmod:
         assert g["5612"]["inputs"]["conditioning"] == ["5645", 0]
 
 
@@ -92,26 +108,57 @@ def test_h3_sampler_pairs():
 
 
 def test_h3_still_graph():
-    g = w.build_h3_still(H3, prompt="p", refmods=[RefmodRef(name="mio_refMod")], **COMMON)
+    g = w.build_h3_still(H3, prompt="p", refmods=[RefmodRef(name="mio_refMod")], include_refmod_hint=True, **COMMON)
     w.assert_valid(g)
     assert g["5504"]["inputs"]["latent_image"] == ["still_latent", 0] and g["still_latent"]["inputs"]["width"] == ["5510:380", 0]
     assert g["still_decode"]["inputs"] == {"samples": ["5504", 0], "vae": ["5489", 0]}
     assert g["9"]["inputs"]["images"] == ["still_decode", 0] and g["9"]["inputs"]["filename_prefix"] == "t/x"
+    assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
     assert not {"5640", "5641", "5643", "5596", "5648", "5649", "5497"} & set(g)  # the video and audio outputs are gone
     assert "5641" in H3 and "still_latent" not in H3  # the original is untouched
 
 
-def test_snapref_graph():
-    g = w.build_snapref(MOSS, prompt="in a cafe", reference="icon.png", **COMMON)
+@pytest.mark.parametrize("with_refmod", [False, True])
+@pytest.mark.parametrize("include_hint", [False, True])
+def test_h3_edit_prompt_hint(with_refmod, include_hint):
+    refs = [RefmodRef(name="mio_refMod", copies=3)] if with_refmod else None
+    g = w.build_h3_edit(H3, instruction="change her hair", seed=1, megapixels=2, source="a.png", prefix="t/x",
+                        refmods=refs, include_refmod_hint=include_hint)
     w.assert_valid(g)
-    node = g["snapref"]
-    assert node["class_type"] == "SnapRefMoss" and node["inputs"]["reference_1"] == "icon.png"
-    assert node["inputs"]["model"] == ["18:1", 0] and node["inputs"]["vae"] == ["18:3", 0]  # straight after the loader, the Moss VAE
-    assert g["18:27"]["inputs"]["model"] == ["snapref", 0]  # and the rest of the model chain takes its output
-    consumers = [k for k, n in g.items() for v in n["inputs"].values() if v == ["18:1", 0]]
-    assert consumers == ["snapref"]  # nothing bypasses the adapter
-    assert g["18:17"]["inputs"]["value"] == "in a cafe" and g["18:6"]["inputs"]["batch_size"] == 1  # still the Moss graph
-    assert "snapref" not in MOSS and MOSS["18:27"]["inputs"]["model"] == ["18:1", 0]  # the original is untouched
+    assert g["5510:523"]["inputs"]["value"] == "<Picture 1> and change her hair"
+    assert g["5645"]["inputs"]["prompt"] == (["refmod_prompt", 0] if with_refmod and include_hint else ["5510:523", 0])
+    assert ("refmod_prompt" in g) == (with_refmod and include_hint)
+
+
+def test_multiple_refmods_do_not_label_all_hints_as_subject_one():
+    g = h3(refmods=[RefmodRef(name="mio_refMod"), RefmodRef(name="runa_refMod")], include_refmod_hint=True)
+    w.assert_valid(g)
+    assert "refmod_subject_hint" not in g
+    assert g["refmod_prompt"]["inputs"]["string_a"] == ["5647", 1]
+
+
+def test_zero_strength_refmod_can_be_disabled():
+    g = h3(refmods=[RefmodRef(name="mio_refMod", strength=0)])
+    w.assert_valid(g)
+    assert "require_refmods" not in g
+    assert g["5646"]["inputs"]["mods"] == ["5647", 0]
+
+
+def test_refmod_guard_rejects_empty_bundle(monkeypatch):
+    comfy = ModuleType("comfy")
+    comfy.model_management = ModuleType("comfy.model_management")
+    comfy.samplers = ModuleType("comfy.samplers")
+    comfy.samplers.SCHEDULER_HANDLERS = {"beta57": object()}
+    for module in (comfy, comfy.model_management, comfy.samplers):
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+    path = WF.parent.parent / "comfy_nodes" / "imagine_studio" / "__init__.py"
+    spec = importlib.util.spec_from_file_location("imagine_studio_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    mods = [object()]
+    assert module.RequireRefMods().run(mods) == (mods,)
+    with pytest.raises(RuntimeError, match="refmod could not be loaded"):
+        module.RequireRefMods().run([])
 
 
 def test_moss_model_fallback(tmp_path):

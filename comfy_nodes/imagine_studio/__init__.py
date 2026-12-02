@@ -42,5 +42,21 @@ class EvictTextEncoder:
         return (conditioning,)
 
 
-NODE_CLASS_MAPPINGS = {"ImagineEvictTextEncoder": EvictTextEncoder}
-NODE_DISPLAY_NAME_MAPPINGS = {"ImagineEvictTextEncoder": "Evict Text Encoder (unload after encode)"}
+class RequireRefMods:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"mods": ("H3_REF_MODS",)}}
+
+    RETURN_TYPES = ("H3_REF_MODS",)
+    FUNCTION = "run"
+    CATEGORY = "imagine-studio"
+
+    def run(self, mods):
+        if not mods:
+            raise RuntimeError("The selected refmod could not be loaded. Check the ComfyUI logs for the loader error.")
+        return (mods,)
+
+
+NODE_CLASS_MAPPINGS = {"ImagineEvictTextEncoder": EvictTextEncoder, "ImagineRequireRefMods": RequireRefMods}
+NODE_DISPLAY_NAME_MAPPINGS = {"ImagineEvictTextEncoder": "Evict Text Encoder (unload after encode)",
+                              "ImagineRequireRefMods": "Require RefMods"}

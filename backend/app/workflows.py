@@ -15,6 +15,8 @@ M_SAVE, M_RES, M_PROMPT, M_LATENT, M_SAMPLER, M_ENHANCE_SWITCH = "9", "19", "18:
 H_SAVE_VIDEO, H_SAVE_POSTER = "5641", "5649"
 H_NOISE, H_PROMPT, H_DURATION, H_RES = "5494", "5510:523", "5510:568", "5510:380"
 H_LOAD_IMAGE, H_COND, H_REFMOD_APPLY, H_REFMOD_LOADER, H_EVICT = "5640", "5645", "5646", "5647", "5612"
+H_PROMPT_WITH_HINT, H_SUBJECT_HINT = "refmod_prompt", "refmod_subject_hint"
+H_REQUIRE_REFMODS = "require_refmods"
 H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
@@ -59,19 +61,15 @@ H_MODELS = [
 H_RESOURCES = H_MODELS + [(air, strength) for _, strength, air in H_LORAS if air]
 # Moss base models, best first. The SFT checkpoint is the stock one the setup script downloads for the SFW profile.
 MOSS_MODELS = ["Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "moss_image_sft_int8_convrot.safetensors"]
-M_UNET, E_UNET = "18:1", "1"
-M_VAE = "18:3"
-# How a new image takes a character from its icon: CharRef is an edit LoRA run through the edit workflow; SnapRef is a reference
-# adapter with its own ComfyUI node (comfy_nodes are installed by the setup scripts), run on the plain Moss workflow.
+M_UNET = "18:1"
+IMAGE_MODELS = {
+    "moss": dict(label="MOSS Image · Quality", note="MOSS Image text-to-image generation."),
+    "h3still": dict(label="H3 Still · Fast", note="MiniMax H3 renders a single frame.", node="FizgigH3StillLatent"),
+}
 REF_MODELS = {
-    "charref": dict(label="CharRef", note="Edit LoRA that redraws the icon's character in a new scene."),
-    "snapref": dict(label="SnapRef", note="Reference adapter (preview) that reads the character from the icon.",
-                    adapter="loras/snapref_moss_v1_pre1.safetensors", node="SnapRefMoss"),
-    # MiniMax H3 itself renders the image as a single frame, with the character's refmod; needs the Fizgig H3 Still nodes
     "h3still": dict(label="H3 Still", note="MiniMax H3 renders a single frame with the character's refmod. Best at 3 MP and up.",
                     node="FizgigH3StillLatent"),
 }
-SNAPREF_NODE = "snapref"  # id of the node build_snapref adds
 
 
 def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
@@ -109,32 +107,7 @@ def build_moss(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixel
     return g
 
 
-def build_snapref(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixels: float, prefix: str, reference: str,
-                  unet: str | None = None, strength: float = 1.0, fidelity: float = 1.0) -> dict:
-    """The Moss text-to-image graph with a SnapRef Moss node right after the model loader, reading `reference` (an image already
-    uploaded to ComfyUI) as the character. The prompt should only describe the scene."""
-    g = build_moss(wf, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, megapixels=megapixels, prefix=prefix, unet=unet)
-    for node in g.values():  # whatever took the loader's model now takes the adapted one
-        for k, v in node["inputs"].items():
-            if v == [M_UNET, 0]:
-                node["inputs"][k] = [SNAPREF_NODE, 0]
-    g[SNAPREF_NODE] = {"class_type": REF_MODELS["snapref"]["node"], "inputs": {
-        "model": [M_UNET, 0], "vae": [M_VAE, 0], "adapter": REF_MODELS["snapref"]["adapter"],
-        "reference_1": reference, "weight_1": 1.0, "strength": strength, "fidelity": fidelity}}
-    return g
-
-
-E_LOAD, E_SCALE, E_POS, E_NEG, E_LORA, E_SAMPLER = "10", "11", "14", "15", "4", "16"  # the save node is M_SAVE
-E_LATENT, E_SIZE = "13", "20"
-# Edit LoRAs: file in models/loras, the text-encode layout it was trained with, and sampler settings.
 EDIT_MODELS = {
-    "hq": dict(lora="moss_edit_hq_armV5.safetensors", edit_format="ai-toolkit", steps=25, cfg=1.0,  # akhaliq/MOSS-Image-Edit-HQ
-               label="Edit HQ", note="General instruction-based edits."),
-    # 7err4/MOSS-Image-CharRef: reference character -> new scene; full-mode sampling
-    "charref": dict(lora="moss_image_charref_v2.safetensors", edit_format="ai-toolkit", steps=50, cfg=3.0, scheduler="sgm_uniform",
-                    prefix="Same character and art style as Picture 1. ", label="CharRef",
-                    note="Keeps a character's look; slower. Edits that use a reference character always use it."),
-    # MiniMax H3 edits the picture itself (an experiment); needs the Fizgig H3 Still nodes, no LoRA file
     "h3still": dict(label="H3 Still", note="MiniMax H3 edits the image as a single frame (experimental). Works best at about 2.5 MP.",
                     node="FizgigH3StillLatent"),
 }
@@ -151,33 +124,12 @@ def build_h3_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, s
     g[H_EDIT_SCALE] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
         "image": [H_EDIT_LOAD, 0], "upscale_method": "lanczos", "megapixels": megapixels, "resolution_steps": 32}}
     g[H_EDIT_SIZE] = {"class_type": "GetImageSize", "inputs": {"image": [H_EDIT_SCALE, 0]}}
+    prompt_input = g[H_COND]["inputs"]["prompt"]
     g[H_COND] = {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": {
-        "clip": ["5488", 0], "vae": [H_VAE_VIDEO, 0], "audio_vae": [H_VAE_AUDIO, 0], "prompt": [H_PROMPT, 0],
+        "clip": ["5488", 0], "vae": [H_VAE_VIDEO, 0], "audio_vae": [H_VAE_AUDIO, 0], "prompt": prompt_input,
         "width": [H_EDIT_SIZE, 0], "height": [H_EDIT_SIZE, 1], "length": [H_LENGTH_NODE, 1], "ref_image_size": "match",
         "ref_images.ref_image_0": [H_EDIT_SCALE, 0]}}
     g[STILL_LATENT]["inputs"].update(width=[H_EDIT_SIZE, 0], height=[H_EDIT_SIZE, 1])
-    return g
-
-
-def build_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, source: str, prefix: str, model: str = "hq",
-               aspect_ratio: str | None = None, unet: str | None = None) -> dict:
-    m = EDIT_MODELS[model]
-    g = copy.deepcopy(wf)
-    if unet:
-        g[E_UNET]["inputs"]["unet_name"] = unet
-    g[E_LOAD]["inputs"]["image"] = source
-    if aspect_ratio:  # the source is only a reference (scaled to ~1MP); the output size is chosen separately
-        g[E_SCALE]["inputs"]["megapixels"] = 1.0
-        g[E_SIZE] = {"class_type": "ResolutionSelector", "inputs": {"aspect_ratio": aspect_ratio, "megapixels": megapixels, "multiple": 16}}
-        g[E_LATENT]["inputs"].update(width=[E_SIZE, 0], height=[E_SIZE, 1])
-    else:
-        g[E_SCALE]["inputs"]["megapixels"] = megapixels  # output size follows the source's aspect ratio
-    g[E_LORA]["inputs"]["lora_name"] = m["lora"]
-    for n in (E_POS, E_NEG):
-        g[n]["inputs"]["edit_format"] = m["edit_format"]
-    g[E_POS]["inputs"]["prompt"] = m.get("prefix", "") + instruction
-    g[E_SAMPLER]["inputs"].update(seed=seed, steps=m["steps"], cfg=m["cfg"], scheduler=m.get("scheduler", "sgm_uniform"))
-    g[M_SAVE]["inputs"]["filename_prefix"] = prefix
     return g
 
 
@@ -192,6 +144,7 @@ def build_h3(
     prefix: str,
     first_frame: str | None = None,  # filename already uploaded to Comfy
     refmods: list[RefmodRef] | None = None,
+    include_refmod_hint: bool = True,
     steps: int = 8,
     loras: list[tuple[str, float, str]] | None = None,  # defaults to all of H_LORAS
     model: str = "default",  # a key of H3_MODELS
@@ -241,6 +194,19 @@ def build_h3(
                 stack.append(entry)
             entry.update(on=True, str=r.strength, vstr=r.strength, astr=r.strength, copies=r.copies)
         g[H_REFMOD_LOADER]["inputs"]["stack_data"] = json.dumps(stack)
+        if any(r.strength > 0 for r in refmods):
+            g[H_REQUIRE_REFMODS] = {"class_type": "ImagineRequireRefMods", "inputs": {"mods": [H_REFMOD_LOADER, 0]}}
+            g[H_REFMOD_APPLY]["inputs"]["mods"] = [H_REQUIRE_REFMODS, 0]
+        if include_refmod_hint:
+            hint = [H_REFMOD_LOADER, 1]
+            if len(refmods) == 1:
+                g[H_SUBJECT_HINT] = {"class_type": "RegexReplace", "inputs": {
+                    "string": hint, "regex_pattern": r"(^|; )identity: ", "replace": r"\1identity: <Subject 1>: ",
+                    "case_insensitive": False}}
+                hint = [H_SUBJECT_HINT, 0]
+            g[H_PROMPT_WITH_HINT] = {"class_type": "StringConcatenate", "inputs": {
+                "string_a": hint, "string_b": [H_PROMPT, 0], "delimiter": "\n\n"}}
+            g[H_COND]["inputs"]["prompt"] = [H_PROMPT_WITH_HINT, 0]
     else:  # no refmod: rewire around the apply node and drop it
         g[H_EVICT]["inputs"]["conditioning"] = [H_COND, 0]
         del g[H_REFMOD_APPLY]

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS assets (
     id TEXT PRIMARY KEY, job_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS assets_created ON assets(created_at);
+CREATE INDEX IF NOT EXISTS assets_source_id ON assets(CAST(json_extract(data,'$.source_asset_id') AS TEXT));
 """
 
 
@@ -183,7 +184,8 @@ class Database:
             "WITH RECURSIVE tree(root, id, created) AS ("
             " SELECT id, id, created_at FROM assets WHERE json_extract(data,'$.source_asset_id') IS NULL"
             " OR json_extract(data,'$.source_asset_id') NOT IN (SELECT id FROM assets)"
-            " UNION ALL SELECT t.root, a.id, a.created_at FROM assets a JOIN tree t ON json_extract(a.data,'$.source_asset_id')=t.id),"
+            " UNION ALL SELECT t.root, a.id, a.created_at FROM tree t CROSS JOIN assets a INDEXED BY assets_source_id"
+            " WHERE CAST(json_extract(a.data,'$.source_asset_id') AS TEXT)=t.id),"
             " act(root, last) AS (SELECT root, MAX(created) FROM tree GROUP BY root)"
             " SELECT assets.data, act.last FROM assets JOIN act ON act.root=assets.id"
         )
@@ -201,7 +203,7 @@ class Database:
             return []
         marks = ",".join("?" * len(parent_ids))
         rows = await self._all(
-            f"SELECT data FROM assets WHERE json_extract(data,'$.source_asset_id') IN ({marks}) ORDER BY created_at, rowid",
+            f"SELECT data FROM assets WHERE CAST(json_extract(data,'$.source_asset_id') AS TEXT) IN ({marks}) ORDER BY created_at, rowid",
             tuple(parent_ids),
         )
         return [AssetMeta.model_validate_json(r) for r in rows]

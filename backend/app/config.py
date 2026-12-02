@@ -22,10 +22,12 @@ class Settings(BaseSettings):
     # Limits imposed by running the LLM next to the video model; raise when the LLM is not resident.
     video_max_megapixels: float = 1.2
     video_max_duration: float = 20.0
-    edit_model: Literal["hq", "charref", "h3still"] = "hq"  # default edit LoRA when a request does not choose one, see workflows.EDIT_MODELS
+    image_model: Literal["moss", "h3still"] = "moss"
+    edit_model: Literal["hq", "charref", "h3still"] = "h3still"
     h3_model: Literal["default", "motiontie", "silktie"] = "default"  # default H3 checkpoint, see workflows.H3_MODELS
     h3_sampler: Literal["default", "lcm_beta57"] = "default"  # default H3 sampler/scheduler pair, see workflows.H3_SAMPLERS
-    ref_model: Literal["charref", "snapref", "h3still"] = "charref"  # default way a new image takes a character from its icon, see workflows.REF_MODELS
+    ref_model: Literal["charref", "snapref", "h3still"] = "h3still"
+    h3_refmod_hints: bool = True
     llm_temperature: float = 1.0
     auto_tag: bool = True
     # Post-processing: RTX Video Super Resolution (KJNodes ImageResizeKJv2 + nvidia-vfx) and ComfyUI's native RIFE.

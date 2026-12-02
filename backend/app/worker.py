@@ -25,7 +25,7 @@ from .schemas import clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Ren
 
 log = logging.getLogger("worker")
 
-SAMPLER_NODES = {"18:7", "5504", wf.E_SAMPLER}  # Moss KSampler, H3 SamplerCustomAdvanced, edit KSampler
+SAMPLER_NODES = {"18:7", "5504"}  # Moss KSampler, H3 SamplerCustomAdvanced
 # Share of one render's progress bar per stage.
 ENHANCE_SHARE, SAMPLE_SHARE = 0.1, 0.8
 H3_FPS = 24
@@ -46,14 +46,18 @@ class Deps:
     llm: LlmClient
 
 
-async def starts_from_image(db, anchor_id: str | None) -> bool:
-    """True when the chain of source assets behind a video ends in a generated image."""
+async def source_image_resources(db, anchor_id: str | None, settings: Settings) -> list:
+    """Resources for the first image behind a video, if one exists."""
     seen = set()
     asset = await db.get_asset(anchor_id) if anchor_id else None
     while asset is not None and asset.kind is JobKind.video and asset.source_asset_id and asset.id not in seen:
         seen.add(asset.id)
         asset = await db.get_asset(asset.source_asset_id)
-    return asset is not None and asset.kind is not JobKind.video
+    if asset is None or asset.kind is JobKind.video:
+        return []
+    if asset.params.get("image_model") == "h3still" or asset.params.get("edit_model") == "h3still":
+        return wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", "default"))
+    return list(md.IMAGE_RESOURCES)
 
 
 def _workflow(settings: Settings, name: str) -> tuple[dict, dict]:
@@ -85,7 +89,6 @@ class Worker:
         self._flows = {
             JobKind.image: _workflow(deps.settings, "moss_image_api.json"),
             JobKind.video: _workflow(deps.settings, "h3_refmod_api.json"),
-            JobKind.edit: _workflow(deps.settings, "moss_edit_api.json"),
         }
 
     # ---- lifecycle
@@ -194,6 +197,18 @@ class Worker:
 
     async def _process(self, job: Job, prep: asyncio.Task | None = None) -> None:
         req = job.request
+        if req.kind is JobKind.edit and (req.image.edit_model or self.d.settings.edit_model) != "h3still":
+            if prep:
+                prep.cancel()
+            raise ValueError("MOSS image editing is no longer supported")
+        if req.reference_refmod and (req.image.ref_model or self.d.settings.ref_model) != "h3still":
+            if prep:
+                prep.cancel()
+            raise ValueError("MOSS character-reference generation is no longer supported")
+        if req.reference_refmod and (req.image.ref_strength is not None or req.image.ref_fidelity is not None):
+            if prep:
+                prep.cancel()
+            raise ValueError("MOSS reference strength and fidelity are no longer supported")
         if req.post_of:
             return await self._process_post(job)
         job.status = JobStatus.running
@@ -272,9 +287,6 @@ class Worker:
             first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
             if req.use_source_context:
                 source_prompt = await self._context_prompt(frame_src) if frame_src.kind is not JobKind.video else src.user_prompt
-        elif req.reference_refmod:
-            data = (self.d.settings.refmod_dir / f"{req.reference_refmod}.png").read_bytes()
-            first_frame = await self.d.comfy.upload_image(f"{job.id}.png", data)
 
         n = len(job.renders)
         enhanced = []
@@ -361,14 +373,10 @@ class Worker:
         post = job.request.kind is JobKind.video and (v.upscale > 1 or v.interpolate > 1)
         # a request may choose its models; an empty choice means the server default
         info["h3_model"], info["h3_sampler"] = v.model or self.d.settings.h3_model, v.sampler or self.d.settings.h3_sampler
-        info["edit_model"] = self._edit_model(job.request)
+        info["edit_model"] = "h3still" if job.request.is_edit else None
         info["ref_model"] = (job.request.image.ref_model or self.d.settings.ref_model) if job.request.reference_refmod else None
-        if info["ref_model"]:  # a reference character: the model that read it is what the asset records
-            info["edit_model"] = info["ref_model"]
-            img = job.request.image
-            info["ref_strength"] = 1.0 if img.ref_strength is None else img.ref_strength
-            info["ref_fidelity"] = 1.0 if img.ref_fidelity is None else img.ref_fidelity
-        info["h3_still"] = info["edit_model"] == "h3still"  # H3 renders this image, as a single frame
+        info["h3_still"] = job.request.is_edit or (
+            job.request.kind is JobKind.image and (job.request.image.model or self.d.settings.image_model) == "h3still")
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -467,13 +475,8 @@ class Worker:
                 outputs = ev["outputs"]
         return outputs
 
-    def _edit_model(self, req) -> str:
-        """The edit LoRA: always charref with a reference character, else the request's choice or the server default."""
-        return "charref" if req.reference_refmod else req.image.edit_model or self.d.settings.edit_model
-
     def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
         req = job.request
-        graph_src, _ = self._flows[JobKind.edit if req.is_edit else req.kind]
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
         if info["ref_model"] == "h3still":  # H3 renders the image itself, the character comes from its refmod
@@ -481,28 +484,28 @@ class Worker:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels,
                                   refmods=[RefmodRef(name=req.reference_refmod, strength=1.0, copies=req.image.ref_copies or 1)], steps=v.steps,
+                                  include_refmod_hint=self.d.settings.h3_refmod_hints,
                                   loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
-        elif info["h3_still"]:  # an edit by H3: the source is <Picture 1>
+        elif req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             v = req.video
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=v.steps, refmods=v.refmods,
+                                 include_refmod_hint=self.d.settings.h3_refmod_hints,
                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
-        elif info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
-            g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                                 aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet,
-                                 strength=info["ref_strength"], fidelity=info["ref_fidelity"])
-        elif req.is_edit:
-            g = wf.build_edit(graph_src, instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
-                              megapixels=req.image.megapixels, source=first_frame, model=info["edit_model"],
-                              aspect_ratio=req.image.aspect_ratio if req.reference_refmod else None, unet=unet)
+        elif info["h3_still"]:
+            v = req.video
+            g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=v.steps,
+                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif req.kind is JobKind.image:
-            g = wf.build_moss(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+            g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
         else:
             v = req.video
-            g = wf.build_h3(graph_src, prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+            g = wf.build_h3(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=v.refmods, steps=v.steps,
+                            include_refmod_hint=self.d.settings.h3_refmod_hints,
                             loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         wf.assert_valid(g)
         return g
@@ -515,10 +518,6 @@ class Worker:
                 data = await self.d.comfy.fetch(f["filename"], f.get("subfolder", ""), f.get("type", "output"))
                 return data, f["filename"].rsplit(".", 1)[-1].lower()
         return None
-
-    async def _starts_from_image(self, anchor_id: str | None) -> bool:
-        """True when a video's first frame is a generated image (directly, or via the video being post-processed)."""
-        return await starts_from_image(self.d.db, anchor_id)
 
     async def _auto_tags(self, prompt: str) -> list[str]:
         """Best-effort: tags from the existing vocabulary that fit the prompt. Never fails a render."""
@@ -551,7 +550,7 @@ class Worker:
         if not files or files[0][0] is None:
             raise ComfyError("workflow produced no output file")
 
-        _, wf_info = self._flows[req.kind]
+        _, wf_info = self._flows[JobKind.video if info.get("h3_still") else req.kind]
         if anchor_id and await self.d.db.get_asset(anchor_id) is None:
             anchor_id = None  # the source was deleted while this job ran; keep the result visible as a root
         wf_info = info.get("workflow", wf_info)
@@ -562,8 +561,9 @@ class Worker:
         tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
-        if is_video and await self._starts_from_image(anchor_id):
-            video_resources = md.IMAGE_RESOURCES + video_resources  # the first frame was made by the Moss Image checkpoint
+        if is_video:
+            source_resources = await source_image_resources(self.d.db, anchor_id, s)
+            video_resources = source_resources + [resource for resource in video_resources if resource not in source_resources]
         # an H3 Still image was made by the H3 checkpoint, not by Moss
         image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("h3_still") else md.IMAGE_RESOURCES
         for main, thumb in files:
@@ -603,6 +603,10 @@ class Worker:
 
             p = req.video if is_video else req.image
             params = {"seed": r.seed, "aspect_ratio": p.aspect_ratio, "megapixels": p.megapixels}
+            if not is_video and not req.is_edit:
+                params["image_model"] = "h3still" if info.get("h3_still") else "moss"
+                if info.get("h3_still"):
+                    params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
             if is_video:
                 params.update(
                     duration=p.duration, steps=p.steps, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
@@ -612,8 +616,6 @@ class Worker:
             if req.is_edit:
                 params["op"] = "edit"
                 params["edit_model"] = info["edit_model"]
-                if info.get("ref_model") == "snapref":  # how strongly the icon was read
-                    params.update(ref_strength=info["ref_strength"], ref_fidelity=info["ref_fidelity"])
                 if info.get("h3_still"):  # the checkpoint and sampler that drew it
                     params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
                     if not req.reference_refmod:  # an edit can carry refmods of its own

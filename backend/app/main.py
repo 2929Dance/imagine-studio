@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -31,12 +32,13 @@ from . import choices
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
 from .tagging import auto_tag
+from .thumbnails import gallery_thumbnail
 from .schemas import (
     AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
     RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
     VideoParams,
 )
-from .worker import Deps, Worker, starts_from_image
+from .worker import Deps, Worker, source_image_resources
 
 
 class SetupStart(BaseModel):
@@ -46,6 +48,8 @@ class SetupStart(BaseModel):
 
 def create_app(settings: Settings | None = None, comfy=None, llm=None, installer: Installer | None = None) -> FastAPI:
     settings = settings or Settings()
+    thumbnail_slots = asyncio.Semaphore(3)
+    thumbnail_dir = settings.data_dir / "gallery_thumbnails"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -86,9 +90,11 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             refmods=[RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").exists()) for n in refmod_names()],
             h3_models=await choices.options(settings, d.comfy, "h3_model"),
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
+            image_models=await choices.options(settings, d.comfy, "image_model"),
             edit_models=await choices.options(settings, d.comfy, "edit_model"),
             ref_models=await choices.options(settings, d.comfy, "ref_model"),
-            h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, edit_model=settings.edit_model, ref_model=settings.ref_model,
+            h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
+            edit_model="h3still", ref_model="h3still",
         )
 
     # ------------------------------------------------------------ model setup
@@ -132,23 +138,30 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
             wanted += [("h3_model", v.model), ("h3_sampler", v.sampler)]
-        if req.kind is JobKind.edit and not req.reference_refmod:
-            wanted.append(("edit_model", req.image.edit_model))
-            if (req.image.edit_model or settings.edit_model) == "h3still":  # H3 renders it: its checkpoint and sampler apply
-                unknown = [r.name for r in req.video.refmods if r.name not in refmod_names()]
-                if unknown:
-                    raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
-                wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
-        if req.reference_refmod:  # the edit model is fixed here; what varies is how the character is read from the icon
-            wanted.append(("ref_model", req.image.ref_model))
-            if (req.image.ref_model or settings.ref_model) == "h3still":  # H3 renders it: its checkpoint and sampler apply
+        if req.kind is JobKind.edit:
+            wanted.append(("edit_model", req.image.edit_model or "h3still"))
+            unknown = [r.name for r in req.video.refmods if r.name not in refmod_names()]
+            if unknown:
+                raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
+            wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
+        if req.reference_refmod:
+            wanted.append(("ref_model", req.image.ref_model or "h3still"))
+            wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
+            if req.image.ref_strength is not None or req.image.ref_fidelity is not None:
+                raise HTTPException(422, "MOSS reference strength and fidelity are no longer supported")
+        elif req.kind is JobKind.image:
+            wanted.append(("image_model", req.image.model))
+            if (req.image.model or settings.image_model) == "h3still":
                 wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
         for field, given in wanted:
             if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
                 raise HTTPException(422, why)
-        if req.reference_refmod and (req.reference_refmod not in refmod_names()
-                                     or not (settings.refmod_dir / f"{req.reference_refmod}.png").exists()):
-            raise HTTPException(422, f"refmod {req.reference_refmod} has no icon image")
+        if req.kind is JobKind.edit:
+            req.image.edit_model = "h3still"
+        if req.reference_refmod:
+            req.image.ref_model = "h3still"
+        if req.reference_refmod and req.reference_refmod not in refmod_names():
+            raise HTTPException(422, f"unknown refmod: {req.reference_refmod}")
         if req.post_of:
             target = await d.db.get_asset(req.post_of)
             if target is None or target.kind is not JobKind.video:
@@ -342,10 +355,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if not src.is_file():
             raise HTTPException(404, "the media file is missing")
         resources: list = list(md.IMAGE_RESOURCES)
+        if meta.kind is JobKind.image and (meta.params.get("image_model") == "h3still" or meta.params.get("edit_model") == "h3still"):
+            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
         if meta.kind is JobKind.video:
             resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
-            if await starts_from_image(deps(request).db, meta.source_asset_id):
-                resources = md.IMAGE_RESOURCES + resources
+            source_resources = await source_image_resources(deps(request).db, meta.source_asset_id, settings)
+            resources = source_resources + [resource for resource in resources if resource not in source_resources]
         try:
             tmp = Path(tempfile.mkdtemp()) / src.name
             shutil.copyfile(src, tmp)
@@ -364,6 +379,18 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         meta = await _asset_or_404(request, asset_id)
         return _file(meta.thumbnail or meta.file)
 
+    @app.get("/api/assets/{asset_id}/gallery-thumbnail")
+    async def asset_gallery_thumbnail(asset_id: str, request: Request):
+        meta = await _asset_or_404(request, asset_id)
+        if meta.kind is JobKind.video and not meta.thumbnail:
+            return _file(meta.file)
+        source = settings.media_dir / (meta.thumbnail or meta.file)
+        if not source.is_file():
+            raise HTTPException(404, "the media file is missing")
+        async with thumbnail_slots:
+            path = await asyncio.to_thread(gallery_thumbnail, source, thumbnail_dir / f"{meta.id}.webp")
+        return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
+
     async def _remove(db, plan: DeletePlan) -> None:
         for kid_id, source in plan.reattach.items():
             await _save_meta(await db.set_source(kid_id, source))
@@ -374,6 +401,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                     (settings.media_dir / name).unlink(missing_ok=True)
                 except OSError:  # e.g. Windows keeps a file that is still being streamed; the entry is gone either way
                     logging.getLogger("api").warning("could not remove %s", name, exc_info=True)
+            try:
+                (thumbnail_dir / f"{meta.id}.webp").unlink(missing_ok=True)
+            except OSError:
+                logging.getLogger("api").warning("could not remove gallery thumbnail for %s", meta.id, exc_info=True)
 
     @app.delete("/api/assets/{asset_id}", status_code=204)
     async def delete_asset(asset_id: str, request: Request):
@@ -401,6 +432,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         is_edit = p.get("op") == "edit"
         prompt = m.user_prompt
         ref = p.get("reference_refmod")
+        if m.kind is JobKind.image and (is_edit or ref) and p.get("edit_model") != "h3still":
+            raise HTTPException(409, "This asset used a removed MOSS edit/reference model; start a new H3 Still generation instead.")
         names = [r["name"] for r in p.get("refmods", [])] if m.kind is JobKind.video or p.get("refmods") else [ref] if ref else []
         if names:  # refmods were typed as @mentions; put them back so the prompt reads as written
             tags = " ".join(f"@{re.sub(r'_?refmod$', '', n, flags=re.I)}" for n in names)
@@ -414,8 +447,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         common = {"aspect_ratio": p.get("aspect_ratio"), "megapixels": p.get("megapixels"), "seed": seed}
         common = {k: v for k, v in common.items() if v is not None or k == "seed"}
         if m.kind is JobKind.image:
-            # an edit remix keeps the edit model it was made with (a reference character always uses charref)
-            req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None,
+            # H3 Still remixes keep their model and refmod settings.
+            req.image = ImageParams(**common, model=p.get("image_model", "moss"), edit_model=p.get("edit_model") if is_edit and not ref else None,
                                     ref_model=p.get("edit_model") if ref else None,
                                     ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None,
                                     ref_copies=p.get("ref_copies") if ref else None)

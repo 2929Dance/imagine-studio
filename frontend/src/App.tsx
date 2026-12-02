@@ -101,13 +101,14 @@ export default function App() {
     const loadCaps = () => api.capabilities().then(setCaps).catch(() => setCaps(null))
     loadCaps()
     refreshJobs()
-    refreshGallery()
     const t = setInterval(loadCaps, 10000)
     const es = new EventSource('/api/events')
+    let galleryRequested = false
     es.addEventListener('asset', refreshGallery)
     es.addEventListener('job', refreshJobs)
     // events are lost while the stream is down, so resync whenever it (re)connects
-    es.onopen = () => { refreshJobs(); refreshGallery() }
+    es.onopen = () => { galleryRequested = true; refreshJobs(); refreshGallery() }
+    es.onerror = () => { if (!galleryRequested) { galleryRequested = true; refreshGallery() } }
     es.addEventListener('progress', (e) => {
       const d = JSON.parse((e as MessageEvent).data) as { id: string; pct: number }
       setPct((p) => ({ ...p, [d.id]: d.pct }))

@@ -4,10 +4,11 @@ export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 export interface RefmodRef { name: string; strength: number; copies?: number }
 export interface ImageParams {
   aspect_ratio: string; megapixels: number; seed: number | null
+  model?: 'moss' | 'h3still' | null
   edit_model?: string | null; ref_model?: string | null
   ref_strength?: number | null; ref_fidelity?: number | null; ref_copies?: number | null
 }
-export interface VideoParams extends ImageParams {
+export interface VideoParams extends Omit<ImageParams, 'model'> {
   duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]
   model?: string | null; sampler?: string | null
 }
@@ -70,11 +71,13 @@ export interface Capabilities {
   refmods: { name: string; has_thumbnail: boolean }[]
   h3_models: ModelOption[]
   h3_samplers: ModelOption[]
+  image_models: ModelOption[]
   edit_models: ModelOption[]
   ref_models: ModelOption[]
   /** The server's default for each, used when a request does not choose */
   h3_model: string
   h3_sampler: string
+  image_model: 'moss' | 'h3still'
   edit_model: string
   ref_model: string
 }
@@ -151,6 +154,7 @@ export const api = {
 export const fileUrl = (id: string) => `/api/assets/${id}/file`
 export const downloadUrl = (id: string) => `/api/assets/${id}/download`
 export const thumbUrl = (id: string) => `/api/assets/${id}/thumbnail`
+export const galleryThumbUrl = (id: string) => `/api/assets/${id}/gallery-thumbnail`
 export const refmodThumb = (name: string) => `/api/refmods/${encodeURIComponent(name)}/thumbnail`
 
 export const defaultRequest = (kind: Kind): JobCreate => ({

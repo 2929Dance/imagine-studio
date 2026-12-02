@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { refmodThumb, thumbUrl } from '../lib/api'
-import type { Asset, Capabilities, JobCreate, Kind, ModelOption } from '../lib/api'
+import type { Asset, Capabilities, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
 import { dimensions, extractMentions, IMAGE_RES, refmodLabel, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
@@ -43,40 +43,36 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const maxDur = caps?.video_max_duration ?? 6
   const presets = isVideo ? VIDEO_RES : IMAGE_RES
   const preset = presets.find((p) => Math.abs(p.mp - params.megapixels) < 0.005)
-  const refmod = req.video.refmods[0]
   const tooBig = (mp: number) => isVideo && mp > maxMp + 1e-6
 
   // the model for this request: its own (a remix keeps what the asset was made with), else the last one picked, else the server's default
   const [choices, remember] = useChoices()
   const h3Model = req.video.model ?? choices.h3_model ?? caps?.h3_model
   const h3Sampler = req.video.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
-  const editModel = req.image.edit_model ?? choices.edit_model ?? caps?.edit_model
-  const refModel = req.image.ref_model ?? choices.ref_model ?? caps?.ref_model
-
-  // "@name" selects that refmod: the character for a video (or an H3 Still edit), or the reference image (edit LoRA) for a new image
+  // "@name" selects a refmod for video, editing, or a new H3 Still image.
   const isNewImage = req.kind === 'image'
-  const h3Edit = isEdit && editModel === 'h3still'
+  const h3Edit = isEdit
   const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
+  const character = mentions?.refmods[0] ?? (isNewImage ? req.reference_refmod : req.video.refmods[0]?.name)
+  const refmod: RefmodRef | null = character ? req.video.refmods.find((r) => r.name === character) ?? { name: character, strength: 1 } : null
   const text = mentions ? mentions.prompt : req.prompt.trim()
-  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && mentions?.refmods.length))) && !busy
+  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && character))) && !busy
   const [queue, setQueue] = useState(1)
   const [sending, setSending] = useState(false)
 
-  const hasRef = isNewImage && !!mentions?.refmods.length  // a new image with a character: how it is read from the icon
-  const refStrength = req.image.ref_strength ?? choices.ref_strength ?? 1
-  const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
-  const snapref = hasRef && refModel === 'snapref'
-  const h3still = (hasRef && refModel === 'h3still') || h3Edit  // H3 renders the image, so it takes H3's checkpoint and sampler
+  const hasRef = isNewImage && !!character
+  const imageModel = req.image.model ?? choices.image_model ?? caps?.image_model ?? 'moss'
+  const activeImageModel = hasRef ? 'h3still' : imageModel
+  const h3still = h3Edit || (isNewImage && activeImageModel === 'h3still')
   // how many times the refmod is injected: an edit carries it on its refmod, a new image with a character on the image params
-  const refCopies = (h3Edit ? req.video.refmods[0]?.copies : req.image.ref_copies) ?? choices.ref_copies ?? 1
+  const refCopies = (h3Edit ? refmod?.copies : req.image.ref_copies) ?? choices.ref_copies ?? 1
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
-      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null },
-          ...(editModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) }
-      : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null,
-          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}),
-          ...(refModel === 'h3still' ? { ref_copies: refCopies } : {}) },
-          ...(refModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) } : r
+      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: 'h3still' },
+          video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
+      : { ...r, image: { ...r.image, model: r.reference_refmod ? 'h3still' : imageModel,
+          ...(r.reference_refmod ? { ref_model: 'h3still', ref_strength: null, ref_fidelity: null, ref_copies: refCopies } : {}) },
+          ...(r.reference_refmod || imageModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) }
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -114,12 +110,11 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
 
   const buildReq = (): JobCreate => {
     if (isNewImage) {
-      const ref = mentions?.refmods[0] ?? null
-      return { ...req, prompt: ref ? mentions!.prompt : req.prompt, reference_refmod: ref }
+      return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, reference_refmod: character ?? null }
     }
     // a character left over from a remixed reference image must not follow the request into video or edit mode
     const clean = req.reference_refmod ? { ...req, reference_refmod: null } : req
-    if (!mentions?.refmods.length) return h3Edit && clean.video.refmods.length ? { ...clean, video: { ...clean.video, refmods: [] } } : clean
+    if (!mentions?.refmods.length) return clean
     const names = mentions.refmods.slice(0, caps?.max_refmods ?? 1)
     const refmods = names.map((name) => ({ ...(req.video.refmods.find((r) => r.name === name) ?? { name, strength: 1 }),
       ...(h3Edit ? { copies: refCopies } : {}) }))
@@ -178,9 +173,9 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             ref={taRef}
             rows={4}
             style={taHeight ? { height: taHeight } : undefined}
-            placeholder={isEdit ? `Describe the change, e.g. "make the dress red"…${h3Edit ? ' (@ to add a character)' : ''}`
-              : isVideo ? (source ? 'Describe the motion… (@ to pick a character)' : 'Describe the video… (@ to pick a character)')
-              : 'A rough idea is enough… (@ to use a character as the reference image)'}
+            placeholder={isEdit ? 'Describe the change… (@ to choose a character)'
+              : isVideo ? (source ? 'Describe the motion… (@ to choose a character)' : 'Describe the video… (@ to choose a character)')
+              : 'Describe the image… (@ to choose a character)'}
             value={req.prompt}
             onChange={(e) => { set({ prompt: e.target.value }); detect(e.target.value, e.target.selectionStart) }}
             onBlur={() => setMention(null)}
@@ -227,6 +222,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             disabled: tooBig(p.mp),
             title: tooBig(p.mp) ? `Above the server limit of ${maxMp} MP (IMAGINE_VIDEO_MAX_MEGAPIXELS)` : `${p.mp} MP`,
           }))} />
+        {isNewImage && caps && (caps.image_models?.length ?? 0) > 0 && (
+          <Menu label="Image model" display={shown(caps.image_models, activeImageModel)} value={activeImageModel}
+            onChange={(v) => { if (v === 'moss' || v === 'h3still') { setParams({ model: v }); remember({ image_model: v }) } }}
+            options={asOptions(caps.image_models).map((o) => hasRef && o.value === 'moss'
+              ? { ...o, disabled: true, title: 'Character references require H3 Still' } : o)} />
+        )}
         {isVideo ? (
           <>
             <Menu label="Length" display={`${req.video.duration}s`} value={req.video.duration}
@@ -237,28 +238,34 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                   onChange={(e) => setParams({ duration: +e.target.value })} />
               </label>
             </Menu>
-            {(caps?.refmods.length ?? 0) > 0 && (
-              <Menu label="Character" value={refmod?.name ?? ''}
-                display={refmod ? refmodLabel(refmod.name) : 'None'}
-                onChange={(name) => setParams({ refmods: name ? [{ name, strength: refmod?.strength ?? 1 }] : [] })}
-                options={[
-                  { value: '', label: 'None' },
-                  ...caps!.refmods.map((m) => ({
-                    value: m.name,
-                    label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{refmodLabel(m.name)}</span>,
-                  })),
-                ]}>
-                {refmod && (
-                  <label className="strength">
-                    Strength {refmod.strength}
-                    <input type="range" min={0} max={2} step={0.1} value={refmod.strength}
-                      onChange={(e) => setParams({ refmods: [{ ...refmod, strength: +e.target.value }] })} />
-                  </label>
-                )}
-              </Menu>
-            )}
           </>
         ) : null}
+        {(caps?.refmods.length ?? 0) > 0 && (
+          <Menu label="Character" value={character ?? ''}
+            display={character ? refmodLabel(character) : 'None'}
+            onChange={(name) => setReq({
+              ...req,
+              prompt: mentions?.refmods.length ? mentions.prompt : req.prompt,
+              ...(isNewImage ? { reference_refmod: name || null }
+                : { video: { ...req.video, refmods: name ? [{ name, strength: refmod?.strength ?? 1,
+                    ...(h3Edit ? { copies: refCopies } : {}) }] : [] } }),
+            })}
+            options={[
+              { value: '', label: 'None' },
+              ...caps!.refmods.map((m) => ({
+                value: m.name,
+                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{refmodLabel(m.name)}</span>,
+              })),
+            ]}>
+            {isVideo && refmod && (
+              <label className="strength">
+                Strength {refmod.strength}
+                <input type="range" min={0} max={2} step={0.1} value={refmod.strength}
+                  onChange={(e) => setParams({ refmods: [{ ...refmod, strength: +e.target.value }] })} />
+              </label>
+            )}
+          </Menu>
+        )}
         <Options>
           <div className="chips">
             <span className="hint">Detail</span>
@@ -295,7 +302,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               )}
             </div>
           )}
-          {caps && (isVideo || isEdit || hasRef) && (
+          {caps && (isVideo || h3still) && (
             <div className="chips">
               <span className="hint">Advanced</span>
               {(isVideo || h3still) && (
@@ -306,33 +313,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                     onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>
               )}
-              {isEdit && (
-                <Menu label="Edit model" display={shown(caps.edit_models, editModel)} value={editModel ?? ''}
-                  onChange={(v) => { setParams({ edit_model: v }); remember({ edit_model: v }) }} options={asOptions(caps.edit_models)} />
-              )}
-              {hasRef && (
-                <Menu label="Character" display={shown(caps.ref_models ?? [], refModel)} value={refModel ?? ''}
-                  onChange={(v) => { setParams({ ref_model: v }); remember({ ref_model: v }) }} options={asOptions(caps.ref_models ?? [])} />
-              )}
-              {snapref && (
-                <>
-                  <Menu label="Strength" display={refStrength} value={refStrength} onChange={() => {}} options={[]}>
-                    <label className="strength solo" title="How strongly the icon is read. 1 = as trained, 0 = off">
-                      {refStrength}
-                      <input type="range" min={0} max={2} step={0.05} value={refStrength}
-                        onChange={(e) => { const v = +e.target.value; setParams({ ref_strength: v }); remember({ ref_strength: v }) }} />
-                    </label>
-                  </Menu>
-                  <Menu label="Fidelity" display={refFidelity} value={refFidelity} onChange={() => {}} options={[]}>
-                    <label className="strength solo" title="1 keeps every detail of the icon (the most it goes); lower gives the prompt more room, e.g. to change the outfit">
-                      {refFidelity}
-                      <input type="range" min={0} max={1} step={0.05} value={refFidelity}
-                        onChange={(e) => { const v = +e.target.value; setParams({ ref_fidelity: v }); remember({ ref_fidelity: v }) }} />
-                    </label>
-                  </Menu>
-                </>
-              )}
-              {h3still && (
+              {(hasRef || h3Edit) && (
                 <Menu label="Copies" display={refCopies} value={refCopies} onChange={() => {}} options={[]}>
                   <label className="strength solo" title="How many times the character is injected. More copies hold the face tighter (2–3 is the sweet spot) but cost time and VRAM. Strength itself tops out at 1">
                     {refCopies}
@@ -340,8 +321,9 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                       onChange={(e) => {
                         const v = +e.target.value
                         remember({ ref_copies: v })
-                        if (h3Edit) setH3({ refmods: req.video.refmods.map((r) => ({ ...r, copies: v })) })
-                        else setParams({ ref_copies: v })
+                        if (h3Edit) {
+                          if (refmod) setH3({ refmods: [{ ...refmod, copies: v }] })
+                        } else setParams({ ref_copies: v })
                       }} />
                   </label>
                 </Menu>

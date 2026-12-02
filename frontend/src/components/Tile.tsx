@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fileUrl, thumbUrl } from '../lib/api'
+import { fileUrl, galleryThumbUrl } from '../lib/api'
 import type { AssetNode, Job } from '../lib/api'
 import { countDescendants, newest, pendingFor } from '../lib/presets'
 import { LivePreview } from './LivePreview'
@@ -41,11 +41,11 @@ export function Tile({ a, onOpen, onOpenJob, selecting, picked, onToggle, previe
   return (
     <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open} title={a.user_prompt}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <img src={thumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
+      <img src={galleryThumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
       {current && <LivePreview job={current} />}
       {live && !current && (last.kind === 'video'
-        ? <video className="hover-preview" src={fileUrl(last.id)} poster={thumbUrl(last.id)} muted loop autoPlay playsInline />
-        : last.id !== a.id && <img className="hover-preview" src={thumbUrl(last.id)} alt="" />)}
+        ? <video className="hover-preview" src={fileUrl(last.id)} poster={galleryThumbUrl(last.id)} muted loop autoPlay playsInline />
+        : last.id !== a.id && <img className="hover-preview" src={galleryThumbUrl(last.id)} alt="" />)}
       {a.kind === 'video' && <span className="badge play">▶</span>}
       {a.rating ? <span className="badge rate">{a.rating > 0 ? '👍' : '👎'}</span> : null}
       {selecting && <span className="check">{picked ? '✔' : ''}</span>}

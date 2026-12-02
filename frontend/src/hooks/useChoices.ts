@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 
 const KEY = 'imagine.generationChoices'
 
-/** The last model, sampler and edit model picked in the generation options. Unset means the server's default. */
+/** The last H3 model, sampler and refmod copies picked in the generation options. */
 export interface Choices {
-  h3_model?: string; h3_sampler?: string; edit_model?: string; ref_model?: string
-  ref_strength?: number; ref_fidelity?: number; ref_copies?: number
+  h3_model?: string; h3_sampler?: string; ref_copies?: number; image_model?: 'moss' | 'h3still'
 }
 
 const read = (): Choices => {

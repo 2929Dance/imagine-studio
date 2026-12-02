@@ -56,6 +56,7 @@ class ImageParams(BaseModel):
     aspect_ratio: str = "2:3 (Portrait Photo)"
     megapixels: float = Field(1.0, gt=0, le=4)
     seed: int | None = None  # None = random per variant
+    model: Literal["moss", "h3still"] | None = None  # text-to-image model; None = server default
     edit_model: str | None = None  # edit jobs: a key of workflows.EDIT_MODELS; None = the server default
     ref_model: str | None = None  # images with a reference character: a key of workflows.REF_MODELS; None = the server default
     ref_strength: float | None = Field(None, ge=0, le=2)  # SnapRef: how strongly the icon is read (1 = as trained); None = 1
@@ -90,7 +91,7 @@ class JobCreate(BaseModel):
     image: ImageParams = Field(default_factory=ImageParams)
     video: VideoParams = Field(default_factory=VideoParams)
     source_asset_id: str | None = None  # I2VA first frame (image asset)
-    reference_refmod: str | None = None  # image jobs: render with the edit LoRA using this refmod's icon as the reference image
+    reference_refmod: str | None = None  # image jobs: render with H3 Still and this refmod
     use_source_context: bool = True  # pass the source's enhanced prompt to the LLM
     parent_id: str | None = None  # remix lineage
     reuse_enhanced_prompt: str | None = None  # remix: skip LLM, render this exact prompt
@@ -209,12 +210,14 @@ class Capabilities(BaseModel):
     # selectable models and the server's default for each (used when a request leaves its choice empty)
     h3_models: list[ModelOption] = []
     h3_samplers: list[ModelOption] = []
+    image_models: list[ModelOption] = []
     edit_models: list[ModelOption] = []
     ref_models: list[ModelOption] = []
     h3_model: str = "default"
     h3_sampler: str = "default"
-    edit_model: str = "hq"
-    ref_model: str = "charref"
+    image_model: str = "moss"
+    edit_model: str = "h3still"
+    ref_model: str = "h3still"
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---
