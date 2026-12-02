@@ -122,8 +122,8 @@ export const api = {
   cancel: (id: string) => req<Job>(`/jobs/${id}/cancel`, json('POST')),
   gallery: (before?: string) => req<AssetNode[]>(`/gallery?limit=30${before ? `&before=${encodeURIComponent(before)}` : ''}`),
   tree: (rootId: string) => req<AssetNode>(`/gallery/${rootId}`),
-  reel: (limit = 20, rating?: number, tag?: string, character?: string) =>
-    req<Asset[]>(`/reel?limit=${limit}${rating === undefined ? '' : `&rating=${rating}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${character ? `&character=${encodeURIComponent(character)}` : ''}`),
+  reel: (limit = 20, rating?: number, tag?: string, character?: string, exclude: string[] = [], avoidFirst?: string) =>
+    req<Asset[]>('/reel', json('POST', { limit, rating, tag, character, exclude, avoid_first: avoidFirst })),
   rate: (id: string, rating: -1 | 0 | 1) => req<Asset>(`/assets/${id}/rating`, json('PUT', { rating })),
   tags: () => req<{ tag: string; count: number }[]>('/tags'),
   setTags: (id: string, tags: string[]) => req<Asset>(`/assets/${id}/tags`, json('PUT', { tags })),
@@ -159,7 +159,7 @@ export const defaultRequest = (kind: Kind): JobCreate => ({
   prompt: '',
   variants: 1,
   enhance: true,
-  image: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 1, seed: null },
+  image: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 2, seed: null },
   video: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 0.4, duration: 6, upscale: 1, interpolate: 1, seed: null },
   h3: { steps: 8, refmods: [] },
   source_asset_id: null,

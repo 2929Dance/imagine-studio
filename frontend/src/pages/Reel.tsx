@@ -61,30 +61,61 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
   const [autoplay, setAutoplay] = useState(() => localStorage.getItem('reel-autoplay') === '1')
   const toggleAutoplay = () => setAutoplay((v) => { localStorage.setItem('reel-autoplay', v ? '0' : '1'); return !v })
   const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const seen = useRef(new Set<string>())
+  const last = useRef<string | undefined>(undefined)
+  const requestVersion = useRef(0)
+  const inFlight = useRef(false)
+  const [filterVersion, setFilterVersion] = useState(0)
   const [{ rating, tag, character }, setFilter] = useState<{ rating?: number; tag?: string; character?: string }>(() => {
     const q = new URLSearchParams(window.location.hash.split('?')[1])
     const r = q.get('rating')
     return { rating: r === null ? undefined : Number(r), tag: q.get('tag') ?? undefined, character: q.get('character') ?? undefined }
   })
-  const current = useRef({ rating, tag, character })
-  current.current = { rating, tag, character }
-
-  const more = useCallback(() => {
-    const asked = { rating, tag, character }
-    return api.reel(BATCH, rating, tag, character).then((c) => {
-      const now = current.current
-      if (now.rating === asked.rating && now.tag === asked.tag && now.character === asked.character) setClips((p) => [...p, ...c])
-    }).catch(() => {}).finally(() => setLoaded(true))
+  const more = useCallback(async () => {
+    if (inFlight.current) return
+    const version = requestVersion.current
+    inFlight.current = true
+    try {
+      let next = await api.reel(BATCH, rating, tag, character, [...seen.current])
+      if (version !== requestVersion.current) return
+      if (!next.length && seen.current.size) {
+        next = await api.reel(BATCH, rating, tag, character, [], last.current)
+        if (version !== requestVersion.current) return
+        seen.current.clear()
+      }
+      setError(null)
+      next.forEach((clip) => seen.current.add(clip.id))
+      if (next.length) {
+        last.current = next[next.length - 1].id
+        setClips((previous) => [...previous, ...next])
+      }
+    } catch (e) {
+      if (version === requestVersion.current) setError(`Could not load videos: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      if (version === requestVersion.current) {
+        inFlight.current = false
+        setLoaded(true)
+      }
+    }
   }, [rating, tag, character])
-  useEffect(() => { more() }, [more])
+  useEffect(() => { more() }, [more, filterVersion])
 
-  const jumpToTag = (t: string) => {
+  const resetFilter = (filter: { rating?: number; tag?: string; character?: string }) => {
+    requestVersion.current++
+    inFlight.current = false
+    seen.current.clear()
+    last.current = undefined
     setClips([])
     setActive(0)
     setLoaded(false)
-    setFilter({ tag: t })
+    setError(null)
+    setFilter(filter)
+    setFilterVersion((v) => v + 1)
+    if (box.current) box.current.scrollTop = 0
   }
+  const jumpToTag = (t: string) => resetFilter({ tag: t })
 
   // switch as soon as a clip is more than half in view instead of waiting for the momentum scroll to settle
   useEffect(() => {
@@ -116,7 +147,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
         <button type="button" className="ghost" onClick={onClose}>← Back</button>
         {(tag || character) && (
           <button type="button" className="ghost" title="Show all videos"
-            onClick={() => { setClips([]); setActive(0); setLoaded(false); setFilter({}) }}>{tag ? `#${tag}` : refmodLabel(character ?? '')} ✕</button>
+            onClick={() => resetFilter({})}>{tag ? `#${tag}` : refmodLabel(character ?? '')} ✕</button>
         )}
       </div>
       <div className="reel-scroll" ref={box}>
@@ -142,7 +173,8 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
           })}
         </div>
       )}
-      {loaded && !clips.length && <p className="hint empty">No videos yet.</p>}
+      {error && <div className="reel-error" role="alert">{error} <button type="button" onClick={more}>Retry</button></div>}
+      {loaded && !clips.length && !error && <p className="hint empty">No videos yet.</p>}
     </div>
   )
 }

@@ -11,6 +11,8 @@ export const IMAGE_RES = [
   { label: '0.5 MP', mp: 0.5 },
   { label: '1 MP', mp: 1 },
   { label: '2 MP', mp: 2 },
+  { label: '4 MP', mp: 4 },
+  { label: '8 MP', mp: 8 },
 ]
 
 export const shortAspect = (a: string) => a.split(' ')[0]

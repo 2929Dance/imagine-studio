@@ -15,7 +15,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 - **Single FIFO queue.** One task runs at a time. ComfyUI's dynamic unloading swaps Moss, H3 and the LLM in and out of VRAM.
 - **Post-processing.** RTX VSR upscale and RIFE frame interpolation on any video.
 - **Remix.** Every asset stores its full recipe (prompt, enhanced prompt, seed, size, LoRAs, refmods). *Remix* re-enhances the original prompt for a new variation; *Exact remix* replays the same seed and enhanced prompt.
-- **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, 👍/👎 ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel.
+- **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, 👍/👎 ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel. The reel shuffles matching videos without repeats until each has appeared, then starts another cycle.
 - **Gallery thumbnails.** Small previews are generated on first view and cached in `backend/data/gallery_thumbnails`; originals and video posters remain unchanged.
 - **Portable metadata.** Recipes are embedded in downloaded PNG and MP4 files, including [Civitai](https://civitai.com) resource hashes so uploads link the models automatically.
 - **Responsive UI** that works down to phone widths.
@@ -111,7 +111,7 @@ Recognized mentions are highlighted in the prompt editor and focus-page prompt; 
 
 The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain non-ASCII text. If you start ComfyUI yourself, use Python's `-X utf8` option. A selected refmod that fails to load causes the job to fail instead of silently rendering without it.
 
-**Choosing models.** For text-to-image, use **Image model** to select MOSS Image (quality, default) or H3 Still (fast). Toggle characters in **Character** or type `@character` mentions; reference images use H3 Still automatically. Edits also use H3 Still, with the source as `<Picture 1>`. Each character has its own video strength (0–1) or image/edit **Copies** slider, injecting it up to four times for a tighter face at additional VRAM and time cost. Edits retain the source's aspect ratio; H3 Still works best at around 2.5–3 MP. H3 Still needs [Fizgig H3 Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) and the H3 VAEs; it unloads Moss and loads H3, like a video.
+**Choosing models.** For text-to-image, use **Image model** to select MOSS Image (quality, default) or H3 Still (fast). Toggle characters in **Character** or type `@character` mentions; reference images use H3 Still automatically. Edits also use H3 Still, with the source as `<Picture 1>`. Each character has its own video strength (0–1) or image/edit **Copies** slider, injecting it up to four times for a tighter face at additional VRAM and time cost. Images and edits offer resolutions up to 8 MP; larger renders need more time and memory. Edits retain the source's aspect ratio; H3 Still works best at around 2.5–3 MP or higher. H3 Still needs [Fizgig H3 Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) and the H3 VAEs; it unloads Moss and loads H3, like a video.
 
 Under **Options → Advanced**, H3 images and videos offer a checkpoint (the default fused model with its LoRA stack, or MotionTie / SilkTie without LoRAs) and sampler (Euler / simple, or LCM / beta57). Your last picks are remembered, and a remix retains the original choices. Unavailable choices are greyed out with a reason. MotionTie and SilkTie are not downloaded automatically: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` and `silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. H3 uses `minimax_h3_video_vae_mt_fp16.safetensors` and `minimax_h3_audio_vae_mt_fp32.safetensors` from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT), downloaded by the settings page. The `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
 
@@ -180,7 +180,7 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `PUT /api/assets/{id}/rating`, `PUT /api/assets/{id}/tags` | Rate and tag |
 | `POST /api/assets/{id}/remix` | Build a new job from an asset's recipe |
 | `POST /api/assets/{id}/postprocess` | Upscale and/or interpolate a video |
-| `GET /api/reel` | Randomised videos, filterable by rating, tag and character |
+| `GET /api/reel` / `POST /api/reel` | Randomised videos, filterable by rating, tag and character. POST accepts `exclude` IDs and an `avoid_first` ID for non-repeating playlist cycles. |
 
 ## Project layout
 

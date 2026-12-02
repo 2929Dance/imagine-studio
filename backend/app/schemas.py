@@ -57,7 +57,7 @@ class RefmodRef(BaseModel):
 class ImageParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     aspect_ratio: str = "2:3 (Portrait Photo)"
-    megapixels: float = Field(1.0, gt=0, le=4)
+    megapixels: float = Field(1.0, gt=0, le=8)
     seed: int | None = None  # None = random per variant
     model: Literal["moss", "h3still"] | None = None  # text-to-image model; None = server default
 
@@ -238,6 +238,15 @@ class EventName(StrEnum):
 
 class RatingBody(BaseModel):
     rating: Literal[-1, 0, 1]
+
+
+class ReelRequest(BaseModel):
+    limit: int = Field(20, ge=1, le=100)
+    rating: Literal[-1, 0, 1] | None = None
+    tag: str | None = None
+    character: str | None = None
+    exclude: list[str] = Field(default_factory=list)
+    avoid_first: str | None = None
 
 
 class DeleteBody(BaseModel):

@@ -267,6 +267,7 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 
 .reel { position: fixed; inset: 0; z-index: 50; background: #000; height: 100dvh; }
 .reel-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; }
+.reel-error { position: absolute; z-index: 3; left: 50%; top: 60px; transform: translateX(-50%); padding: 8px; border-radius: 6px; background: var(--panel); color: var(--bad); }
 .reel-scroll { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 .reel-item { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; display: flex; justify-content: center; align-items: center; }
 .reel-item video { width: 100%; height: 100%; object-fit: contain; background: #000; cursor: pointer; -webkit-tap-highlight-color: transparent; }

@@ -35,7 +35,7 @@ from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
     AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, H3Params, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
-    REQUEST_VERSION, RatingBody, RefmodInfo, RefmodRef, TagsBody, clean_tags,
+    REQUEST_VERSION, RatingBody, ReelRequest, RefmodInfo, RefmodRef, TagsBody, clean_tags,
     VideoParams,
 )
 from .worker import Deps, Worker, source_image_resources
@@ -287,6 +287,11 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                    character: str | None = None):
         """A random selection of videos for the reel view."""
         return await deps(request).db.random_videos(limit, rating, tag, character)
+
+    @app.post("/api/reel", response_model=list[AssetMeta])
+    async def reel_batch(body: ReelRequest, request: Request):
+        """A random batch excluding videos already included in the current reel cycle."""
+        return await deps(request).db.random_videos(body.limit, body.rating, body.tag, body.character, body.exclude, body.avoid_first)
 
     async def _nest(db, roots: list[AssetMeta], activity: dict[str, str] | None = None) -> list[AssetNode]:
         nodes = {m.id: AssetNode(**m.model_dump(), activity=(activity or {}).get(m.id)) for m in roots}

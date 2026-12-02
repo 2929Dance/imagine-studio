@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -163,7 +164,8 @@ class Database:
         return [AssetMeta.model_validate_json(r) for r in await self._all(sql, tuple(args))]
 
     async def random_videos(self, limit: int = 20, rating: int | None = None, tag: str | None = None,
-                            character: str | None = None) -> list[AssetMeta]:
+                            character: str | None = None, exclude: list[str] | None = None,
+                            avoid_first: str | None = None) -> list[AssetMeta]:
         sql, args = "SELECT data FROM assets WHERE kind='video'", []
         if tag:
             sql += " AND EXISTS (SELECT 1 FROM json_each(assets.data,'$.tags') WHERE value=?)"
@@ -175,7 +177,15 @@ class Database:
         if rating is not None:
             sql += " AND COALESCE(json_extract(data,'$.rating'), 0)=?"
             args.append(rating)
-        rows = await self._all(sql + " ORDER BY RANDOM() LIMIT ?", (*args, limit))
+        if exclude:
+            sql += " AND id NOT IN (SELECT value FROM json_each(?))"
+            args.append(json.dumps(exclude))
+        if avoid_first:
+            sql += " ORDER BY CASE WHEN id=? THEN 1 ELSE 0 END, RANDOM() LIMIT ?"
+            args.append(avoid_first)
+        else:
+            sql += " ORDER BY RANDOM() LIMIT ?"
+        rows = await self._all(sql, (*args, limit))
         return [AssetMeta.model_validate_json(r) for r in rows]
 
     async def list_roots(self, limit: int = 50, before: str | None = None) -> list[tuple[AssetMeta, str]]:

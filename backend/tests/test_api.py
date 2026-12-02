@@ -4,6 +4,7 @@ import json
 import os
 import struct
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -183,6 +184,36 @@ def test_setup_endpoints_accept_json_body(ctx, monkeypatch):
     assert c.post("/api/setup/download", json={"profile": "bogus"}).status_code == 422
 
 
+def test_reel_batches_exclude_seen_and_preserve_filters(ctx):
+    c, _, _ = ctx
+    db = c.app.state.deps.db
+    for i in range(26):
+        asset = AssetMeta(
+            id=f"video-{i}", kind="video", created_at=datetime.now(timezone.utc), job_id="job",
+            user_prompt="", enhanced_prompt="", enhance_enabled=False, file=f"{i}.mp4",
+            rating=1 if i < 24 else 0, tags=["chosen"] if i < 25 else [],
+            params={"refmods": [{"name": "character"}]} if i < 23 else {},
+        )
+        c.portal.call(db.insert_asset, asset)
+    filters = {"rating": 1, "tag": "chosen", "character": "character"}
+    first = c.post("/api/reel", json={**filters, "limit": 20}).json()
+    first_ids = [a["id"] for a in first]
+    assert len(set(first_ids)) == 20
+    second = c.post("/api/reel", json={**filters, "exclude": first_ids}).json()
+    second_ids = [a["id"] for a in second]
+    assert len(second_ids) == 3 and not set(first_ids).intersection(second_ids)
+    seen = first_ids + second_ids
+    assert c.post("/api/reel", json={**filters, "exclude": seen}).json() == []
+    restarted = c.post("/api/reel", json={**filters, "avoid_first": second_ids[-1]}).json()
+    assert restarted[0]["id"] != second_ids[-1]
+    assert len(c.get("/api/reel", params={**filters, "limit": 100}).json()) == 23
+
+    only_one = c.post("/api/reel", json={**filters, "exclude": seen[:-1], "avoid_first": seen[-1]}).json()
+    assert [a["id"] for a in only_one] == [seen[-1]]
+    many_exclusions = seen[:-1] + [f"missing-{i}" for i in range(1500)]
+    assert [a["id"] for a in c.post("/api/reel", json={**filters, "exclude": many_exclusions}).json()] == [seen[-1]]
+
+
 def wait(c, job_id, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
@@ -254,6 +285,36 @@ def test_text_to_image_model_and_remix(ctx):
     moss = c.get("/api/assets").json()[0]
     from app.metadata import IMAGE_RESOURCES
     assert c.portal.call(source_image_resources, c.app.state.deps.db, moss["id"], settings) == IMAGE_RESOURCES
+
+
+@pytest.mark.parametrize("model", ["moss", "h3still"])
+@pytest.mark.parametrize("megapixels", [4, 8])
+def test_large_image_resolutions_and_remix(ctx, model, megapixels):
+    c, _, comfy = ctx
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat", "image": {"model": model, "megapixels": megapixels}})
+    assert r.status_code == 202, r.text
+    job = wait(c, r.json()["id"])
+    assert job["status"] == "done", job
+    graph = comfy.graphs[-1]
+    assert graph[w.H_RES if model == "h3still" else w.M_RES]["inputs"]["megapixels"] == megapixels
+    asset = c.get(f"/api/assets/{job['renders'][0]['asset_ids'][0]}").json()
+    assert asset["params"]["megapixels"] == megapixels
+    remix = c.post(f"/api/assets/{asset['id']}/remix").json()
+    assert remix["image"]["megapixels"] == megapixels and remix["image"]["model"] == model
+
+
+def test_large_edit_resolution_and_image_limit(ctx):
+    c, _, comfy = ctx
+    source = _asset(c, kind="image", prompt="a cat")
+    req = {"kind": "edit", "prompt": "red", "source_asset_id": source, "image": {"megapixels": 8}}
+    r = c.post("/api/jobs", json=req)
+    assert r.status_code == 202, r.text
+    job = wait(c, r.json()["id"])
+    assert job["status"] == "done", job
+    assert comfy.graphs[-1][w.H_EDIT_SCALE]["inputs"]["megapixels"] == 8
+    remix = c.post(f"/api/assets/{job['renders'][0]['asset_ids'][0]}/remix").json()
+    assert remix["kind"] == "edit" and remix["image"]["megapixels"] == 8
+    assert c.post("/api/jobs", json={**req, "image": {"megapixels": 8.01}}).status_code == 422
 
 
 def test_legacy_moss_assets_remain_viewable_but_cannot_be_remixed(ctx):
