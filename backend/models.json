@@ -7,6 +7,8 @@
   { "repo": "Comfy-Org/MiniMax-H3", "file": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "dest": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "note": "H3 text encoder (27 GB)" },
   { "repo": "Comfy-Org/MiniMax-H3", "file": "vae/minimax_h3_sol_vae_int8_convrot.safetensors", "dest": "vae/minimax_h3_sol_vae_int8_convrot.safetensors", "note": "H3 video VAE (2 GB)" },
   { "repo": "Comfy-Org/MiniMax-H3", "file": "vae/minimax_h3_audio_vae_fp32.safetensors", "dest": "vae/minimax_h3_audio_vae_fp32.safetensors", "note": "H3 audio VAE (0.6 GB)" },
+  { "repo": "lovartai/H3-VAE-MT", "file": "comfy/minimax_h3_video_vae_mt_fp16.safetensors", "dest": "vae/minimax_h3_video_vae_mt_fp16.safetensors", "note": "H3 video VAE for MotionTie / SilkTie (5.2 GB)" },
+  { "repo": "lovartai/H3-VAE-MT", "file": "comfy/minimax_h3_audio_vae_mt_fp32.safetensors", "dest": "vae/minimax_h3_audio_vae_mt_fp32.safetensors", "note": "H3 audio VAE for MotionTie / SilkTie (0.6 GB)" },
   { "repo": "t8star/Taeh3-Comfy", "file": "models/vae_approx/taeh3_2d_kijai.safetensors", "dest": "vae_approx/taeh3.safetensors", "note": "H3 live preview decoder (10 MB)" },
   { "repo": "xmarre/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-ComfyUI", "file": "MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "dest": "diffusion_models/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "note": "H3 diffusion model (21 GB)" },
 
