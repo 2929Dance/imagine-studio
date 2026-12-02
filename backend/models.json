@@ -10,6 +10,11 @@
   { "repo": "t8star/Taeh3-Comfy", "file": "models/vae_approx/taeh3_2d_kijai.safetensors", "dest": "vae_approx/taeh3.safetensors", "note": "H3 live preview decoder (10 MB)" },
   { "repo": "xmarre/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-ComfyUI", "file": "MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "dest": "diffusion_models/MiniMax-H3-Pruned-Ref-Delta-Fused-r1024-comfy-int8-convrot.safetensors", "note": "H3 diffusion model (21 GB)" },
 
+  { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "mio_refMod.safetensors", "dest": "refmods/mio_refMod.safetensors", "note": "Mio character RefMod" },
+  { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "mio_refMod.png", "dest": "refmods/mio_refMod.png", "note": "Mio character thumbnail" },
+  { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "runa_refMod.safetensors", "dest": "refmods/runa_refMod.safetensors", "note": "Runa character RefMod" },
+  { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "runa_refMod.png", "dest": "refmods/runa_refMod.png", "note": "Runa character thumbnail" },
+
   { "repo": "lightx2v/Minimax-h3-Turbo", "file": "minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "note": "H3 Turbo1 LoRA (2 GB)" },
   { "repo": "t8star/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert", "file": "minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "dest": "loras/minimax_h3_fl2v_turbo_4step_v0.1_comfyui_alpha8-T8-convert.safetensors", "note": "H3 Turbo2 LoRA" },
   { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3478361?fileId=3384137", "dest": "loras/M3_Unlocked_V3.1_B.safetensors", "note": "H3 Theme LoRA: MiniMax H3 NSFW Unlocked V3.1 B (0.6 GB; needs CIVITAI_TOKEN)" },

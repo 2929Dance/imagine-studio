@@ -102,7 +102,7 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 - **sfw** (default): the stock Moss Image SFT model from Hugging Face.
 - **nsfw**: Moody Moss Mix V6 and the unlocked H3 LoRAs (`M3_Unlocked`, `BoobSlider`). Moody Moss Mix and `M3_Unlocked` come from Civitai and need an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download those files yourself into the listed `backend/models` folders.
 
-The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Refmods are your own files and are not downloaded: put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
+The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
 H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so an exact remix uses the current refmod hint if it has since changed.
 

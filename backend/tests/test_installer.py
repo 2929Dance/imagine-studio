@@ -1,7 +1,9 @@
 import asyncio
 import json
+from pathlib import Path
 
 import httpx
+import pytest
 
 from app.config import Settings
 from app.installer import Installer
@@ -95,3 +97,35 @@ async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
     await finish(inst)
     assert ("/api/download/models/1", "Bearer secret", None) in seen
     assert inst.status().ready
+
+
+@pytest.mark.parametrize("profile", ["sfw", "nsfw"])
+async def test_bundled_refmods_download_in_both_profiles_without_overwriting(tmp_path, monkeypatch, profile):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    repo = "tomedonaku29/Minimax-H3-RefMods-2929Dance"
+    manifest = json.loads((Path(__file__).parent.parent / "models.json").read_text(encoding="utf8"))
+    refs = [item for item in manifest if item.get("repo") == repo]
+    names = {"mio_refMod.safetensors", "mio_refMod.png", "runa_refMod.safetensors", "runa_refMod.png"}
+    assert {item["file"] for item in refs} == names
+    assert all(item["dest"] == f"refmods/{item['file']}" and "profile" not in item for item in refs)
+    manifest_path = tmp_path / "models.json"
+    manifest_path.write_text(json.dumps(refs), encoding="utf8")
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", models_manifest=manifest_path)
+    existing = settings.refmod_dir / "mio_refMod.safetensors"
+    existing.parent.mkdir(parents=True)
+    existing.write_bytes(b"custom file")
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        return httpx.Response(200, content=req.url.path.rsplit("/", 1)[-1].encode())
+
+    inst = Installer(settings, httpx.MockTransport(handler))
+    assert not inst.status(profile).ready
+    inst.start(profile)
+    await finish(inst)
+    assert inst.status(profile).ready
+    assert existing.read_bytes() == b"custom file"
+    assert set(seen) == {f"/{repo}/resolve/main/{name}" for name in names if name != existing.name}
+    for name in names - {existing.name}:
+        assert (settings.refmod_dir / name).read_bytes() == name.encode()
