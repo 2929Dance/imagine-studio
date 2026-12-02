@@ -5,7 +5,7 @@ import { AssetInfo } from '../components/AssetInfo'
 import { JobCard } from '../components/JobCard'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { TagEditor } from '../components/TagEditor'
-import { countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
+import { awaitingResult, countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
 import { PromptBar } from '../components/PromptBar'
 import { ZoomImage } from '../components/ZoomImage'
 import { useDismissed } from '../hooks/useDismissed'
@@ -25,6 +25,9 @@ interface Props {
 }
 
 type Sel = { type: 'asset' | 'job'; id: string }
+
+const pendingLabel = (j: Job) => j.status === 'failed' ? 'Failed' : j.status === 'queued' ? 'Queued…'
+  : j.status === 'done' ? 'Finishing…' : `${j.stage.charAt(0).toUpperCase()}${j.stage.slice(1)}…`
 
 export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onTagFilter, onRemixToHome }: Props) {
   const [root, setRoot] = useState<AssetNode | null>(null)
@@ -86,11 +89,31 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const canEdit = source?.kind === 'image'
   const mode: Kind = canEdit && req.kind === 'edit' ? 'edit' : 'video'
 
-  // jobs that animate/derive from something in this tree
+  // jobs that animate/derive from something in this tree; a finished one stays until its result is in the tree
   const pending = jobs
     .filter((j) => { const s = j.request.post_of ?? j.request.source_asset_id; return s && ids.has(s) })
-    .filter((j) => j.status === 'queued' || j.status === 'running' || (j.status === 'failed' && !dismissed.has(j.id)))
+    .filter((j) => j.status === 'queued' || j.status === 'running' || awaitingResult(j, ids) || (j.status === 'failed' && !dismissed.has(j.id)))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
+
+  // the left panel lists the tree with each pending job where its result will appear: under the image it derives from
+  // (a video's results hang off its first frame, so a job on a video goes under that frame's image)
+  const listing = useMemo(() => {
+    const parentOf = (i: number) => { for (let k = i - 1; k >= 0; k--) if (rows[k].depth < rows[i].depth) return k; return -1 }
+    const after = new Map<number, { job: Job; depth: number }[]>()  // row index to insert before (rows.length = the end)
+    for (const job of pending) {
+      let a = rows.findIndex((r) => r.node.id === (job.request.post_of ?? job.request.source_asset_id))
+      while (a >= 0 && rows[a].node.kind === 'video') a = parentOf(a)
+      let end = rows.length
+      if (a >= 0) { end = a + 1; while (end < rows.length && rows[end].depth > rows[a].depth) end++ }
+      after.set(end, [...(after.get(end) ?? []), { job, depth: a >= 0 ? rows[a].depth + 1 : 0 }])
+    }
+    const out: ({ row: (typeof rows)[number] } | { job: Job; depth: number })[] = []
+    for (let k = 0; k <= rows.length; k++) {
+      out.push(...(after.get(k) ?? []))
+      if (k < rows.length) out.push({ row: rows[k] })
+    }
+    return out
+  }, [rows, pending])
   const selJob = cur.type === 'job' ? followed : null
   const jobSrc = selJob ? selJob.request.post_of ?? selJob.request.source_asset_id : null
   const jobFrame = root && jobSrc ? frameFor(root, jobSrc)?.id : undefined
@@ -169,21 +192,20 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       <div className="focus-body">
         <nav className="derived">
           <button className="ghost back" onClick={onBack}>← All</button>
-          {rows.map(({ node, depth }) => (
-            <button key={node.id} className={`row ${cur.type === 'asset' && cur.id === node.id ? 'on' : ''}`}
-              style={{ marginLeft: depth * 14 }} onClick={() => setSel({ type: 'asset', id: node.id })}>
-              <img src={thumbUrl(node.id)} alt="" />
+          {listing.map((item) => 'row' in item ? (
+            <button key={item.row.node.id} className={`row ${cur.type === 'asset' && cur.id === item.row.node.id ? 'on' : ''}`}
+              style={{ marginLeft: item.row.depth * 14 }} onClick={() => setSel({ type: 'asset', id: item.row.node.id })}>
+              <img src={thumbUrl(item.row.node.id)} alt="" />
               <span>
-                <b>{node.kind === 'video' ? videoLabel(node.params) : depth === 0 ? 'Original' : node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
-                <small>{ratingOf(node) === 1 ? '👍 ' : ratingOf(node) === -1 ? '👎 ' : ''}{promptWithMentions(node.user_prompt, node.params.refmods)}</small>
+                <b>{item.row.node.kind === 'video' ? videoLabel(item.row.node.params) : item.row.depth === 0 ? 'Original' : item.row.node.params.op === 'edit' ? 'Edit' : 'Image'}</b>
+                <small>{ratingOf(item.row.node) === 1 ? '👍 ' : ratingOf(item.row.node) === -1 ? '👎 ' : ''}{promptWithMentions(item.row.node.user_prompt, item.row.node.params.refmods)}</small>
               </span>
             </button>
-          ))}
-          {pending.map((j) => (
-            <button key={j.id} className={`row pending ${cur.type === 'job' && cur.id === j.id ? 'on' : ''}`}
-              onClick={() => setSel({ type: 'job', id: j.id })}>
-              <div className="ph">{j.status === 'failed' ? '!' : '…'}</div>
-              <span><b>{j.status === 'running' ? j.stage : j.status}</b><small>{jobPrompt(j)}</small></span>
+          ) : (
+            <button key={item.job.id} className={`row pending ${cur.type === 'job' && cur.id === item.job.id ? 'on' : ''}`}
+              style={{ marginLeft: item.depth * 14 }} onClick={() => setSel({ type: 'job', id: item.job.id })}>
+              <div className="ph">{item.job.status === 'failed' ? '!' : '…'}</div>
+              <span><b>{pendingLabel(item.job)}</b><small>{jobPrompt(item.job)}</small></span>
             </button>
           ))}
         </nav>

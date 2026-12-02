@@ -96,6 +96,11 @@ export function promptWithMentions(prompt: string, refmods?: { name: string }[])
 export const jobPrompt = (j: Job) => j.request.kind === 'video' ? promptWithMentions(j.request.prompt, j.request.video.refmods)
   : j.request.reference_refmod ? promptWithMentions(j.request.prompt, [{ name: j.request.reference_refmod }]) : j.request.prompt
 
+/** A job that just finished but whose result is not in `have` (the loaded assets) yet; it stays visible until it is. */
+export const awaitingResult = (j: Job, have: Set<string>) =>
+  j.status === 'done' && Date.now() - Date.parse(j.finished_at ?? '') < 20000
+  && j.renders.some((r) => r.asset_ids.length > 0) && !j.renders.some((r) => r.asset_ids.some((id) => have.has(id)))
+
 /** Resolve `@name` mentions of known refmods: returns the prompt without them and the matched refmod names. */
 export function extractMentions(prompt: string, refmods: string[]): { prompt: string; refmods: string[] } {
   const found: string[] = []

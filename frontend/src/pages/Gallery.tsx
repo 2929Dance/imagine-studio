@@ -5,7 +5,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components/FilterMenu'
 import type { Filters } from '../components/FilterMenu'
-import { latest } from '../lib/presets'
+import { latest, awaitingResult } from '../lib/presets'
 import { PlaceholderTile, Tile } from '../components/Tile'
 
 interface GalleryProps {
@@ -109,8 +109,7 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
   const have = new Set<string>()
   const collect = (n: AssetNode) => { have.add(n.id); n.children.forEach(collect) }
   items.forEach(collect)
-  const awaiting = (j: Job) => j.status === 'done' && Date.now() - Date.parse(j.finished_at ?? '') < 20000
-    && j.renders.some((r) => r.asset_ids.length > 0) && !j.renders.some((r) => r.asset_ids.some((id) => have.has(id)))
+  const awaiting = (j: Job) => awaitingResult(j, have)
   const upcoming = filtered ? [] : jobs
     .filter((j) => !j.request.source_asset_id && !j.request.post_of && (j.status === 'queued' || j.status === 'running' || awaiting(j)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
