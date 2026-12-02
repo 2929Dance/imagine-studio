@@ -84,7 +84,7 @@ scripts\setup-backends.ps1
 scripts/setup-backends.sh
 ```
 
-The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. It does not download models; the app does that from its first-run **settings page**.
+The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; the app does that from its first-run **settings page**.
 
 Useful flags: `-Update` (pull latest), `-Verify` (check only), `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda`, `-TorchIndex`.
 
@@ -212,6 +212,7 @@ cd backend;  uv run python tools/demo.py           # generates the demo gallery 
 ```
 
 `backend/data`, `backend/models` and `engines` are git-ignored.
+If updating a checkout that previously tracked `backend/data`, back up that directory before pulling: Git may remove tracked files during the update. Restore the backup afterward to keep your gallery and jobs.
 
 ## License
 

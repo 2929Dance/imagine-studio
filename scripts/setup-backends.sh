@@ -158,7 +158,7 @@ if [ "$SKIP_APP" = 0 ]; then
   step 'Backend and frontend dependencies'
   (cd "$ROOT/backend" && uv sync)
   if ensure_node "$ROOT" 1; then
-    info "Node.js $(node -v)"; (cd "$ROOT/frontend" && npm install)
+    info "Node.js $(node -v)"; (cd "$ROOT/frontend" && npm install --no-save)
   else
     warn "Node.js $(node -v 2>/dev/null || echo missing) cannot run Vite 8 (needs 20.19+ or 22.12+) and nvm was not found. Install Node 22+ (e.g. https://nodejs.org) and re-run. Skipping the frontend install."
   fi
