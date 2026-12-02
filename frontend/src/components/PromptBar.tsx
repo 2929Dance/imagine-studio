@@ -53,18 +53,24 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const isNewImage = req.kind === 'image'
   const h3Edit = isEdit
   const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
-  const character = mentions?.refmods[0] ?? req.h3.refmods[0]?.name
-  const refmod: RefmodRef | null = character ? req.h3.refmods.find((r) => r.name === character) ?? { name: character, strength: 1 } : null
+  const names = [...new Set([...req.h3.refmods.map((r) => r.name), ...(mentions?.refmods ?? [])])]
+  const refmods: RefmodRef[] = names.map((name) =>
+    req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
+  const maxRefmods = caps?.max_refmods ?? 8
+  const tooManyRefs = refmods.length > maxRefmods
   const text = mentions ? mentions.prompt : req.prompt.trim()
-  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && character))) && !busy
+  const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && refmods.length))) && !busy && !tooManyRefs
   const [queue, setQueue] = useState(1)
   const [sending, setSending] = useState(false)
 
-  const hasRef = isNewImage && !!character
+  const hasRef = isNewImage && refmods.length > 0
   const imageModel = req.image.model ?? choices.image_model ?? caps?.image_model ?? 'moss'
   const activeImageModel = hasRef ? 'h3still' : imageModel
   const h3still = h3Edit || (isNewImage && activeImageModel === 'h3still')
-  const refCopies = refmod?.copies ?? choices.ref_copies ?? 1
+  const updateRefmod = (name: string, patch: Partial<RefmodRef>) =>
+    setH3({ refmods: refmods.map((r) => ({
+      ...r, ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}), ...(r.name === name ? patch : {}),
+    })) })
   const withChoices = (r: JobCreate): JobCreate =>
     ({ ...r, image: { ...r.image, model: r.kind === 'image' ? (r.h3.refmods.length ? 'h3still' : imageModel) : r.image.model },
       h3: { ...r.h3, model: h3Model ?? null, sampler: h3Sampler ?? null } })
@@ -104,10 +110,9 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   }
 
   const buildReq = (): JobCreate => {
-    const names = mentions?.refmods.length ? mentions.refmods.slice(0, caps?.max_refmods ?? 1) : req.h3.refmods.map((r) => r.name)
-    const refmods = names.map((name) => ({ ...(req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 }),
-      ...(isNewImage ? { strength: 1 } : {}), ...(!isVideo ? { copies: refCopies } : {}) }))
-    return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, h3: { ...req.h3, refmods } }
+    const selected = refmods.map((r) => ({ ...r, ...(isNewImage ? { strength: 1 } : {}),
+      ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}) }))
+    return { ...req, prompt: mentions?.refmods.length ? mentions.prompt : req.prompt, h3: { ...req.h3, refmods: selected } }
   }
 
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
@@ -132,6 +137,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
       <div className="resize-grip" title="Drag to resize · double-click to reset" onPointerDown={startResize}
         onDoubleClick={() => setTaHeight(null)} />
       {error && <div className="error">{error}</div>}
+      {tooManyRefs && <div className="error">Select at most {maxRefmods} characters. Remove extra mentions or selections.</div>}
       {req.reuse_enhanced_prompt && (
         <div className="reuse">
           Re-rendering the exact earlier prompt (no LLM).
@@ -166,7 +172,13 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               : isVideo ? (source ? 'Describe the motion… (@ to choose a character)' : 'Describe the video… (@ to choose a character)')
               : 'Describe the image… (@ to choose a character)'}
             value={req.prompt}
-            onChange={(e) => { set({ prompt: e.target.value }); detect(e.target.value, e.target.selectionStart) }}
+            onChange={(e) => {
+              const prompt = e.target.value
+              const nextMentions = extractMentions(prompt, caps?.refmods.map((m) => m.name) ?? []).refmods
+              const removed = (mentions?.refmods ?? []).filter((name) => !nextMentions.includes(name))
+              setReq({ ...req, prompt, h3: { ...req.h3, refmods: req.h3.refmods.filter((r) => !removed.includes(r.name)) } })
+              detect(prompt, e.target.selectionStart)
+            }}
             onBlur={() => setMention(null)}
             onKeyDown={(e) => {
               if (picking) {
@@ -230,28 +242,30 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
           </>
         ) : null}
         {(caps?.refmods.length ?? 0) > 0 && (
-          <Menu label="Character" value={character ?? ''}
-            display={character ? refmodLabel(character) : 'None'}
+          <Menu label="Character" value={refmods.length ? null : ''}
+            display={refmods.length ? refmods.map((r) => refmodLabel(r.name)).join(', ') : 'None'}
             onChange={(name) => setReq({
               ...req,
               prompt: mentions?.refmods.length ? mentions.prompt : req.prompt,
-              h3: { ...req.h3, refmods: name ? [{ name, strength: isNewImage ? 1 : refmod?.strength ?? 1,
-                ...(!isVideo ? { copies: refCopies } : {}) }] : [] },
+              h3: { ...req.h3, refmods: !name ? [] : names.includes(name)
+                ? refmods.filter((r) => r.name !== name)
+                : [...refmods, { name, strength: 1, ...(!isVideo ? { copies: choices.ref_copies ?? 1 } : {}) }] },
             })}
             options={[
               { value: '', label: 'None' },
               ...caps!.refmods.map((m) => ({
                 value: m.name,
-                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{refmodLabel(m.name)}</span>,
+                disabled: !names.includes(m.name) && refmods.length >= maxRefmods,
+                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{names.includes(m.name) ? '✓ ' : ''}{refmodLabel(m.name)}</span>,
               })),
             ]}>
-            {isVideo && refmod && (
-              <label className="strength">
-                Strength {refmod.strength}
-                <input type="range" min={0} max={2} step={0.1} value={refmod.strength}
-                  onChange={(e) => setH3({ refmods: [{ ...refmod, strength: +e.target.value }] })} />
+            {isVideo && refmods.map((refmod) => (
+              <label className="strength" key={refmod.name}>
+                {refmods.length > 1 ? `${refmodLabel(refmod.name)} strength` : 'Strength'} {refmod.strength}
+                <input type="range" min={0} max={1} step={0.1} value={refmod.strength}
+                  onChange={(e) => updateRefmod(refmod.name, { strength: +e.target.value })} />
               </label>
-            )}
+            ))}
           </Menu>
         )}
         <Options>
@@ -301,19 +315,20 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                     onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>
               )}
-              {(hasRef || h3Edit) && (
-                <Menu label="Copies" display={refCopies} value={refCopies} onChange={() => {}} options={[]}>
+              {!isVideo && refmods.map((refmod) => {
+                const refCopies = refmod.copies ?? choices.ref_copies ?? 1
+                return <Menu key={refmod.name} label={refmods.length > 1 ? `${refmodLabel(refmod.name)} copies` : 'Copies'} display={refCopies} value={refCopies} onChange={() => {}} options={[]}>
                   <label className="strength solo" title="How many times the character is injected. More copies hold the face tighter (2–3 is the sweet spot) but cost time and VRAM. Strength itself tops out at 1">
                     {refCopies}
                     <input type="range" min={1} max={4} step={1} value={refCopies}
                       onChange={(e) => {
                         const v = +e.target.value
                         remember({ ref_copies: v })
-                        if (refmod) setH3({ refmods: [{ ...refmod, copies: v }] })
+                        updateRefmod(refmod.name, { copies: v })
                       }} />
                   </label>
                 </Menu>
-              )}
+              })}
             </div>
           )}
         </Options>

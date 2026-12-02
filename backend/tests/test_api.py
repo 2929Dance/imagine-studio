@@ -959,6 +959,76 @@ def test_video_enhancement_receives_current_refmod_hint(ctx):
     assert len(llm.calls) == calls
 
 
+def test_multiple_refmods_end_to_end(ctx):
+    c, llm, comfy = ctx
+    directory = c.app.state.deps.settings.refmod_dir
+    for name in ("runa", "mio"):
+        write_refmod(directory / f"{name}_refMod.safetensors", {"kind": "bundle", "members": [
+            {"kind": "video", "concept_type": "identity", "description": f"{name} face"},
+            {"kind": "audio", "concept_type": "voice", "description": f"{name} voice"},
+        ]})
+    refs = [{"name": "runa_refMod", "strength": 1, "copies": 2},
+            {"name": "mio_refMod", "strength": 1, "copies": 3}]
+    image = {"kind": "image", "prompt": "together", "h3": {"refmods": refs}}
+    assert c.get("/api/capabilities").json()["max_refmods"] == 8
+    for invalid in ([refs[0], refs[0]], [{"name": str(i)} for i in range(9)],
+                    [{**refs[0], "strength": 1.1}]):
+        assert c.post("/api/jobs", json={**image, "h3": {"refmods": invalid}}).status_code == 422
+    for i in range(6):
+        write_refmod(directory / f"extra{i}.safetensors", {"kind": "video", "description": f"extra{i}"})
+    eight = refs + [{"name": f"extra{i}"} for i in range(6)]
+    result = wait(c, c.post("/api/jobs", json={**image, "enhance": False, "h3": {"refmods": eight}}).json()["id"])
+    assert result["status"] == "done", result
+    stack = [e["mod"] for e in json.loads(comfy.graphs[-1]["5647"]["inputs"]["stack_data"]) if e["on"]]
+    assert stack == [ref["name"] for ref in eight]
+    result = wait(c, c.post("/api/jobs", json=image).json()["id"])
+    assert result["status"] == "done", result
+    message = llm.calls[-1][0]
+    assert "<Subject 1> is the reference character 'runa' (identity: runa face; voice: runa voice)" in message
+    assert "<Subject 2> is the reference character 'mio' (identity: mio face; voice: mio voice)" in message
+    assert comfy.graphs[-1][w.H_PROMPT_WITH_HINT]["inputs"]["string_a"] == (
+        "<Subject 1>: identity: runa face; voice: runa voice\n<Subject 2>: identity: mio face; voice: mio voice")
+    asset = c.get("/api/assets").json()[0]
+    assert asset["params"]["refmods"] == refs
+    assert all(c.get("/api/assets", params={"character": name}).json() for name in ("runa_refMod", "mio_refMod"))
+    for exact in (False, True):
+        remix = c.post(f"/api/assets/{asset['id']}/remix", params={"reuse_prompt": exact}).json()
+        assert remix["h3"]["refmods"] == refs
+        assert remix["prompt"].startswith("@runa @mio ")
+        assert bool(remix["reuse_enhanced_prompt"]) == exact
+
+    video_refs = [{**refs[0], "strength": 0.6}, {**refs[1], "strength": 0.8}]
+    video = {"kind": "video", "prompt": "together", "h3": {"refmods": video_refs}}
+    result = wait(c, c.post("/api/jobs", json=video).json()["id"])
+    assert result["status"] == "done", result
+    assert "<Subject 1> is the reference character 'runa'" in llm.calls[-1][0]
+    assert "<Subject 2> is the reference character 'mio'" in llm.calls[-1][0]
+    stack = [e for e in json.loads(comfy.graphs[-1]["5647"]["inputs"]["stack_data"]) if e["on"]]
+    assert [(e["mod"], e["str"], e["vstr"], e["copies"]) for e in stack] == [
+        ("runa_refMod", 0.6, 1, 2), ("mio_refMod", 0.8, 1, 3)]
+    video_asset = next(a for a in c.get("/api/assets").json() if a["kind"] == "video")
+    assert video_asset["params"]["refmods"] == video_refs
+    assert c.post(f"/api/assets/{video_asset['id']}/remix?reuse_prompt=true").json()["h3"]["refmods"] == video_refs
+    post = c.post(f"/api/assets/{video_asset['id']}/postprocess", json={"upscale": 2, "interpolate": 1})
+    assert wait(c, post.json()["id"])["status"] == "done"
+    assert c.get("/api/assets").json()[0]["params"]["refmods"] == video_refs
+
+    edit = {"kind": "edit", "prompt": "turn around", "source_asset_id": asset["id"], "h3": {"refmods": refs}}
+    result = wait(c, c.post("/api/jobs", json=edit).json()["id"])
+    assert result["status"] == "done", result
+    assert comfy.graphs[-1][w.H_PROMPT_WITH_HINT]["inputs"]["string_a"].startswith("<Subject 1>: identity: runa face")
+    edited = c.get("/api/assets").json()[0]
+    assert edited["params"]["refmods"] == refs
+    assert c.post(f"/api/assets/{edited['id']}/remix").json()["h3"]["refmods"] == refs
+
+    (directory / "mio_refMod.safetensors").write_bytes(b"broken")
+    failed = wait(c, c.post("/api/jobs", json={**video, "enhance": False}).json()["id"])
+    assert failed["status"] == "failed" and "Cannot read refmod hint for mio_refMod" in failed["error"]
+    c.app.state.deps.settings.h3_refmod_hints = False
+    result = wait(c, c.post("/api/jobs", json={**video, "enhance": False}).json()["id"])
+    assert result["status"] == "done" and w.H_PROMPT_WITH_HINT not in comfy.graphs[-1]
+
+
 def test_refmod_hint_metadata_formats_and_errors(tmp_path):
     from app.enhance import refmod_hints
     from app.schemas import RefmodRef

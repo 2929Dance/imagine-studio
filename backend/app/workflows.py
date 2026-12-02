@@ -137,6 +137,7 @@ def build_h3(
     first_frame: str | None = None,  # filename already uploaded to Comfy
     refmods: list[RefmodRef] | None = None,
     include_refmod_hint: bool = True,
+    refmod_hints: dict[str, str] | None = None,
     steps: int = 8,
     loras: list[tuple[str, float, str]] | None = None,  # defaults to all of H_LORAS
     model: str = "default",  # a key of H3_MODELS
@@ -177,21 +178,27 @@ def build_h3(
     if refmods:
         stack = json.loads(g[H_REFMOD_LOADER]["inputs"]["stack_data"])
         by_name = {e["mod"]: e for e in stack}
-        for e in stack:
-            e["on"] = False
+        selected = []
         for r in refmods:
             entry = by_name.get(r.name)
             if entry is None:
                 entry = {"mod": r.name, "copies": 1, "components": "All"}
-                stack.append(entry)
-            entry.update(on=True, str=r.strength, vstr=r.strength, astr=r.strength, copies=r.copies)
+            entry.update(on=True, str=r.strength, vstr=1, astr=1, copies=r.copies)
+            selected.append(entry)
+        names = {r.name for r in refmods}
+        stack = selected + [{**e, "on": False} for e in stack if e.get("mod") not in names]
         g[H_REFMOD_LOADER]["inputs"]["stack_data"] = json.dumps(stack)
         if any(r.strength > 0 for r in refmods):
             g[H_REQUIRE_REFMODS] = {"class_type": "ImagineRequireRefMods", "inputs": {"mods": [H_REFMOD_LOADER, 0]}}
             g[H_REFMOD_APPLY]["inputs"]["mods"] = [H_REQUIRE_REFMODS, 0]
         if include_refmod_hint:
-            hint = [H_REFMOD_LOADER, 1]
-            if len(refmods) == 1:
+            if len(refmods) > 1:
+                if refmod_hints is None:
+                    raise ValueError("multiple refmods require their individual hints")
+                hint = "\n".join(f"<Subject {i}>: {refmod_hints[r.name]}" for i, r in enumerate(refmods, 1)
+                                 if r.name in refmod_hints)
+            else:
+                hint = [H_REFMOD_LOADER, 1]
                 g[H_SUBJECT_HINT] = {"class_type": "RegexReplace", "inputs": {
                     "string": hint, "regex_pattern": r"(^|; )identity: ", "replace": r"\1identity: <Subject 1>: ",
                     "case_insensitive": False}}

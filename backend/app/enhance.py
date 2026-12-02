@@ -126,16 +126,19 @@ def refmod_hints(directory: Path, refmods: list[RefmodRef]) -> dict[str, str]:
     return hints
 
 
+def _refmod_subjects(refmods: list[RefmodRef], hints: dict[str, str]) -> str:
+    return "; ".join(
+        f"<Subject {i}> is the reference character '{refmod_label(r.name)}'"
+        + (f" ({hints[r.name]})" if r.name in hints else "")
+        for i, r in enumerate(refmods, 1)
+    )
+
+
 def h3_user_message(prompt: str, mode: H3Mode, duration: float, refmods: list[RefmodRef], source_prompt: str | None,
                     hints: dict[str, str]) -> str:
     lines = [f"Mode: {mode.value}", f"Duration: {duration:g} seconds"]
     if refmods:
-        subjects = "; ".join(
-            f"<Subject {i}> is the reference character '{refmod_label(r.name)}'"
-            + (f" ({hints[r.name]})" if r.name in hints else "")
-            for i, r in enumerate(refmods, 1)
-        )
-        lines.append(f"Reference characters: {subjects}")
+        lines.append(f"Reference characters: {_refmod_subjects(refmods, hints)}")
     if source_prompt:
         lines.append("The first-frame image was generated from this description (any edits applied to it afterwards are listed in "
                      f"order); stay consistent with the result: {source_prompt}")
@@ -144,6 +147,11 @@ def h3_user_message(prompt: str, mode: H3Mode, duration: float, refmods: list[Re
 
 def image_ref_user_message(prompt: str, refmods: list[RefmodRef], hints: dict[str, str]) -> str:
     """Scene description for an image rendered with a character refmod."""
+    if len(refmods) > 1:
+        return (f"Reference characters: {_refmod_subjects(refmods, hints)}. Their references already define their faces, hair and bodies. "
+                "Do not invent or describe those; write only the scene, poses, expressions, outfits, lighting and composition, "
+                "using the corresponding <Subject N> labels to distinguish the characters. Use supplied descriptions as context, "
+                f"not as visual text to repeat.\n\nUser request: {prompt}")
     names = ", ".join(f"'{refmod_label(ref.name)}'" + (f" ({hints[ref.name]})" if ref.name in hints else "")
                       for ref in refmods)
     return (f"A reference character {names} is supplied separately and already defines the face, hair and body. "

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-MAX_REFMODS = 1  # schema is list-based; lift this limit to support more
+MAX_REFMODS = 8  # MiniMaxH3RefModsLoader has eight slots
 REQUEST_VERSION = 2
 MAX_TAGS = 30
 
@@ -50,7 +50,7 @@ class H3Mode(StrEnum):
 class RefmodRef(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str  # file stem, e.g. "mio_refMod"
-    strength: float = Field(1.0, ge=0, le=2)
+    strength: float = Field(1.0, ge=0, le=1)
     copies: int = Field(1, ge=1, le=4)  # the refmod is injected this many times: a tighter identity lock, at the cost of time and VRAM
 
 
@@ -79,6 +79,13 @@ class H3Params(BaseModel):
     refmods: list[RefmodRef] = Field(default_factory=list, max_length=MAX_REFMODS)
     model: str | None = None  # a key of workflows.H3_MODELS; None = the server default
     sampler: str | None = None  # a key of workflows.H3_SAMPLERS; None = the server default
+
+    @model_validator(mode="after")
+    def _unique_refmods(self) -> H3Params:
+        names = [ref.name for ref in self.refmods]
+        if len(set(names)) != len(names):
+            raise ValueError("refmods must be unique; use copies to repeat a refmod")
+        return self
 
 
 class PostRequest(BaseModel):

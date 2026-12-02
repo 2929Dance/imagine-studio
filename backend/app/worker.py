@@ -471,15 +471,17 @@ class Worker:
         req = job.request
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
+        hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods)
+                 if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
         if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
-                                 include_refmod_hint=self.d.settings.h3_refmod_hints,
+                                 include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["h3_still"]:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
-                                  refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints,
+                                  refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                                   loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif req.kind is JobKind.image:
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
@@ -489,7 +491,7 @@ class Worker:
             g = wf.build_h3(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
-                            include_refmod_hint=self.d.settings.h3_refmod_hints,
+                            include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                             loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         wf.assert_valid(g)
         return g

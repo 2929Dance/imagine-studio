@@ -130,11 +130,35 @@ def test_h3_edit_prompt_hint(with_refmod, include_hint):
     assert ("refmod_prompt" in g) == (with_refmod and include_hint)
 
 
-def test_multiple_refmods_do_not_label_all_hints_as_subject_one():
-    g = h3(refmods=[RefmodRef(name="mio_refMod"), RefmodRef(name="runa_refMod")], include_refmod_hint=True)
+@pytest.mark.parametrize("kind", ["video", "still", "edit"])
+def test_multiple_refmods_keep_order_settings_and_individual_hints(kind):
+    refs = [RefmodRef(name="runa_refMod", strength=0.8, copies=2),
+            RefmodRef(name="mio_refMod", strength=0.5, copies=3)]
+    hints = {"runa_refMod": "identity: Runa; voice: soft", "mio_refMod": "identity: Mio"}
+    kw = dict(refmods=refs, include_refmod_hint=True, refmod_hints=hints)
+    if kind == "video":
+        g = h3(**kw)
+    elif kind == "still":
+        g = w.build_h3_still(H3, prompt="p", **COMMON, **kw)
+    else:
+        g = w.build_h3_edit(H3, instruction="p", seed=1, megapixels=1, source="a.png", prefix="t/x", **kw)
     w.assert_valid(g)
-    assert "refmod_subject_hint" not in g
-    assert g["refmod_prompt"]["inputs"]["string_a"] == ["5647", 1]
+    stack = [e for e in json.loads(g["5647"]["inputs"]["stack_data"]) if e["on"]]
+    assert [e["mod"] for e in stack] == ["runa_refMod", "mio_refMod"]
+    assert [(e["str"], e["vstr"], e["astr"], e["copies"]) for e in stack] == [(0.8, 1, 1, 2), (0.5, 1, 1, 3)]
+    assert g["refmod_prompt"]["inputs"]["string_a"] == (
+        "<Subject 1>: identity: Runa; voice: soft\n<Subject 2>: identity: Mio")
+    assert g["5646"]["inputs"]["mods"] == ["require_refmods", 0]
+
+
+def test_multiple_refmods_skip_disabled_hints_and_require_explicit_hint_mapping():
+    refs = [RefmodRef(name="runa_refMod", strength=0), RefmodRef(name="mio_refMod")]
+    g = h3(refmods=refs, refmod_hints={"mio_refMod": "identity: Mio"})
+    assert g["refmod_prompt"]["inputs"]["string_a"] == "<Subject 2>: identity: Mio"
+    assert "require_refmods" in g
+    with pytest.raises(ValueError, match="individual hints"):
+        h3(refmods=refs)
+    assert "refmod_prompt" not in h3(refmods=refs, include_refmod_hint=False)
 
 
 def test_zero_strength_refmod_can_be_disabled():
