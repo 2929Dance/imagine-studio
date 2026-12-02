@@ -1,0 +1,44 @@
+{
+  "id": "1697de0d666f",
+  "kind": "video",
+  "created_at": "2026-12-02T17:52:43.821097Z",
+  "job_id": "20d285be0316",
+  "parent_id": null,
+  "source_asset_id": "c7a5c4997469",
+  "user_prompt": "The camera slowly zooms in toward her face as she gently blinks and gives a subtle warm smile, then glances toward the rainy window. Steam curls from the coffee cup as raindrops slide down the glass. Quiet cafe ambience.",
+  "enhanced_prompt": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, medium-wide shot. The scene begins with <Subject 1> seated sideways on a wooden chair at a small window table in a cozy old city cafe, wearing a dark forest-green cardigan over a cream blouse. A ceramic cup and an open notebook rest on the table beside her. Raindrops slide down the glass of the tall window behind her, and steam curls in a slow, wispy motion from the coffee cup. The camera performs a slow Zoom In toward <Subject 1>'s face. She gently blinks her eyes and her expression transitions from thoughtful to a subtle, warm smile. She then shifts her gaze slightly to the left to glance toward the rainy window. The background remains a softly blurred street with warm amber cafe lights. The lighting is soft diffused overcast daylight with muted teal and warm amber tones and a shallow depth of field throughout the 6-second duration.\n\noverall_soundscape: The distant, muffled sound of rain hitting the windowpane. Low-frequency humming of a quiet cafe atmosphere and the faint clink of ceramic dishes in the background.\n\nnon_diegetic_music: N/A",
+  "enhance_enabled": true,
+  "rating": 0,
+  "tags": [],
+  "system_prompt_hash": "7476f1cb88cbda7e",
+  "llm": {
+    "temperature": 1.0,
+    "seed": 1388820777,
+    "attempts": 1
+  },
+  "workflow": {
+    "file": "h3_refmod_api.json",
+    "sha256": "5727adcfa395b00b"
+  },
+  "params": {
+    "seed": 2640214549,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 0.4,
+    "duration": 6.0,
+    "fps": 24,
+    "frames": 158,
+    "mode": "I2VA",
+    "upscale": 1.0,
+    "interpolate": 1,
+    "h3_model": "default",
+    "h3_sampler": "default",
+    "steps": 8,
+    "refmods": []
+  },
+  "timings": {
+    "enhance_s": 5.59,
+    "render_s": 72.11
+  },
+  "file": "1697de0d666f.mp4",
+  "thumbnail": "1697de0d666f.thumb.png"
+}

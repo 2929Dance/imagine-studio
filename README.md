@@ -86,6 +86,8 @@ scripts/setup-backends.sh
 
 The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; the app does that from its first-run **settings page**.
 
+Setup copies the bundled demo gallery (an image, its edit, and a video) from `backend/demo_data` into `backend/data` only when the data directory is absent or completely empty. Any existing entry, including a hidden file, prevents the copy. If `IMAGINE_DATA_DIR` is set, setup uses that directory instead (relative paths are relative to `backend`). Stop the app before running setup. If copying fails, inspect the data directory for a partial copy before retrying.
+
 Useful flags: `-Update` (pull latest), `-Verify` (check only), `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda`, `-TorchIndex`.
 
 Then install the frontend and backend dependencies once:

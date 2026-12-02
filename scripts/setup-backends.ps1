@@ -113,6 +113,10 @@ foreach ($tool in 'git', 'uv') {
 New-Item -ItemType Directory -Force $Engines | Out-Null
 Info 'ok'
 
+# ---------------------------------------------------------------- demo gallery
+Step 'Demo gallery'
+Exec uv @('run', '--no-project', '--offline', 'python', (Join-Path $Root 'scripts\install_demo.py'))
+
 # ---------------------------------------------------------------- ComfyUI
 if (-not $SkipComfy) {
     Step 'ComfyUI'

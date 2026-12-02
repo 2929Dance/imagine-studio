@@ -81,6 +81,9 @@ need git; need uv; need curl; need python3
 mkdir -p "$ENGINES"
 info ok
 
+step 'Demo gallery'
+python3 "$ROOT/scripts/install_demo.py"
+
 if [ "$SKIP_COMFY" = 0 ]; then
   step 'ComfyUI'
   ensure_repo https://github.com/comfyanonymous/ComfyUI "$COMFY_DIR" comfyanonymous/ComfyUI

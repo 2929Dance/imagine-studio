@@ -1,0 +1,35 @@
+{
+  "id": "f4c646d0579b",
+  "kind": "image",
+  "created_at": "2026-12-02T17:46:49.498104Z",
+  "job_id": "72df68321786",
+  "parent_id": null,
+  "source_asset_id": null,
+  "user_prompt": "A photorealistic editorial portrait of an adult woman with shoulder-length wavy chestnut hair, seated sideways on a wooden chair at a small window table in a cozy old city cafe. She faces the camera with a relaxed, thoughtful expression, one hand resting beside a ceramic cup and an open notebook. She wears a dark forest-green cardigan over a cream blouse. Rain beads on the tall window behind her; a softly blurred street and warm amber cafe lights frame the scene. Mid-torso composition, natural posture, soft diffused overcast daylight, muted teal and warm amber colors, shallow depth of field, fine photographic detail.",
+  "enhanced_prompt": "A photorealistic editorial portrait of an adult woman with shoulder-length wavy chestnut hair, seated sideways on a wooden chair at a small window table in a cozy old city cafe. She faces the camera with a relaxed, thoughtful expression, one hand resting beside a ceramic cup and an open notebook. She wears a dark forest-green cardigan over a cream blouse. Rain beads on the tall window behind her; a softly blurred street and warm amber cafe lights frame the scene. Mid-torso composition, natural posture, soft diffused overcast daylight, muted teal and warm amber colors, shallow depth of field, fine photographic detail.",
+  "enhance_enabled": false,
+  "rating": 0,
+  "tags": [],
+  "system_prompt_hash": null,
+  "llm": {
+    "temperature": 1.0,
+    "seed": 524919599,
+    "attempts": 0
+  },
+  "workflow": {
+    "file": "moss_image_api.json",
+    "sha256": "0737bec425534657"
+  },
+  "params": {
+    "seed": 1873515952,
+    "aspect_ratio": "2:3 (Portrait Photo)",
+    "megapixels": 1.0,
+    "image_model": "moss"
+  },
+  "timings": {
+    "enhance_s": 0.0,
+    "render_s": 16.65
+  },
+  "file": "f4c646d0579b.png",
+  "thumbnail": null
+}
