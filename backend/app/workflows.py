@@ -21,6 +21,7 @@ H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain afte
 H_UNET = "5509"
 H_VAE_VIDEO, H_VAE_AUDIO = "5489", "5490"
 H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
+H_SAMPLER_ADVANCED = "5504"  # SamplerCustomAdvanced
 # H3 sampler/scheduler pairs selectable with Settings.h3_sampler. beta57 is added to ComfyUI by comfy_nodes/imagine_studio.
 H3_SAMPLERS = {
     "default": dict(sampler="euler", scheduler="simple", label="Euler / simple", note="The workflow's own settings."),
@@ -66,6 +67,9 @@ REF_MODELS = {
     "charref": dict(label="CharRef", note="Edit LoRA that redraws the icon's character in a new scene."),
     "snapref": dict(label="SnapRef", note="Reference adapter (preview) that reads the character from the icon.",
                     adapter="loras/snapref_moss_v1_pre1.safetensors", node="SnapRefMoss"),
+    # MiniMax H3 itself renders the image as a single frame, with the character's refmod; needs the Fizgig H3 Still nodes
+    "h3still": dict(label="H3 Still", note="MiniMax H3 renders a single frame with the character's refmod. Best at 3 MP and up.",
+                    node="FizgigH3StillLatent"),
 }
 SNAPREF_NODE = "snapref"  # id of the node build_snapref adds
 
@@ -219,6 +223,25 @@ def build_h3(
         g[H_EVICT]["inputs"]["conditioning"] = [H_COND, 0]
         del g[H_REFMOD_APPLY]
         del g[H_REFMOD_LOADER]
+    return g
+
+
+STILL_LATENT, STILL_DECODE = "still_latent", "still_decode"
+
+
+def build_h3_still(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixels: float, prefix: str,
+                   refmods: list[RefmodRef] | None = None, **kw) -> dict:
+    """The H3 graph rendering one frame (Fizgig H3 Still nodes) saved as an image by the node Moss images use (M_SAVE).
+    Its conditioning node still makes the video latent, which nothing reads."""
+    g = build_h3(wf, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, megapixels=megapixels, duration=1.0, prefix=prefix,
+                 first_frame=None, refmods=refmods, **kw)
+    for nid in (H_SAVE_VIDEO, H_SAVE_POSTER, "5643", "5596", "5648", "5497"):  # video / poster / audio outputs
+        del g[nid]
+    g[STILL_LATENT] = {"class_type": "FizgigH3StillLatent", "inputs": {
+        "width": [H_RES, 0], "height": [H_RES, 1], "batch_size": 1}}
+    g[H_SAMPLER_ADVANCED]["inputs"]["latent_image"] = [STILL_LATENT, 0]
+    g[STILL_DECODE] = {"class_type": "FizgigH3StillDecode", "inputs": {"samples": [H_SAMPLER_ADVANCED, 0], "vae": [H_VAE_VIDEO, 0]}}
+    g[M_SAVE] = {"class_type": "SaveImage", "inputs": {"images": [STILL_DECODE, 0], "filename_prefix": prefix}}
     return g
 
 

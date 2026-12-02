@@ -37,6 +37,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const set = (patch: Partial<JobCreate>) => setReq({ ...req, ...patch })
   const setParams = (patch: Record<string, unknown>) =>
     setReq(isVideo ? { ...req, video: { ...req.video, ...patch } } : { ...req, image: { ...req.image, ...patch } })
+  const setH3 = (patch: Record<string, unknown>) => setReq({ ...req, video: { ...req.video, ...patch } })  // H3's own options, also for an H3 Still image
 
   const maxMp = caps?.video_max_megapixels ?? 0.4
   const maxDur = caps?.video_max_duration ?? 6
@@ -63,11 +64,13 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const refStrength = req.image.ref_strength ?? choices.ref_strength ?? 1
   const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
   const snapref = hasRef && refModel === 'snapref'
+  const h3still = hasRef && refModel === 'h3still'  // H3 renders the image, so it takes H3's checkpoint and sampler
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
       : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } }
       : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null,
-          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}) } } : r
+          ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}) },
+          ...(refModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) } : r
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -286,12 +289,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
           {caps && (isVideo || isEdit || hasRef) && (
             <div className="chips">
               <span className="hint">Advanced</span>
-              {isVideo && (
+              {(isVideo || h3still) && (
                 <>
                   <Menu label="Model" display={shown(caps.h3_models, h3Model)} value={h3Model ?? ''}
-                    onChange={(v) => { setParams({ model: v }); remember({ h3_model: v }) }} options={asOptions(caps.h3_models)} />
+                    onChange={(v) => { setH3({ model: v }); remember({ h3_model: v }) }} options={asOptions(caps.h3_models)} />
                   <Menu label="Sampler" display={shown(caps.h3_samplers, h3Sampler)} value={h3Sampler ?? ''}
-                    onChange={(v) => { setParams({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
+                    onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>
               )}
               {isEdit && (

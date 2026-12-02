@@ -21,7 +21,7 @@ from .db import Database
 from .events import EventBus
 from .llm import LlmClient
 from .tagging import auto_tag
-from .schemas import clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage
+from .schemas import clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage, RefmodRef
 
 log = logging.getLogger("worker")
 
@@ -457,7 +457,13 @@ class Worker:
         graph_src, _ = self._flows[JobKind.edit if req.is_edit else req.kind]
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
-        if info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
+        if info["ref_model"] == "h3still":  # H3 renders the image itself, the character comes from its refmod
+            v = req.video
+            g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels,
+                                  refmods=[RefmodRef(name=req.reference_refmod, strength=1.0)], steps=v.steps,
+                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
+        elif info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
             g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet,
                                  strength=info["ref_strength"], fidelity=info["ref_fidelity"])
@@ -533,6 +539,8 @@ class Worker:
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
         if is_video and await self._starts_from_image(anchor_id):
             video_resources = md.IMAGE_RESOURCES + video_resources  # the first frame was made by the Moss Image checkpoint
+        # an H3 Still image was made by the H3 checkpoint, not by Moss
+        image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("ref_model") == "h3still" else md.IMAGE_RESOURCES
         for main, thumb in files:
             asset_id = uuid.uuid4().hex[:12]
             data, ext = main
@@ -541,9 +549,9 @@ class Worker:
                 details = md.graph_details(graph or {})
                 extra = {"Edit model": info["edit_model"] if req.is_edit else None, "Software": "imagine-studio"}
                 text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size or None,
-                                          details=details, extra=extra, resources=md.IMAGE_RESOURCES)
+                                          details=details, extra=extra, resources=image_resources)
                 data = md.embed_png(data, text, md.compat_graph(r.enhanced_prompt, seed=r.seed, size=size or None,
-                                                                details=details, resources=md.IMAGE_RESOURCES))
+                                                                details=details, resources=image_resources))
             path = media / f"{asset_id}.{ext}"
             path.write_bytes(data)
             if is_video and ext == "mp4":
@@ -581,6 +589,8 @@ class Worker:
                 params["edit_model"] = info["edit_model"]
                 if info.get("ref_model") == "snapref":  # how strongly the icon was read
                     params.update(ref_strength=info["ref_strength"], ref_fidelity=info["ref_fidelity"])
+                if info.get("ref_model") == "h3still":  # the checkpoint and sampler that drew it
+                    params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod
             meta = AssetMeta(

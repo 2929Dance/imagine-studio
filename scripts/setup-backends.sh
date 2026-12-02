@@ -44,6 +44,7 @@ CUSTOM_NODES=(
   "ComfyUI-H3RefModPicker https://github.com/FranckyB/ComfyUI-H3RefModPicker"
   "ComfyUI-PlagueKind-Nodes https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes"
   "minimax-h3-hybrid-cond https://github.com/kitsune123150/minimax-h3-hybrid-cond"
+  "ComfyUI-Fizgig-H3-Still https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still"
 )
 
 # Nodes that live in a Hugging Face repo rather than on GitHub: "name repo commit folder" (the commit is pinned).

@@ -45,6 +45,7 @@ $CustomNodes = [ordered]@{
     'ComfyUI-H3RefModPicker'   = 'https://github.com/FranckyB/ComfyUI-H3RefModPicker'
     'ComfyUI-PlagueKind-Nodes' = 'https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes'
     'minimax-h3-hybrid-cond'   = 'https://github.com/kitsune123150/minimax-h3-hybrid-cond'
+    'ComfyUI-Fizgig-H3-Still'  = 'https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still'   # single-frame H3 images ("H3 Still" character model)
 }
 
 # Nodes that live in a Hugging Face repo rather than on GitHub: repo, a pinned commit and the folder that is the node.

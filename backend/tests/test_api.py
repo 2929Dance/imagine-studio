@@ -522,9 +522,10 @@ def test_character_reference_models(tmp_path, monkeypatch):
     adapter = models / w.REF_MODELS["snapref"]["adapter"]
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
-        assert caps["ref_model"] == "charref" and [o["id"] for o in caps["ref_models"]] == ["charref", "snapref"]
-        assert not any(o["available"] for o in caps["ref_models"])  # neither file is installed
+        assert caps["ref_model"] == "charref" and [o["id"] for o in caps["ref_models"]] == ["charref", "snapref", "h3still"]
+        assert [o["available"] for o in caps["ref_models"]] == [False, False, False]  # no file or node is installed
         assert "moss_image_charref" in caps["ref_models"][0]["reason"] and "snapref_moss" in caps["ref_models"][1]["reason"]
+        assert "no H3 Still node" in caps["ref_models"][2]["reason"]
 
         ref = {"kind": "image", "prompt": "in a cafe", "reference_refmod": "mio_refMod"}
         r = c.post("/api/jobs", json=ref)  # the default (CharRef) was never checked before it failed inside ComfyUI
@@ -545,7 +546,7 @@ def test_character_reference_models(tmp_path, monkeypatch):
         r = c.post("/api/jobs", json=snap)
         assert r.status_code == 422 and "no SnapRef node" in r.text  # ComfyUI has not loaded the node
         comfy.nodes = {"SnapRefMoss": {}}
-        assert [o["available"] for o in c.get("/api/capabilities").json()["ref_models"]] == [True, True]  # picked up without a restart
+        assert [o["available"] for o in c.get("/api/capabilities").json()["ref_models"]] == [True, True, False]  # picked up without a restart
         r = c.post("/api/jobs", json={**snap, "variants": 2})
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
@@ -573,6 +574,26 @@ def test_character_reference_models(tmp_path, monkeypatch):
         too_much = c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_fidelity": 1.5}})
         assert too_much.status_code == 422  # the adapter's fidelity stops at 1 (as trained)
         assert c.post("/api/jobs", json={**ref, "image": {"ref_model": "snapref", "ref_strength": 2.5}}).status_code == 422
+
+        # H3 renders the image as one frame, with the refmod and its own checkpoint / sampler choices
+        still = {**ref, "image": {"ref_model": "h3still"}, "video": {"model": "motiontie", "sampler": "default"}}
+        r = c.post("/api/jobs", json=still)
+        assert r.status_code == 422 and "no H3 Still node" in r.text
+        comfy.nodes = {"SnapRefMoss": {}, "FizgigH3StillLatent": {}}
+        assert c.post("/api/jobs", json={**still, "video": {"model": "nope"}}).status_code == 422
+        (models / "diffusion_models").mkdir(exist_ok=True)
+        (models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]).touch()
+        r = c.post("/api/jobs", json=still)
+        assert r.status_code == 202, r.text
+        assert wait(c, r.json()["id"])["status"] == "done"
+        g = comfy.graphs[-1]
+        assert g["still_latent"]["class_type"] == "FizgigH3StillLatent" and g["5504"]["inputs"]["latent_image"] == ["still_latent", 0]
+        assert g["9"]["class_type"] == "SaveImage" and "5641" not in g and "5640" not in g  # no video, no first frame
+        assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"] and "5647" in g  # the refmod is applied
+        made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+        assert made["kind"] == "image" and made["params"]["edit_model"] == "h3still" and made["params"]["h3_model"] == "motiontie"
+        remix = c.post(f"/api/assets/{made['id']}/remix").json()
+        assert remix["image"]["ref_model"] == "h3still" and remix["video"]["model"] == "motiontie"
 
         c.app.state.deps.settings.ref_model = "snapref"  # IMAGINE_REF_MODEL: the default for requests that do not choose
         wait(c, c.post("/api/jobs", json=ref).json()["id"])

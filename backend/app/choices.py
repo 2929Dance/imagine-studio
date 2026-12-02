@@ -17,7 +17,9 @@ def _files(settings: Settings, field: str, key: str) -> list:
         return files + [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]  # every H3 video needs these VAEs
     if field == "edit_model":
         return [settings.loras_dir / spec["lora"]]
-    if field == "ref_model":  # SnapRef is an adapter file; CharRef is the edit LoRA of that name
+    if field == "ref_model":  # SnapRef is an adapter file; CharRef is the edit LoRA of that name; H3 Still needs the H3 VAEs
+        if key == "h3still":
+            return [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]
         return [settings.models_dir / spec["adapter"]] if "adapter" in spec else [settings.loras_dir / wf.EDIT_MODELS["charref"]["lora"]]
     return []
 

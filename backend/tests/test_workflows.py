@@ -91,6 +91,16 @@ def test_h3_sampler_pairs():
     assert h3(sampler="lcm_beta57", model="motiontie", steps=10)["5501"]["inputs"]["steps"] == 10  # independent of model and steps
 
 
+def test_h3_still_graph():
+    g = w.build_h3_still(H3, prompt="p", refmods=[RefmodRef(name="mio_refMod")], **COMMON)
+    w.assert_valid(g)
+    assert g["5504"]["inputs"]["latent_image"] == ["still_latent", 0] and g["still_latent"]["inputs"]["width"] == ["5510:380", 0]
+    assert g["still_decode"]["inputs"] == {"samples": ["5504", 0], "vae": ["5489", 0]}
+    assert g["9"]["inputs"]["images"] == ["still_decode", 0] and g["9"]["inputs"]["filename_prefix"] == "t/x"
+    assert not {"5640", "5641", "5643", "5596", "5648", "5649", "5497"} & set(g)  # the video and audio outputs are gone
+    assert "5641" in H3 and "still_latent" not in H3  # the original is untouched
+
+
 def test_snapref_graph():
     g = w.build_snapref(MOSS, prompt="in a cafe", reference="icon.png", **COMMON)
     w.assert_valid(g)

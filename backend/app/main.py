@@ -136,6 +136,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             wanted.append(("edit_model", req.image.edit_model))
         if req.reference_refmod:  # the edit model is fixed here; what varies is how the character is read from the icon
             wanted.append(("ref_model", req.image.ref_model))
+            if (req.image.ref_model or settings.ref_model) == "h3still":  # H3 renders it: its checkpoint and sampler apply
+                wanted += [("h3_model", req.video.model), ("h3_sampler", req.video.sampler)]
         for field, given in wanted:
             if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
                 raise HTTPException(422, why)
@@ -411,6 +413,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None,
                                     ref_model=p.get("edit_model") if ref else None,
                                     ref_strength=p.get("ref_strength") if ref else None, ref_fidelity=p.get("ref_fidelity") if ref else None)
+            if ref and p.get("h3_model"):  # H3 Still: the checkpoint and sampler that rendered it
+                req.video = VideoParams(model=p["h3_model"], sampler=p.get("h3_sampler"))
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0), steps=p.get("steps", 8),
