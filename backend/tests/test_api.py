@@ -1329,6 +1329,145 @@ def test_tags_filter_and_autotag(ctx):
     assert c.post(f"/api/assets/{b['id']}/autotag").json()["tags"] == ["cat"]
     assert len(c.get("/api/assets?tag=cat").json()) == 2
 
+
+def test_manage_tags_updates_assets_and_sidecars(ctx):
+    c, llm, _ = ctx
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat", "variants": 2})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    a, b = c.get("/api/assets").json()[:2]
+    media = c.app.state.deps.settings.media_dir
+    assert c.post("/api/tags", json={"tag": "  UNUSED  "}).json() == {"tag": "unused", "count": 0}
+    assert c.post("/api/tags", json={"tag": "unused"}).status_code == 409
+    assert c.post("/api/tags", json={"tag": "  "}).status_code == 422
+    assert c.put(f"/api/assets/{a['id']}/tags", json={"tags": ["cat", "night"]}).status_code == 200
+    assert c.put(f"/api/assets/{b['id']}/tags", json={"tags": ["cat"]}).status_code == 200
+
+    r = c.post("/api/tags/rename", json={"old": " Cat ", "new": "Night"})
+    assert r.status_code == 200 and r.json() == {"tag": "night", "count": 2}
+    assert c.get("/api/tags").json() == [{"tag": "night", "count": 2}, {"tag": "unused", "count": 0}]
+    for asset in (a, b):
+        assert c.get(f"/api/assets/{asset['id']}").json()["tags"] == ["night"]
+        assert json.loads((media / f"{asset['id']}.json").read_text(encoding="utf8"))["tags"] == ["night"]
+    assert len(c.get("/api/assets?tag=night").json()) == 2
+    assert c.get("/api/assets?tag=cat").json() == []
+    assert c.post("/api/tags/rename", json={"old": "night", "new": " NIGHT "}).status_code == 422
+    assert c.post("/api/tags/delete", json={"tag": "missing"}).status_code == 404
+
+    async def complete(system, user, seed, temperature=1.0):
+        return "[2]"
+
+    llm.complete = complete
+    assert c.post(f"/api/assets/{a['id']}/autotag").json()["tags"] == ["night", "unused"]
+    r = c.post("/api/tags/delete", json={"tag": "night"})
+    assert r.status_code == 200 and r.json() == {"tag": None, "count": 2}
+    assert c.get("/api/tags").json() == [{"tag": "unused", "count": 1}]
+    assert json.loads((media / f"{a['id']}.json").read_text(encoding="utf8"))["tags"] == ["unused"]
+    assert json.loads((media / f"{b['id']}.json").read_text(encoding="utf8"))["tags"] == []
+
+
+def test_tag_vocabulary_migrates_and_persists(tmp_path):
+    import sqlite3
+    from app.db import Database
+
+    path = tmp_path / "legacy.db"
+    asset = AssetMeta(
+        id="legacy", kind="image", created_at=datetime.now(timezone.utc), job_id="job",
+        user_prompt="", enhanced_prompt="", enhance_enabled=False, file="legacy.png", tags=["old"],
+    )
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, job_id TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL)")
+        conn.execute("INSERT INTO assets VALUES (?, ?, ?, ?, ?)", (asset.id, asset.job_id, asset.kind.value, asset.created_at.isoformat(), asset.model_dump_json()))
+
+    async def check():
+        db = Database(path)
+        await db.init()
+        assert await db.tag_counts() == [("old", 1)]
+        assert await db.add_tag("unassigned")
+        await db.close()
+        db = Database(path)
+        await db.init()
+        assert await db.tag_counts() == [("old", 1), ("unassigned", 0)]
+        await db.close()
+
+    asyncio.run(check())
+
+
+def test_autotag_does_not_restore_deleted_vocabulary(ctx):
+    c, llm, _ = ctx
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    asset = c.get("/api/assets").json()[0]
+    assert c.post("/api/tags", json={"tag": "obsolete"}).status_code == 201
+
+    async def complete(system, user, seed, temperature=1.0):
+        await c.app.state.deps.db.change_tag("obsolete", None)
+        return "[1]"
+
+    llm.complete = complete
+    assert c.post(f"/api/assets/{asset['id']}/autotag").json()["tags"] == []
+    assert c.get("/api/tags").json() == []
+
+
+def test_new_asset_does_not_restore_deleted_auto_tag(ctx, monkeypatch):
+    c, _, _ = ctx
+    assert c.post("/api/tags", json={"tag": "obsolete"}).status_code == 201
+
+    async def delayed_tag(self, prompt):
+        await self.d.db.change_tag("obsolete", None)
+        return ["obsolete"]
+
+    monkeypatch.setattr("app.worker.Worker._auto_tags", delayed_tag)
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert c.get("/api/assets").json()[0]["tags"] == []
+    assert c.get("/api/tags").json() == []
+
+
+def test_tag_rename_rolls_back_on_database_error(ctx):
+    import sqlite3
+
+    c, _, _ = ctx
+    db = c.app.state.deps.db
+    for asset_id in ("a", "b"):
+        asset = AssetMeta(
+            id=asset_id, kind="image", created_at=datetime.now(timezone.utc), job_id="job",
+            user_prompt="", enhanced_prompt="", enhance_enabled=False, file=f"{asset_id}.png", tags=["old"],
+        )
+        c.portal.call(db.insert_asset, asset)
+
+    async def install_failure():
+        await db.conn.execute("CREATE TRIGGER fail_tag_update BEFORE UPDATE ON assets WHEN NEW.id='b' BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+        await db.conn.commit()
+
+    c.portal.call(install_failure)
+    with pytest.raises(sqlite3.IntegrityError, match="test failure"):
+        c.post("/api/tags/rename", json={"old": "old", "new": "new"})
+    assert c.get("/api/tags").json() == [{"tag": "old", "count": 2}]
+    assert all(a["tags"] == ["old"] for a in c.get("/api/assets").json())
+
+
+def test_tag_sidecar_failure_is_reported(ctx, monkeypatch):
+    c, _, _ = ctx
+    r = c.post("/api/jobs", json={"kind": "image", "prompt": "a cat", "variants": 2})
+    assert wait(c, r.json()["id"])["status"] == "done"
+    a, b = c.get("/api/assets").json()[:2]
+    for asset in (a, b):
+        assert c.put(f"/api/assets/{asset['id']}/tags", json={"tags": ["cat"]}).status_code == 200
+    media = c.app.state.deps.settings.media_dir
+    write_text = Path.write_text
+
+    def fail_one(path, *args, **kwargs):
+        if path.name == f"{a['id']}.json":
+            raise OSError("permission denied")
+        return write_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_one)
+    r = c.post("/api/tags/rename", json={"old": "cat", "new": "fox"})
+    assert r.status_code == 500 and a["id"] in r.json()["detail"]
+    assert "updated in the database" in r.json()["detail"]
+    assert json.loads((media / f"{b['id']}.json").read_text(encoding="utf8"))["tags"] == ["fox"]
+    assert c.get("/api/assets?tag=fox").json()
+
 def test_auto_tag_pages_accumulate():
     from app.tagging import auto_tag
 

@@ -546,7 +546,8 @@ class Worker:
         base_fps = info.get("base_fps", H3_FPS)
         prev_up, prev_ip = info.get("prev", (1, 1))
         names = [x.name for x in req.h3.refmods]
-        tags = clean_tags([en.refmod_label(n) for n in names] + await self._auto_tags(r.enhanced_prompt))
+        refmod_tags = [en.refmod_label(n) for n in names]
+        auto_tags = await self._auto_tags(r.enhanced_prompt)
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
         if is_video:
@@ -610,9 +611,12 @@ class Worker:
                 user_prompt=req.prompt, enhanced_prompt=r.enhanced_prompt, enhance_enabled=req.enhance,
                 system_prompt_hash=sys_hash,
                 llm={"temperature": req.llm_temperature or s.llm_temperature, "seed": r.llm_seed, "attempts": attempts},
-                workflow=wf_info, params=params, timings=timings, file=f"{asset_id}.{ext}", thumbnail=thumb_name, tags=tags,
+                workflow=wf_info, params=params, timings=timings, file=f"{asset_id}.{ext}", thumbnail=thumb_name,
             )
-            (media / f"{asset_id}.json").write_text(meta.model_dump_json(indent=2), encoding="utf8")
-            await self.d.db.insert_asset(meta)
+            async with self.d.db.metadata_lock:
+                current = {t for t, _ in await self.d.db.tag_counts()}
+                meta.tags = clean_tags([*refmod_tags, *(t for t in auto_tags if t in current)])
+                (media / f"{asset_id}.json").write_text(meta.model_dump_json(indent=2), encoding="utf8")
+                await self.d.db.insert_asset(meta)
             r.asset_ids.append(asset_id)
             self.d.bus.publish_global("asset", meta.model_dump(mode="json"))

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import type { Asset, AssetNode, DeleteResult, Job } from '../lib/api'
+import type { Asset, AssetNode, DeleteResult, Job, TagChange } from '../lib/api'
 import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components/FilterMenu'
@@ -14,6 +14,7 @@ interface GalleryProps {
   pct: Record<string, number>
   onOpenJob: (j: Job) => void
   tagRequest?: { tag: string } | null
+  tagChange?: TagChange | null
   onOpen: (a: AssetNode) => void
   hasMore: boolean
   loading: boolean
@@ -22,7 +23,7 @@ interface GalleryProps {
   onReelQuery?: (query: string) => void
 }
 
-export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, tagChange, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
   const [selecting, setSelecting] = useState(false)
@@ -47,6 +48,11 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, on
     setPicked(new Set())
     setSelecting(false)
   }, [tagRequest])
+  useEffect(() => {
+    if (!tagChange) return
+    setVersion((v) => v + 1)
+    if (tagChange.old) setFilters((f) => f.tag === tagChange.old ? { ...f, tag: tagChange.next ?? '' } : f)
+  }, [tagChange])
 
   // flat view (or a rating filter) lists every matching image/video on its own, derived ones included
   const filtered = countFilters(filters) > 0

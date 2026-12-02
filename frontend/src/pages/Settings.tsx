@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
-import type { SetupItem, SetupProfile, SetupStatus } from '../lib/api'
+import type { SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
+import { ConfirmModal } from '../components/ConfirmModal'
 
 const gb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`)
 
@@ -13,15 +14,133 @@ const label = (i: SetupItem) => {
   return i.needs_token ? 'Needs Civitai token' : 'Missing'
 }
 
-export function Settings({ onClose }: { onClose: () => void }) {
+export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
   return (
     <main className="setup settings">
       <div className="settings-head">
         <h2>Settings</h2>
         <button className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
       </div>
+      <TagManager onChanged={onTagsChanged} />
       <ModelFiles onDone={onClose} />
     </main>
+  )
+}
+
+function TagManager({ onChanged }: { onChanged: (change: TagChange) => void }) {
+  const [tags, setTags] = useState<TagCount[] | null>(null)
+  const [newTag, setNewTag] = useState('')
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [confirm, setConfirm] = useState<{ old: TagCount; next: string | null } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      const current = await api.tags()
+      setTags(current)
+      return current
+    } catch (e) {
+      setError((e as Error).message)
+      return null
+    }
+  }, [])
+  useEffect(() => {
+    api.tags().then(setTags).catch((e) => setError((e as Error).message))
+  }, [])
+
+  const normalized = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 32)
+  const add = async () => {
+    if (!normalized(newTag)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api.addTag(newTag)
+      setNewTag('')
+      onChanged({ old: null, next: null })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      await refresh()
+      setBusy(false)
+    }
+  }
+  const change = async (item: { old: TagCount; next: string | null }) => {
+    setConfirm(null)
+    setBusy(true)
+    setError(null)
+    let result: string | null = null
+    let succeeded = false
+    try {
+      result = item.next === null
+        ? (await api.deleteTag(item.old.tag)).tag
+        : (await api.renameTag(item.old.tag, item.next)).tag
+      succeeded = true
+      setEditing(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      const current = await refresh()
+      if (succeeded) onChanged({ old: item.old.tag, next: result })
+      else if (current && !current.some((t) => t.tag === item.old.tag)) {
+        const next = item.next === null ? null : normalized(item.next)
+        onChanged({ old: item.old.tag, next: next && current.some((t) => t.tag === next) ? next : null })
+        setEditing(null)
+      }
+      setBusy(false)
+    }
+  }
+
+  const visible = tags?.filter((t) => t.tag.includes(search.trim().toLowerCase())) ?? []
+  const target = confirm?.next == null ? null : normalized(confirm.next)
+  const targetExists = target !== null && tags?.some((t) => t.tag === target)
+  return (
+    <section className="settings-tags">
+      <h3>Tags</h3>
+      <p className="hint">Manage the vocabulary used for filters and automatic tagging. Renaming or deleting a tag changes every asset using it.</p>
+      <form className="tag-manage-form" onSubmit={(e) => { e.preventDefault(); void add() }}>
+        <input aria-label="New tag" placeholder="New tag" maxLength={32} value={newTag} onChange={(e) => setNewTag(e.target.value)} disabled={busy} />
+        <button type="submit" disabled={busy || !normalized(newTag)}>Add tag</button>
+      </form>
+      <input className="tag-manage-search" aria-label="Search tags" placeholder="Search tags" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {tags === null ? <p className="hint">{error ? 'Could not load tags.' : 'Loading tags…'}</p>
+        : visible.length === 0 ? <p className="hint">{tags.length ? 'No matching tags.' : 'No tags yet.'}</p>
+          : <ul className="tag-manage-list">
+              {visible.map((t) => (
+                <li key={t.tag}>
+                  {editing === t.tag ? (
+                    <form className="tag-manage-form" onSubmit={(e) => {
+                      e.preventDefault()
+                      if (normalized(name) && normalized(name) !== t.tag) setConfirm({ old: t, next: name })
+                    }}>
+                      <input aria-label={`Rename ${t.tag}`} maxLength={32} value={name} onChange={(e) => setName(e.target.value)} disabled={busy} autoFocus />
+                      <button type="submit" disabled={busy || !normalized(name) || normalized(name) === t.tag}>Save</button>
+                      <button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="tag-manage-name">{t.tag}</span>
+                      <span className="hint">{t.count} asset{t.count === 1 ? '' : 's'}</span>
+                      <button disabled={busy} onClick={() => { setEditing(t.tag); setName(t.tag) }} aria-label={`Rename ${t.tag}`}>Rename</button>
+                      <button className="danger" disabled={busy} onClick={() => setConfirm({ old: t, next: null })} aria-label={`Delete ${t.tag}`}>Delete</button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>}
+      {confirm && (
+        <ConfirmModal title={confirm.next === null ? `Delete "${confirm.old.tag}"?` : `Rename "${confirm.old.tag}"?`}
+          confirmLabel={confirm.next === null ? 'Delete tag' : targetExists ? 'Merge tags' : 'Rename tag'}
+          danger={confirm.next === null} onCancel={() => setConfirm(null)} onConfirm={() => void change(confirm)}>
+          {confirm.next === null
+            ? `This removes the tag from ${confirm.old.count} currently tagged asset${confirm.old.count === 1 ? '' : 's'} and from the vocabulary. Assets are not deleted.`
+            : `This changes the tag on ${confirm.old.count} currently tagged asset${confirm.old.count === 1 ? '' : 's'} to "${normalized(confirm.next)}".${targetExists ? ' The tags will be merged.' : ''}`}
+        </ConfirmModal>
+      )}
+    </section>
   )
 }
 

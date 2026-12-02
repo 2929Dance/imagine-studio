@@ -93,6 +93,8 @@ export interface SetupItem {
 }
 export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
 export interface DeleteResult { count: number; liked_ids: string[] }
+export interface TagCount { tag: string; count: number }
+export interface TagChange { old: string | null; next: string | null }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -126,7 +128,10 @@ export const api = {
   reel: (limit = 20, rating?: number, tag?: string, character?: string, exclude: string[] = [], avoidFirst?: string) =>
     req<Asset[]>('/reel', json('POST', { limit, rating, tag, character, exclude, avoid_first: avoidFirst })),
   rate: (id: string, rating: -1 | 0 | 1) => req<Asset>(`/assets/${id}/rating`, json('PUT', { rating })),
-  tags: () => req<{ tag: string; count: number }[]>('/tags'),
+  tags: () => req<TagCount[]>('/tags'),
+  addTag: (tag: string) => req<TagCount>('/tags', json('POST', { tag })),
+  renameTag: (old: string, newName: string) => req<{ tag: string; count: number }>('/tags/rename', json('POST', { old, new: newName })),
+  deleteTag: (tag: string) => req<{ tag: null; count: number }>('/tags/delete', json('POST', { tag })),
   setTags: (id: string, tags: string[]) => req<Asset>(`/assets/${id}/tags`, json('PUT', { tags })),
   autoTag: (id: string) => req<Asset>(`/assets/${id}/autotag`, { method: 'POST' }),
   characters: () => req<{ name: string; count: number }[]>('/characters'),

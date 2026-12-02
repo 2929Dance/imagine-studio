@@ -9,6 +9,7 @@ import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { TagEditor } from '../components/TagEditor'
 import { awaitingResult, countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
 import { PromptBar } from '../components/PromptBar'
+import { PromptPanel } from '../components/PromptPanel'
 import { ZoomImage } from '../components/ZoomImage'
 import { useDismissed } from '../hooks/useDismissed'
 
@@ -38,6 +39,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const treeAnchor = useRef(rootId)
   const [sel, setSel] = useState<Sel>(initialJob ? { type: 'job', id: initialJob } : { type: 'asset', id: rootId })
   const [req, setReq] = useState<JobCreate>(() => defaultRequest('video'))
+  const [promptOpen, setPromptOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dismissed, dismiss] = useDismissed()
@@ -48,6 +50,10 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
   const [ratings, setRatings] = useState<Record<string, -1 | 0 | 1>>({})
+  const reportError = (e: unknown) => {
+    setError(e instanceof Error ? e.message : String(e))
+    setPromptOpen(true)
+  }
   const ratingOf = (a: Asset) => ratings[a.id] ?? a.rating ?? 0
   const rate = async (a: Asset, r: -1 | 1) => {
     const next = ratingOf(a) === r ? 0 : r
@@ -57,7 +63,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       onAssetsChanged()
     } catch (e) {
       setRatings((m) => { const { [a.id]: _, ...rest } = m; return rest })
-      setError((e as Error).message)
+      reportError(e)
     }
   }
   const [showPost, setShowPost] = useState(false)
@@ -135,7 +141,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       onJobsChanged()
       setSel({ type: 'job', id: job.id })
     } catch (e) {
-      setError((e as Error).message)
+      reportError(e)
     }
   }
 
@@ -149,7 +155,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       onJobsChanged()
       if (follow) setSel({ type: 'job', id: job.id })
     } catch (e) {
-      setError((e as Error).message)
+      reportError(e)
     } finally {
       setBusy(false)
     }
@@ -161,12 +167,13 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       if (r.source_asset_id && ids.has(r.source_asset_id)) {
         setSel({ type: 'asset', id: r.source_asset_id })
         setReq(r)
+        setPromptOpen(true)
         setError(null)
       } else {
         onRemixToHome(r)
       }
     } catch (e) {
-      setError((e as Error).message)
+      reportError(e)
     }
   }
 
@@ -178,7 +185,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
       await api.deleteAsset(a.id)
     } catch (e) {
       removingRoot.current = false
-      setError((e as Error).message)
+      reportError(e)
       return
     }
     onDeleted(a.id)
@@ -364,13 +371,15 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
         </aside>
       </div>
 
-      {source ? (
-        <PromptBar req={{ ...req, kind: mode }} setReq={setReq} caps={caps} source={source} frameId={frame?.id}
-          kinds={canEdit ? ['video', 'edit'] : ['video']}
-          onSubmit={submit} busy={busy} error={error} />
-      ) : (
-        <div className="promptbar hint">Videos can't be a first frame. Select an image to animate it.</div>
-      )}
+      <PromptPanel open={promptOpen} onToggle={() => setPromptOpen((v) => !v)}>
+        {source ? (
+          <PromptBar req={{ ...req, kind: mode }} setReq={setReq} caps={caps} source={source} frameId={frame?.id}
+            kinds={canEdit ? ['video', 'edit'] : ['video']}
+            onSubmit={submit} busy={busy} error={error} />
+        ) : (
+          <div className="promptbar hint">Videos can't be a first frame. Select an image to animate it.</div>
+        )}
+      </PromptPanel>
       {confirmDelete && (
         <ConfirmModal title="Delete this item?" confirmLabel="Delete" danger
           onConfirm={() => remove(confirmDelete)} onCancel={() => setConfirmDelete(null)}>

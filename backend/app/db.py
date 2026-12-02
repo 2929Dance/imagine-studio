@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +21,9 @@ CREATE TABLE IF NOT EXISTS assets (
 );
 CREATE INDEX IF NOT EXISTS assets_created ON assets(created_at);
 CREATE INDEX IF NOT EXISTS assets_source_id ON assets(CAST(json_extract(data,'$.source_asset_id') AS TEXT));
+CREATE TABLE IF NOT EXISTS tags (name TEXT PRIMARY KEY);
+INSERT OR IGNORE INTO tags(name)
+    SELECT DISTINCT j.value FROM assets, json_each(assets.data, '$.tags') j WHERE j.type = 'text' AND j.value != '';
 """
 
 
@@ -27,6 +31,8 @@ class Database:
     def __init__(self, path: Path):
         self.path = path
         self.conn: aiosqlite.Connection | None = None
+        self.write_lock = asyncio.Lock()
+        self.metadata_lock = asyncio.Lock()
 
     async def init(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,12 +55,13 @@ class Database:
 
     # ---- jobs
     async def save_job(self, job: Job) -> None:
-        await self.conn.execute(
-            "INSERT INTO jobs(id,status,created_at,data) VALUES(?,?,?,?) "
-            "ON CONFLICT(id) DO UPDATE SET status=excluded.status, data=excluded.data",
-            (job.id, job.status.value, job.created_at.isoformat(), job.model_dump_json()),
-        )
-        await self.conn.commit()
+        async with self.write_lock:
+            await self.conn.execute(
+                "INSERT INTO jobs(id,status,created_at,data) VALUES(?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET status=excluded.status, data=excluded.data",
+                (job.id, job.status.value, job.created_at.isoformat(), job.model_dump_json()),
+            )
+            await self.conn.commit()
 
     async def get_job(self, job_id: str) -> Job | None:
         data = await self._one("SELECT data FROM jobs WHERE id=?", (job_id,))
@@ -76,44 +83,85 @@ class Database:
 
     # ---- assets
     async def insert_asset(self, meta: AssetMeta) -> None:
-        await self.conn.execute(
-            "INSERT INTO assets(id,job_id,kind,created_at,data) VALUES(?,?,?,?,?)",
-            (meta.id, meta.job_id, meta.kind.value, meta.created_at.isoformat(), meta.model_dump_json()),
-        )
-        await self.conn.commit()
+        async with self.write_lock:
+            await self.conn.execute(
+                "INSERT INTO assets(id,job_id,kind,created_at,data) VALUES(?,?,?,?,?)",
+                (meta.id, meta.job_id, meta.kind.value, meta.created_at.isoformat(), meta.model_dump_json()),
+            )
+            await self.conn.executemany("INSERT OR IGNORE INTO tags(name) VALUES(?)", [(t,) for t in meta.tags])
+            await self.conn.commit()
 
     async def set_rating(self, asset_id: str, rating: int) -> AssetMeta | None:
-        meta = await self.get_asset(asset_id)
-        if meta is None:
-            return None
-        meta.rating = rating
-        await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
-        await self.conn.commit()
-        return meta
+        async with self.write_lock:
+            meta = await self.get_asset(asset_id)
+            if meta is None:
+                return None
+            meta.rating = rating
+            await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
+            await self.conn.commit()
+            return meta
 
     async def set_tags(self, asset_id: str, tags: list[str]) -> AssetMeta | None:
-        meta = await self.get_asset(asset_id)
-        if meta is None:
-            return None
-        meta.tags = tags
-        await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
-        await self.conn.commit()
-        return meta
+        async with self.write_lock:
+            meta = await self.get_asset(asset_id)
+            if meta is None:
+                return None
+            meta.tags = tags
+            await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
+            await self.conn.executemany("INSERT OR IGNORE INTO tags(name) VALUES(?)", [(t,) for t in tags])
+            await self.conn.commit()
+            return meta
 
     async def set_source(self, asset_id: str, source_id: str | None) -> AssetMeta | None:
-        meta = await self.get_asset(asset_id)
-        if meta is None:
-            return None
-        meta.source_asset_id = source_id
-        await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
-        await self.conn.commit()
-        return meta
+        async with self.write_lock:
+            meta = await self.get_asset(asset_id)
+            if meta is None:
+                return None
+            meta.source_asset_id = source_id
+            await self.conn.execute("UPDATE assets SET data=? WHERE id=?", (meta.model_dump_json(), asset_id))
+            await self.conn.commit()
+            return meta
 
     async def tag_counts(self) -> list[tuple[str, int]]:
-        sql = ("SELECT value, COUNT(*) FROM assets, json_each(assets.data,'$.tags') "
-               "GROUP BY value ORDER BY COUNT(*) DESC, value")
-        async with self.conn.execute(sql) as cur:
-            return [(r[0], r[1]) for r in await cur.fetchall()]
+        sql = ("SELECT tags.name, COALESCE(counts.n, 0) FROM tags LEFT JOIN "
+               "(SELECT value, COUNT(*) AS n FROM assets, json_each(assets.data,'$.tags') GROUP BY value) counts "
+               "ON counts.value=tags.name ORDER BY COALESCE(counts.n, 0) DESC, tags.name")
+        async with self.write_lock:
+            async with self.conn.execute(sql) as cur:
+                return [(r[0], r[1]) for r in await cur.fetchall()]
+
+    async def add_tag(self, tag: str) -> bool:
+        async with self.write_lock:
+            cur = await self.conn.execute("INSERT OR IGNORE INTO tags(name) VALUES(?)", (tag,))
+            await self.conn.commit()
+            return cur.rowcount > 0
+
+    async def change_tag(self, old: str, new: str | None) -> list[AssetMeta] | None:
+        async with self.write_lock:
+            if not await self._one("SELECT name FROM tags WHERE name=?", (old,)):
+                return None
+            try:
+                await self.conn.execute("BEGIN")
+                rows = await self._all(
+                    "SELECT data FROM assets WHERE EXISTS (SELECT 1 FROM json_each(assets.data,'$.tags') WHERE value=?)",
+                    (old,),
+                )
+                changed = []
+                for data in rows:
+                    meta = AssetMeta.model_validate_json(data)
+                    replaced = (new if t == old else t for t in meta.tags)
+                    meta.tags = list(dict.fromkeys(t for t in replaced if t is not None))
+                    changed.append(meta)
+                await self.conn.executemany("UPDATE assets SET data=? WHERE id=?",
+                                            [(meta.model_dump_json(), meta.id) for meta in changed])
+                if new is not None:
+                    await self.conn.execute("INSERT OR IGNORE INTO tags(name) VALUES(?)", (new,))
+                await self.conn.execute("DELETE FROM tags WHERE name=?", (old,))
+                await self.conn.commit()
+                return changed
+            except BaseException:
+                await self.conn.rollback()
+                raise
 
     async def character_counts(self) -> list[tuple[str, int]]:
         sql = ("SELECT name, COUNT(*) FROM (SELECT json_extract(data,'$.params.reference_refmod') AS name FROM assets "
@@ -219,5 +267,6 @@ class Database:
         return [AssetMeta.model_validate_json(r) for r in rows]
 
     async def delete_asset(self, asset_id: str) -> None:
-        await self.conn.execute("DELETE FROM assets WHERE id=?", (asset_id,))
-        await self.conn.commit()
+        async with self.write_lock:
+            await self.conn.execute("DELETE FROM assets WHERE id=?", (asset_id,))
+            await self.conn.commit()

@@ -35,7 +35,7 @@ from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
     AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, H3Params, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
-    REQUEST_VERSION, RatingBody, ReelRequest, RefmodInfo, RefmodRef, TagsBody, clean_tags,
+    REQUEST_VERSION, RatingBody, ReelRequest, RefmodInfo, RefmodRef, RenameTagBody, TagBody, TagsBody, clean_tags,
     VideoParams,
 )
 from .worker import Deps, Worker, source_image_resources
@@ -243,10 +243,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     @app.put("/api/assets/{asset_id}/rating", response_model=AssetMeta)
     async def rate_asset(asset_id: str, body: RatingBody, request: Request):
-        meta = await deps(request).db.set_rating(asset_id, body.rating)
-        if meta is None:
-            raise HTTPException(404, "asset not found")
-        (settings.media_dir / f"{asset_id}.json").write_text(meta.model_dump_json(indent=2), encoding="utf8")
+        db = deps(request).db
+        async with db.metadata_lock:
+            meta = await db.set_rating(asset_id, body.rating)
+            if meta is None:
+                raise HTTPException(404, "asset not found")
+            (settings.media_dir / f"{asset_id}.json").write_text(meta.model_dump_json(indent=2), encoding="utf8")
         return meta
 
     async def _save_meta(meta: AssetMeta) -> None:
@@ -260,12 +262,55 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def list_tags(request: Request):
         return [{"tag": t, "count": n} for t, n in await deps(request).db.tag_counts()]
 
+    def _tag_name(value: str) -> str:
+        names = clean_tags([value])
+        if not names:
+            raise HTTPException(422, "Tag cannot be empty")
+        return names[0]
+
+    @app.post("/api/tags", status_code=201)
+    async def add_tag(body: TagBody, request: Request):
+        tag = _tag_name(body.tag)
+        if not await deps(request).db.add_tag(tag):
+            raise HTTPException(409, "Tag already exists")
+        return {"tag": tag, "count": 0}
+
+    async def _change_tag(request: Request, old: str, new: str | None):
+        db = deps(request).db
+        async with db.metadata_lock:
+            changed = await db.change_tag(old, new)
+            if changed is None:
+                raise HTTPException(404, "Tag not found")
+            failed = []
+            for meta in changed:
+                try:
+                    await _save_meta(meta)
+                except OSError:
+                    logging.exception("Could not update metadata for asset %s", meta.id)
+                    failed.append(meta.id)
+        if failed:
+            raise HTTPException(500, f"Tags were updated in the database, but metadata could not be saved for: {', '.join(failed)}")
+        return {"count": len(changed), "tag": new}
+
+    @app.post("/api/tags/rename")
+    async def rename_tag(body: RenameTagBody, request: Request):
+        old, new = _tag_name(body.old), _tag_name(body.new)
+        if old == new:
+            raise HTTPException(422, "The new tag must be different")
+        return await _change_tag(request, old, new)
+
+    @app.post("/api/tags/delete")
+    async def delete_tag(body: TagBody, request: Request):
+        return await _change_tag(request, _tag_name(body.tag), None)
+
     @app.put("/api/assets/{asset_id}/tags", response_model=AssetMeta)
     async def tag_asset(asset_id: str, body: TagsBody, request: Request):
-        meta = await deps(request).db.set_tags(asset_id, clean_tags(body.tags))
-        if meta is None:
-            raise HTTPException(404, "asset not found")
-        await _save_meta(meta)
+        db = deps(request).db
+        async with db.metadata_lock:
+            meta = await db.set_tags(asset_id, clean_tags(body.tags))
+            if meta is None:
+                raise HTTPException(404, "asset not found")
+            await _save_meta(meta)
         return meta
 
     @app.post("/api/assets/{asset_id}/autotag", response_model=AssetMeta)
@@ -278,8 +323,11 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             found = await auto_tag(d.llm, meta.enhanced_prompt, vocabulary)
         except Exception as e:
             raise HTTPException(502, f"LLM tagging failed: {e}")
-        meta = await d.db.set_tags(asset_id, clean_tags([*meta.tags, *found]))
-        await _save_meta(meta)
+        async with d.db.metadata_lock:
+            meta = await _asset_or_404(request, asset_id)
+            current = {t for t, _ in await d.db.tag_counts()}
+            meta = await d.db.set_tags(asset_id, clean_tags([*meta.tags, *(t for t in found if t in current)]))
+            await _save_meta(meta)
         return meta
 
     @app.get("/api/reel", response_model=list[AssetMeta])
@@ -379,19 +427,20 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
 
     async def _remove(db, plan: DeletePlan) -> None:
-        for kid_id, source in plan.reattach.items():
-            await _save_meta(await db.set_source(kid_id, source))
-        for meta in plan.doomed:
-            await db.delete_asset(meta.id)
-            for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
+        async with db.metadata_lock:
+            for kid_id, source in plan.reattach.items():
+                await _save_meta(await db.set_source(kid_id, source))
+            for meta in plan.doomed:
+                await db.delete_asset(meta.id)
+                for name in {meta.file, meta.thumbnail, f"{meta.id}.json"} - {None}:
+                    try:
+                        (settings.media_dir / name).unlink(missing_ok=True)
+                    except OSError:  # e.g. Windows keeps a file that is still being streamed; the entry is gone either way
+                        logging.getLogger("api").warning("could not remove %s", name, exc_info=True)
                 try:
-                    (settings.media_dir / name).unlink(missing_ok=True)
-                except OSError:  # e.g. Windows keeps a file that is still being streamed; the entry is gone either way
-                    logging.getLogger("api").warning("could not remove %s", name, exc_info=True)
-            try:
-                (thumbnail_dir / f"{meta.id}.webp").unlink(missing_ok=True)
-            except OSError:
-                logging.getLogger("api").warning("could not remove gallery thumbnail for %s", meta.id, exc_info=True)
+                    (thumbnail_dir / f"{meta.id}.webp").unlink(missing_ok=True)
+                except OSError:
+                    logging.getLogger("api").warning("could not remove gallery thumbnail for %s", meta.id, exc_info=True)
 
     @app.delete("/api/assets/{asset_id}", status_code=204)
     async def delete_asset(asset_id: str, request: Request):

@@ -18,11 +18,11 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 - **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, like/dislike ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel. Bulk deletion asks for an additional confirmation when liked items, including derived items, would be deleted. The reel shuffles matching videos without repeats until each has appeared, then starts another cycle.
 - **Gallery thumbnails.** Small previews are generated on first view and cached in `backend/data/gallery_thumbnails`; originals and video posters remain unchanged.
 - **Portable metadata.** Recipes are embedded in downloaded PNG and MP4 files, including [Civitai](https://civitai.com) resource hashes so uploads link the models automatically.
-- **Responsive UI** that works down to phone widths.
+- **Responsive UI** that works down to phone widths. On narrow or short screens, use **Show generation panel** to reveal the prompt controls. On phones, tap a reel video to show or hide its controls and thumbnails.
 
 ## Screenshots
 
-**Filter** by rating, type, character or tag from one popover.
+**Filter** by rating, type, character or tag from one popover. In **Settings → Tags**, add vocabulary tags (even before assigning them), rename or merge them, or remove them from all assets. Renaming and deletion update asset metadata and require confirmation; they do not delete the assets. The vocabulary is also used for automatic tagging. Reference-model labels can be added again when generating new assets.
 
 ![Filter](docs/screenshots/filter.jpg)
 
@@ -181,6 +181,8 @@ Interactive docs are at <http://localhost:8000/docs>. The main routes:
 | `GET /api/assets`, `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file`, `/thumbnail`, `/download` | Media; `download` embeds the recipe |
 | `PUT /api/assets/{id}/rating`, `PUT /api/assets/{id}/tags` | Rate and tag |
+| `GET /api/tags`, `POST /api/tags` | List tag vocabulary and asset counts / add a tag |
+| `POST /api/tags/rename`, `POST /api/tags/delete` | Rename or merge a tag / remove it from all assets |
 | `POST /api/assets/delete` | Bulk delete. `dry_run: true` returns the count and `liked_ids` affected; a delete must send those IDs in `confirmed_liked_ids`, or it returns 409 without deleting anything. |
 | `POST /api/assets/{id}/remix` | Build a new job from an asset's recipe |
 | `POST /api/assets/{id}/postprocess` | Upscale and/or interpolate a video |

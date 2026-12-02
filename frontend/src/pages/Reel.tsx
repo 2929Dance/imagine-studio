@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react'
 import { api, fileUrl, thumbUrl } from '../lib/api'
 import type { Asset } from '../lib/api'
 import { refmodLabel } from '../lib/presets'
 
 const BATCH = 20
 
-function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute, onEnded, onOpen, onTag }: {
+function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute, onToggleControls, onEnded, onOpen, onTag }: {
   a: Asset; active: boolean; near: boolean; muted: boolean; autoplay: boolean
-  onToggleAutoplay: () => void; onToggleMute: () => void; onEnded: () => void; onOpen: () => void; onTag: (t: string) => void
+  onToggleAutoplay: () => void; onToggleMute: () => void; onToggleControls: () => void
+  onEnded: () => void; onOpen: () => void; onTag: (t: string) => void
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
@@ -18,6 +19,8 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
     api.rate(a.id, next).catch(() => setRating(rating))
   }
   const [showInfo, setShowInfo] = useState(false)
+  const toggleInfo = () => { setShowInfo((s) => !s); onToggleControls() }
+  const openAsset = (e: React.MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); onOpen() }
   useEffect(() => {
     const v = ref.current
     if (!v) return
@@ -32,7 +35,8 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
   return (
     <section className="reel-item" data-id={a.id}>
       <video ref={ref} src={near ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop={!autoplay} onEnded={onEnded} playsInline muted={muted}
-        preload={near ? 'auto' : 'none'} onClick={() => setShowInfo((s) => !s)} />
+        preload={near ? 'auto' : 'none'} role="button" tabIndex={0} aria-label="Show or hide video details and reel controls"
+        onClick={toggleInfo} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleInfo() } }} />
       <div className="reel-rate">
         <button type="button" className={rating === 1 ? 'on' : ''} title="Like" aria-label="Like" aria-pressed={rating === 1} onClick={() => rate(1)}><ThumbsUp aria-hidden="true" /></button>
         <button type="button" className={rating === -1 ? 'on' : ''} title="Dislike" aria-label="Dislike" aria-pressed={rating === -1} onClick={() => rate(-1)}><ThumbsDown aria-hidden="true" /></button>
@@ -42,7 +46,12 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
       </div>
       <div className={`reel-caption${showInfo ? ' shown' : ''}`}>
         <div className="reel-text">
-          <a className="reel-prompt" href={`#/a/${a.id}`} onClick={(e) => { e.preventDefault(); onOpen() }}>{a.user_prompt}</a>
+          <div className="reel-prompt-row">
+            <a className="reel-prompt" href={`#/a/${a.id}`} onClick={openAsset}>{a.user_prompt}</a>
+            <a className="reel-open" href={`#/a/${a.id}`} onClick={openAsset} title="Open video details" aria-label="Open video details">
+              <ExternalLink aria-hidden="true" />
+            </a>
+          </div>
           {!!a.tags?.length && (
             <div className="reel-tags">
               {a.tags.map((t) => <button key={t} type="button" className="chip" onClick={() => onTag(t)}>#{t}</button>)}
@@ -58,6 +67,8 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
 export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
   const [clips, setClips] = useState<Asset[]>([])
   const [active, setActive] = useState(0)
+  const activeIndex = useRef(0)
+  const [controlsShown, setControlsShown] = useState(false)
   const [muted, setMuted] = useState(false)
   const [autoplay, setAutoplay] = useState(() => localStorage.getItem('reel-autoplay') === '1')
   const toggleAutoplay = () => setAutoplay((v) => { localStorage.setItem('reel-autoplay', v ? '0' : '1'); return !v })
@@ -110,6 +121,8 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     last.current = undefined
     setClips([])
     setActive(0)
+    activeIndex.current = 0
+    setControlsShown(false)
     setLoaded(false)
     setError(null)
     setFilter(filter)
@@ -122,7 +135,14 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const onScroll = () => setActive(Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / el.clientHeight))))
+    const onScroll = () => {
+      const next = Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / el.clientHeight)))
+      if (next !== activeIndex.current) {
+        activeIndex.current = next
+        setActive(next)
+        setControlsShown(false)
+      }
+    }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
   }, [])
@@ -143,7 +163,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
   }, [onClose])
 
   return (
-    <div className="reel">
+    <div className={`reel ${clips.length ? 'has-clips' : ''} ${controlsShown ? 'controls-shown' : ''}`}>
       <div className="reel-bar">
         <button type="button" className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
         {(tag || character) && (
@@ -153,7 +173,7 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
       </div>
       <div className="reel-scroll" ref={box}>
         {clips.map((a, i) => (
-          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay} onToggleMute={() => setMuted((m) => !m)}
+          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay} onToggleMute={() => setMuted((m) => !m)} onToggleControls={() => setControlsShown((v) => !v)}
             onEnded={() => {
               const el = box.current
               if (el && i < clips.length - 1) el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })

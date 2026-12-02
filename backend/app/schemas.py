@@ -186,6 +186,15 @@ class TagsBody(BaseModel):
     tags: list[str] = Field(max_length=MAX_TAGS)
 
 
+class TagBody(BaseModel):
+    tag: str
+
+
+class RenameTagBody(BaseModel):
+    old: str
+    new: str
+
+
 class AssetNode(AssetMeta):
     """An asset with everything derived from it nested underneath (videos, later edits)."""
 

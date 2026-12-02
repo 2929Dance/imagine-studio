@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUp, Play, Settings as SettingsIcon, X } from 'lucide-react'
 import { api, defaultRequest } from './lib/api'
-import type { AssetNode, Capabilities, Job, JobCreate } from './lib/api'
+import type { AssetNode, Capabilities, Job, JobCreate, TagChange } from './lib/api'
 import { Focus } from './pages/Focus'
 import { Gallery } from './pages/Gallery'
 import { JobCard } from './components/JobCard'
 import { PromptBar } from './components/PromptBar'
+import { PromptPanel } from './components/PromptPanel'
 import { Reel } from './pages/Reel'
 import { Settings } from './pages/Settings'
 import { jobPrompt } from './lib/presets'
@@ -33,6 +34,7 @@ export default function App() {
   const [showTop, setShowTop] = useState(false)  // the jump-to-top button appears once the gallery is scrolled
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [req, setReq] = useState<JobCreate>(() => defaultRequest('image'))
+  const [promptOpen, setPromptOpen] = useState(false)
   const [jobs, setJobs] = useState<Job[]>([])
   const [dismissed, dismiss] = useDismissed()
   const [pct, setPct] = useState<Record<string, number>>({})
@@ -63,8 +65,10 @@ export default function App() {
     const last = all[all.length - 1]
     if (!last) return
     setLoadingMore(true)
+    const seq = gallerySeq.current
     try {
       const page = await api.gallery(last.activity ?? last.created_at)
+      if (seq !== gallerySeq.current) return
       olderLoaded.current = true
       setOlder((o) => [...o, ...page])
       setHasMore(page.length >= GALLERY_PAGE)
@@ -122,7 +126,14 @@ export default function App() {
   const open = (id: string | null) => { window.location.hash = id ? `#/a/${id}` : '#/' }
   // the gallery keeps its own filters; a request is a new object each time, so choosing the same tag again still applies
   const [tagRequest, setTagRequest] = useState<{ tag: string } | null>(null)
+  const [tagChange, setTagChange] = useState<TagChange | null>(null)
   const filterByTag = (tag: string) => { galleryScroll.current = 0; setTagRequest({ tag }); open(null) }
+  const tagsChanged = (change: TagChange) => {
+    setTagChange(change)
+    olderLoaded.current = false
+    setOlder([])
+    void refreshGallery()
+  }
 
   // also resync when a job finishes, in case its asset event was missed
   const finishedKey = jobs.filter((j) => j.status === 'done' || j.status === 'failed').map((j) => j.id).join()
@@ -138,6 +149,7 @@ export default function App() {
       if (follow) window.location.hash = `#/j/${job.id}`
     } catch (e) {
       setError((e as Error).message)
+      setPromptOpen(true)
     } finally {
       setBusy(false)
     }
@@ -198,7 +210,7 @@ export default function App() {
       </header>
 
       {settings ? (
-        <Settings onClose={() => { sessionStorage.setItem('setup-skipped', '1'); window.location.hash = '#/' }} />
+        <Settings onTagsChanged={tagsChanged} onClose={() => { sessionStorage.setItem('setup-skipped', '1'); window.location.hash = '#/' }} />
       ) : reel ? (
         <Reel onClose={() => open(null)} onOpen={open} />
       ) : jobRoute ? (
@@ -218,7 +230,7 @@ export default function App() {
         </div>
       ) : route ? (
         <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder} onTagFilter={filterByTag}
-          onRemixToHome={(r) => { setReq(r); setError(null); open(null) }} />
+          onRemixToHome={(r) => { setReq(r); setError(null); setPromptOpen(true); open(null) }} />
       ) : null}
       {(
         <div style={{ display: onGallery ? 'contents' : 'none' }}>
@@ -226,7 +238,7 @@ export default function App() {
             const top = e.currentTarget.scrollTop
             if (onGallery) { galleryScroll.current = top; setShowTop(top > 400) }
           }}>
-            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
             {showTop && (
               <div className="to-top">
                 <button type="button" title="Back to the top" aria-label="Back to the top"
@@ -234,8 +246,10 @@ export default function App() {
               </div>
             )}
           </main>
-          <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
-            onSubmit={submit} busy={busy} error={error} />
+          <PromptPanel open={promptOpen} onToggle={() => setPromptOpen((v) => !v)}>
+            <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
+              onSubmit={submit} busy={busy} error={error} />
+          </PromptPanel>
         </div>
       )}
     </div>
