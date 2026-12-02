@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown, Film, Image, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { refmodLabel } from '../lib/presets'
 import { useClickAway } from '../hooks/useClickAway'
+import { Menu } from './PromptMenus'
 
 export type Rating = 'all' | 1 | -1 | 0
 export type Period = 'all' | 'today' | '7d' | '30d' | 'custom'
@@ -59,12 +60,29 @@ export function FilterMenu({ value, onChange, characters, tags }: {
   tags: { tag: string; count: number }[]
 }) {
   const [open, setOpen] = useState(false)
+  const [maxHeight, setMaxHeight] = useState<number>()
   const box = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
   useClickAway(box, open, close)
+  useLayoutEffect(() => {
+    if (!open) return
+    const main = box.current?.closest('main')
+    if (!main) return
+    const update = () => {
+      const bottom = box.current?.getBoundingClientRect().bottom
+      if (bottom !== undefined) setMaxHeight(Math.max(80, main.getBoundingClientRect().bottom - bottom - 10))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(main)
+    window.addEventListener('resize', update)
+    return () => { observer.disconnect(); window.removeEventListener('resize', update) }
+  }, [open])
   const active = countFilters(value)
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch })
   const clear = () => onChange(NO_FILTERS)
+  const characterOptions = [{ value: '', label: 'All characters' }, ...characters.map((c) => ({ value: c.name, label: `${refmodLabel(c.name) || c.name} (${c.count})` }))]
+  const tagOptions = [{ value: '', label: 'All tags' }, ...tags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` }))]
 
   return (
     <div className="menu" ref={box}>
@@ -75,14 +93,15 @@ export function FilterMenu({ value, onChange, characters, tags }: {
         {active > 0 && <button type="button" className="chip clear-x" title="Clear filters" aria-label="Clear filters" onClick={clear}><X aria-hidden="true" /></button>}
       </div>
       {open && (
-        <div className="popover down filters">
+        <div className="popover down filters" style={{ maxHeight }}>
           <div className="frow"><span>Rating</span><Seg label="Rating" options={RATINGS} value={value.rating} onChange={(rating) => set({ rating })} /></div>
           <div className="frow"><span>Type</span><Seg label="Type" options={KINDS} value={value.kind} onChange={(kind) => set({ kind })} /></div>
           <div className="frow">
             <span>Date</span>
-            <select value={value.period} aria-label="Date" onChange={(e) => set({ period: e.target.value as Period })}>
-              {PERIODS.map(([v, , title]) => <option key={v} value={v}>{title}</option>)}
-            </select>
+            <Menu className="filter-select" label="Date" showLabel={false} direction="down" value={value.period}
+              display={PERIODS.find(([v]) => v === value.period)?.[2]}
+              options={PERIODS.map(([v, , title]) => ({ value: v, label: title }))}
+              onChange={(period) => set({ period })} />
           </div>
           {value.period === 'custom' && (
             <div className="frow dates">
@@ -95,19 +114,19 @@ export function FilterMenu({ value, onChange, characters, tags }: {
           {characters.length > 0 && (
             <div className="frow">
               <span>Character</span>
-              <select value={value.character} aria-label="Character" onChange={(e) => set({ character: e.target.value })}>
-                <option value="">All characters</option>
-                {characters.map((c) => <option key={c.name} value={c.name}>{refmodLabel(c.name) || c.name} ({c.count})</option>)}
-              </select>
+              <Menu className="filter-select" label="Character" showLabel={false} direction="down" value={value.character}
+                display={characterOptions.find((o) => o.value === value.character)?.label ?? (refmodLabel(value.character) || value.character)}
+                options={characterOptions}
+                onChange={(character) => set({ character })} />
             </div>
           )}
           {tags.length > 0 && (
             <div className="frow">
               <span>Tag</span>
-              <select value={value.tag} aria-label="Tag" onChange={(e) => set({ tag: e.target.value })}>
-                <option value="">All tags</option>
-                {tags.map((t) => <option key={t.tag} value={t.tag}>{t.tag} ({t.count})</option>)}
-              </select>
+              <Menu className="filter-select" label="Tag" showLabel={false} direction="down" value={value.tag}
+                display={tagOptions.find((o) => o.value === value.tag)?.label ?? value.tag}
+                options={tagOptions}
+                onChange={(tag) => set({ tag })} />
             </div>
           )}
           <button type="button" className="ghost" disabled={!active} onClick={clear}>Clear filters</button>

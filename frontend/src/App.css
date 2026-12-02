@@ -90,10 +90,16 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 .filter-btn { display: inline-flex; gap: 4px; }
 .chip.clear-x { padding-left: 8px; padding-right: 8px; }
 .popover.down { bottom: auto; top: calc(100% + 6px); }
-.popover.filters { width: min(340px, 90vw); padding: 10px; gap: 10px; overflow: visible; max-height: none; }
+.popover.filters { width: min(340px, 90vw); padding: 10px; gap: 10px; overflow-y: auto; }
 .popover.filters .frow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.popover.filters .frow:has(.filter-select .popover) { align-items: flex-start; }
 .popover.filters .frow > span { color: var(--dim); min-width: 70px; }
-.popover.filters .frow select { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; }
+.popover.filters .filter-select { flex: 1; min-width: 0; }
+.popover.filters .filter-select > .chip { width: 100%; min-width: 0; border: 1px solid var(--line); justify-content: space-between; }
+.popover.filters .filter-select > .chip.open { border-color: var(--accent); }
+.popover.filters .filter-select .menu-value { overflow: hidden; text-overflow: ellipsis; }
+.popover.filters .filter-select > .popover { position: static; min-width: 0; max-height: min(30vh, 200px); margin-top: 4px; }
+.popover.filters .filter-select > .popover button { white-space: normal; overflow-wrap: anywhere; }
 .popover.filters .frow.dates input { flex: 1; min-width: 0; font-size: 12px; }
 .popover.filters .frow.dates .dash { min-width: 0; }
 .popover.filters .seg button { display: inline-block; padding: 3px 12px; text-align: center; }
