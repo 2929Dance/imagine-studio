@@ -22,7 +22,7 @@ A local, single-user "Grok Imagine"-style studio. Type a rough idea and an LLM e
 
 ## Screenshots
 
-**Filter** by rating, type, character or tag from one popover. In **Settings → Tags**, add vocabulary tags (even before assigning them), rename or merge them, or remove them from all assets. Renaming and deletion update asset metadata and require confirmation; they do not delete the assets. The vocabulary is also used for automatic tagging. Reference-model labels can be added again when generating new assets.
+**Filter** by rating, type, character or tag from one popover. In the **Settings → Tags** tab, add vocabulary tags (even before assigning them), rename or merge them, or remove them from all assets. Renaming and deletion update asset metadata and require confirmation; they do not delete the assets. The vocabulary is also used for automatic tagging. Reference-model labels can be added again when generating new assets.
 
 ![Filter](docs/screenshots/filter.jpg)
 

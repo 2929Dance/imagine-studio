@@ -14,15 +14,41 @@ const label = (i: SetupItem) => {
   return i.needs_token ? 'Needs Civitai token' : 'Missing'
 }
 
+const tabs = [{ id: 'models', label: 'Model files' }, { id: 'tags', label: 'Tags' }] as const
+
 export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('models')
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+
   return (
     <main className="setup settings">
       <div className="settings-head">
         <h2>Settings</h2>
         <button className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> Back</button>
       </div>
-      <TagManager onChanged={onTagsChanged} />
-      <ModelFiles onDone={onClose} />
+      <div className="seg settings-tabs" role="tablist" aria-label="Settings sections">
+        {tabs.map((item, index) => (
+          <button key={item.id} ref={(el) => { tabRefs.current[index] = el }} type="button" role="tab"
+            id={`settings-tab-${item.id}`} aria-controls={`settings-panel-${item.id}`}
+            aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1}
+            className={tab === item.id ? 'on' : ''} onClick={() => setTab(item.id)}
+            onKeyDown={(e) => {
+              const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+                : e.key === 'ArrowRight' ? (index + 1) % tabs.length
+                  : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : null
+              if (next === null) return
+              e.preventDefault()
+              setTab(tabs[next].id)
+              tabRefs.current[next]?.focus()
+            }}>{item.label}</button>
+        ))}
+      </div>
+      <div role="tabpanel" id="settings-panel-models" aria-labelledby="settings-tab-models" hidden={tab !== 'models'} tabIndex={0}>
+        <ModelFiles onDone={onClose} />
+      </div>
+      <div role="tabpanel" id="settings-panel-tags" aria-labelledby="settings-tab-tags" hidden={tab !== 'tags'} tabIndex={0}>
+        <TagManager onChanged={onTagsChanged} />
+      </div>
     </main>
   )
 }

@@ -32,6 +32,7 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .setup h2 { margin: 8px 0 4px; }
 .settings-head { display: flex; align-items: center; justify-content: space-between; }
 .settings h3 { margin: 18px 0 6px; font-size: 15px; }
+.settings-tabs { margin-top: 14px; }
 .settings-btn { flex: none; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 8px; }
 .settings-btn.on { background: var(--panel2, #ffffff14); }
 .settings-tags { margin-bottom: 24px; }
@@ -39,7 +40,7 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .tag-manage-form input, .tag-manage-search { background: #151822; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: inherit; min-width: 0; }
 .tag-manage-form input { flex: 1; }
 .tag-manage-search { box-sizing: border-box; width: 100%; margin-top: 8px; }
-.tag-manage-list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 280px; overflow-y: auto; }
+.tag-manage-list { list-style: none; padding: 0; margin: 8px 0 0; max-height: max(280px, calc(100vh - 300px)); overflow-y: auto; }
 .tag-manage-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .tag-manage-list .tag-manage-form { flex: 1; }
 .tag-manage-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
