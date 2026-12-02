@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useClickAway } from '../hooks/useClickAway'
 
 interface Opt<T> { value: T; label: React.ReactNode; title?: string; disabled?: boolean }
 
 /** A compact button showing the current value; clicking opens a list above it. */
-export function Menu<T>({ label, display, options, value, onChange, children, direction = 'up', showLabel = true, className = '' }: {
+export function Menu<T>({ label, display, options, value, onChange, children, direction = 'up', showLabel = true, className = '', floating = false }: {
   label: string
   display: React.ReactNode
   options: Opt<T>[]
@@ -15,14 +15,40 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
   direction?: 'up' | 'down'
   showLabel?: boolean
   className?: string
+  floating?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<React.CSSProperties>()
   const focusOnOpen = useRef(false)
   const close = useCallback(() => setOpen(false), [])
   useClickAway(ref, open, close)
+
+  useLayoutEffect(() => {
+    if (!open || !floating || !trigger.current || !list.current) return
+    const update = () => {
+      if (!trigger.current || !list.current) return
+      const rect = trigger.current.getBoundingClientRect()
+      const below = window.innerHeight - rect.bottom - 6
+      const above = rect.top - 6
+      const height = Math.min(240, list.current.scrollHeight + 2)
+      const up = below < height && above > below
+      setPosition({
+        left: rect.left, width: rect.width,
+        top: up ? 'auto' : rect.bottom + 6,
+        bottom: up ? window.innerHeight - rect.top + 6 : 'auto',
+        maxHeight: Math.max(0, Math.min(240, up ? above : below)),
+      })
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(trigger.current)
+    window.addEventListener('resize', update)
+    window.addEventListener('scroll', update, true)
+    return () => { observer.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true) }
+  }, [open, floating, options.length])
 
   useEffect(() => {
     if (open && focusOnOpen.current) {
@@ -65,7 +91,8 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
         {showLabel && <><span className="hint">{label}</span> </>}<span className="menu-value">{display}</span> <ChevronDown className="caret" aria-hidden="true" />
       </button>
       {open && (
-        <div ref={list} className={`popover ${direction === 'down' ? 'down' : ''}`}>
+        <div ref={list} className={`popover ${direction === 'down' ? 'down' : ''}`}
+          style={floating ? position ?? { visibility: 'hidden' } : undefined}>
           {options.map((o, i) => (
             <button type="button" key={i} className={o.value === value ? 'on' : ''} title={o.title} disabled={o.disabled}
               aria-pressed={showLabel ? undefined : o.value === value}

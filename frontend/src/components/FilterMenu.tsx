@@ -98,7 +98,7 @@ export function FilterMenu({ value, onChange, characters, tags }: {
           <div className="frow"><span>Type</span><Seg label="Type" options={KINDS} value={value.kind} onChange={(kind) => set({ kind })} /></div>
           <div className="frow">
             <span>Date</span>
-            <Menu className="filter-select" label="Date" showLabel={false} direction="down" value={value.period}
+            <Menu className="filter-select" label="Date" showLabel={false} direction="down" floating value={value.period}
               display={PERIODS.find(([v]) => v === value.period)?.[2]}
               options={PERIODS.map(([v, , title]) => ({ value: v, label: title }))}
               onChange={(period) => set({ period })} />
@@ -114,7 +114,7 @@ export function FilterMenu({ value, onChange, characters, tags }: {
           {characters.length > 0 && (
             <div className="frow">
               <span>Character</span>
-              <Menu className="filter-select" label="Character" showLabel={false} direction="down" value={value.character}
+              <Menu className="filter-select" label="Character" showLabel={false} direction="down" floating value={value.character}
                 display={characterOptions.find((o) => o.value === value.character)?.label ?? (refmodLabel(value.character) || value.character)}
                 options={characterOptions}
                 onChange={(character) => set({ character })} />
@@ -123,7 +123,7 @@ export function FilterMenu({ value, onChange, characters, tags }: {
           {tags.length > 0 && (
             <div className="frow">
               <span>Tag</span>
-              <Menu className="filter-select" label="Tag" showLabel={false} direction="down" value={value.tag}
+              <Menu className="filter-select" label="Tag" showLabel={false} direction="down" floating value={value.tag}
                 display={tagOptions.find((o) => o.value === value.tag)?.label ?? value.tag}
                 options={tagOptions}
                 onChange={(tag) => set({ tag })} />
