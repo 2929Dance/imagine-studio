@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).parent.parent
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
     video_max_megapixels: float = 1.2
     video_max_duration: float = 20.0
     image_model: Literal["moss", "h3still"] = "moss"
-    h3_model: Literal["default", "motiontie", "silktie"] = "default"  # default H3 checkpoint, see workflows.H3_MODELS
+    h3_model: Literal["motiontie"] = "motiontie"
     h3_sampler: Literal["default", "lcm_beta57"] = "default"  # default H3 sampler/scheduler pair, see workflows.H3_SAMPLERS
     h3_refmod_hints: bool = True
     llm_temperature: float = 1.0
@@ -35,6 +37,14 @@ class Settings(BaseSettings):
         "1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "3:4 (Portrait Standard)",
         "4:3 (Standard)", "9:16 (Portrait Widescreen)", "16:9 (Widescreen)", "21:9 (Ultrawide)",
     ]
+
+    @field_validator("h3_model", mode="before")
+    @classmethod
+    def migrate_h3_model(cls, value):
+        if value in ("default", "silktie"):
+            logging.getLogger("imagine.config").warning("H3 model %s was removed; using MotionTie", value)
+            return "motiontie"
+        return value
 
     @property
     def media_dir(self) -> Path:

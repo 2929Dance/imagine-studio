@@ -167,6 +167,9 @@ def ctx(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     install_vaes(tmp_path / "models")
+    unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+    unet.parent.mkdir(parents=True)
+    unet.touch()
     s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
     llm, comfy = FakeLlm(), FakeComfy()
     with TestClient(create_app(s, comfy, llm)) as c:
@@ -256,7 +259,7 @@ def test_text_to_image_model_and_remix(ctx):
     assert [o["id"] for o in caps["image_models"]] == ["moss", "h3still"]
     req = {"kind": "image", "prompt": "a cat", "variants": 2,
            "image": {"model": "h3still", "seed": 42, "megapixels": 2.5},
-           "h3": {"model": "default", "sampler": "default", "steps": 10}}
+           "h3": {"model": "motiontie", "sampler": "default", "steps": 10}}
     comfy.nodes = {}
     assert c.post("/api/jobs", json=req).status_code == 422
     comfy.nodes = {"FizgigH3StillLatent": {}}
@@ -272,10 +275,10 @@ def test_text_to_image_model_and_remix(ctx):
     from app.worker import source_image_resources
     settings = c.app.state.deps.settings
     assert c.portal.call(source_image_resources, c.app.state.deps.db, asset["id"], settings) == w.h3_resources(
-        w.available_loras(settings.loras_dir), "default")
+        w.available_loras(settings.loras_dir), "motiontie")
     remix = c.post(f"/api/assets/{asset['id']}/remix", params={"reuse_prompt": True}).json()
     assert remix["kind"] == "image" and remix["image"]["model"] == "h3still"
-    assert remix["h3"]["model"] == "default" and remix["h3"]["steps"] == 10 and remix["reuse_enhanced_prompt"] == asset["enhanced_prompt"]
+    assert remix["h3"]["model"] == "motiontie" and remix["h3"]["steps"] == 10 and remix["reuse_enhanced_prompt"] == asset["enhanced_prompt"]
     remix["variants"] = 1
     assert wait(c, c.post("/api/jobs", json=remix).json()["id"])["status"] == "done"
     assert w.STILL_LATENT in comfy.graphs[-1]
@@ -568,6 +571,39 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         assert copy["params"]["h3_model"] == "motiontie"
 
 
+@pytest.mark.parametrize("old_model", ["default", "silktie"])
+def test_retired_h3_settings_and_remixes(tmp_path, monkeypatch, caplog, old_model):
+    monkeypatch.setenv("IMAGINE_H3_MODEL", old_model)
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
+    assert settings.h3_model == "motiontie"
+    assert f"H3 model {old_model} was removed" in caplog.text
+    with TestClient(create_app(settings, FakeComfy(), FakeLlm())) as client:
+        asset = AssetMeta(
+            id="legacy", kind="video", created_at=datetime.now(timezone.utc), job_id="old",
+            user_prompt="portrait", enhanced_prompt="portrait", enhance_enabled=False, file="old.mp4",
+            params={"h3_model": old_model},
+        )
+        client.portal.call(client.app.state.deps.db.insert_asset, asset)
+        remix = client.post("/api/assets/legacy/remix?reuse_prompt=true")
+        assert remix.status_code == 200 and remix.json()["h3"]["model"] == "motiontie"
+        assert client.get("/api/assets/legacy").json()["params"]["h3_model"] == old_model
+
+
+def test_queued_retired_h3_job_fails_with_actionable_error(ctx):
+    client, _, comfy = ctx
+    job = Job(
+        id="queued-old-model", request_version=2, status=JobStatus.queued,
+        request=JobCreate(kind="video", prompt="portrait", h3={"model": "silktie"}),
+        created_at=datetime.now(timezone.utc),
+    )
+    client.portal.call(client.app.state.deps.db.save_job, job)
+    client.portal.call(client.app.state.worker.wake)
+    result = wait(client, job.id)
+    assert result["status"] == "failed"
+    assert "silktie" in result["error"] and "resubmit with MotionTie" in result["error"]
+    assert not comfy.graphs
+
+
 def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
@@ -576,17 +612,17 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     comfy = FakeComfy()
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
-        assert (caps["h3_model"], caps["h3_sampler"]) == ("default", "default")
-        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": False, "motiontie": False, "silktie": False}
+        assert (caps["h3_model"], caps["h3_sampler"]) == ("motiontie", "default")
+        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False}
         assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no mt VAEs yet: no video can be made at all
-        assert caps["h3_models"][1]["reason"].startswith("motiontie_")  # the checkpoint is named first
+        assert caps["h3_models"][0]["reason"].startswith("motiontie_")  # the checkpoint is named first
         assert not next(o for o in caps["image_models"] if o["id"] == "h3still")["available"]
 
         video = {"kind": "video", "prompt": "x"}
         r = c.post("/api/jobs", json=video)
         assert r.status_code == 422 and w.H3_VAES["audio"] in r.text
         install_vaes(models)
-        assert c.get("/api/capabilities").json()["h3_models"][0]["available"]  # picked up without a restart
+        assert not c.get("/api/capabilities").json()["h3_models"][0]["available"]
         r = c.post("/api/jobs", json={**video, "h3": {"model": "motiontie"}})
         assert r.status_code == 422 and "motiontie" in r.text  # the checkpoint is not installed
         r = c.post("/api/jobs", json={**video, "h3": {"model": "nope"}})
@@ -594,15 +630,10 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 
         unet.parent.mkdir(parents=True)
         unet.touch()
-        assert c.get("/api/capabilities").json()["h3_models"][1]["available"]
-        silk = unet.with_name(w.H3_MODELS["silktie"]["unet"])
-        r = c.post("/api/jobs", json={**video, "h3": {"model": "silktie"}})
-        assert r.status_code == 422 and "silktie" in r.text  # only MotionTie was installed
-        silk.touch()
-        wait(c, c.post("/api/jobs", json={**video, "h3": {"model": "silktie"}}).json()["id"])
-        g = comfy.graphs[-1]
-        assert g["5509"]["inputs"]["unet_name"] == silk.name and g["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]
-        assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "silktie"
+        assert c.get("/api/capabilities").json()["h3_models"][0]["available"]
+        for removed in ("default", "silktie"):
+            r = c.post("/api/jobs", json={**video, "h3": {"model": removed}})
+            assert r.status_code == 422 and "unknown choice" in r.text
         wait(c, c.post("/api/jobs", json=video).json()["id"])  # the default model uses the same VAEs
         assert comfy.graphs[-1]["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]
         r = c.post("/api/jobs", json={**video, "h3": {"model": "motiontie"}})
@@ -613,8 +644,8 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert first["params"]["h3_model"] == "motiontie"
 
         wait(c, c.post("/api/jobs", json=video).json()["id"])  # no choice: the server default
-        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] != unet.name
-        assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "default"
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == unet.name
+        assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "motiontie"
 
         # a remix keeps what the video was made with; so does a post-processed copy
         remix = c.post(f"/api/assets/{first['id']}/remix").json()
@@ -672,6 +703,9 @@ def test_h3_sampler_choice(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     install_vaes(tmp_path / "models")
+    unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+    unet.parent.mkdir(parents=True)
+    unet.touch()
     comfy = FakeComfy()
     comfy.schedulers = ["simple", "beta"]  # ComfyUI has not been restarted since the node learned beta57
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models"), comfy, FakeLlm())) as c:
@@ -790,7 +824,8 @@ def test_character_reference_models(tmp_path, monkeypatch):
         old_video = AssetMeta.model_validate({**asset, "id": "old-video", "params": old_video_params})
         c.portal.call(c.app.state.deps.db.insert_asset, old_video)
         old_video_remix = c.post("/api/assets/old-video/remix").json()
-        assert old_video_remix["h3"]["model"] == old_video_remix["h3"]["sampler"] == "default"
+        assert old_video_remix["h3"]["model"] == "motiontie"
+        assert old_video_remix["h3"]["sampler"] == "default"
         post = c.post(f"/api/assets/{asset['id']}/postprocess", json={"upscale": 2, "interpolate": 1})
         assert wait(c, post.json()["id"])["status"] == "done"
         copied = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])

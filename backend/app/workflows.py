@@ -32,19 +32,13 @@ H3_SAMPLERS = {
 }
 # All H3 videos use the "mt" video and audio VAEs (files in models/vae); the backend sets them on the workflow's two VAE loaders.
 H3_VAES = dict(video="minimax_h3_video_vae_mt_fp16.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
-# H3 checkpoints selectable with Settings.h3_model: the file in models/diffusion_models (None = the workflow's own) and whether
-# the LoRA stack is applied. MotionTie and SilkTie are turbo-merged, so they run without the LoRAs.
+# MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
-    "default": dict(unet=None, loras=True, label="MiniMax H3 + LoRAs",
-                    note="The fused ref-delta checkpoint with the turbo LoRA stack."),
-    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", loras=False, label="MotionTie",
+    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
                       note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57.",
-                      resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3391865"]),
-    "silktie": dict(unet="silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors", loras=False, label="SilkTie",
-                    note="Another turbo-merged checkpoint that needs no LoRAs.",
-                    resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]),
+                      resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]),
 }
-# Applied to every video, in order: (file in models/loras, strength, Civitai AIR if the LoRA is published there).
+# Resources for assets made with the retired H3 + LoRA stack.
 H_LORAS = [
     # The Civitai files are converted differently from the local ones, so these AIRs are for linking only
     ("minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", 1.1, "urn:air:minimaxh3:lora:civitai:2837571@3297123+3181960"),
@@ -52,13 +46,12 @@ H_LORAS = [
     ("M3_Unlocked_V3.1_B.safetensors", 0.65, "urn:air:minimaxh3:lora:civitai:2925727@3478361+3384137"),  # MiniMax H3 NSFW Unlocked, V3.1 B
     ("BoobSlider_V2.safetensors", -1.0, "urn:air:minimaxh3:lora:civitai:2920106@3309568+3194784"),  # BoobSlider, v2.0
 ]
-OPTIONAL_LORAS = {"M3_Unlocked_V3.1_B.safetensors", "BoobSlider_V2.safetensors"}  # installed by the NSFW profile of the setup script
+OPTIONAL_LORAS = {"M3_Unlocked_V3.1_B.safetensors", "BoobSlider_V2.safetensors"}
 # The fused ref-delta model is built from both published pruned files (fl2va, ref2va), so both are credited.
 H_MODELS = [
     "urn:air:minimaxh3:diffusionmodel:civitai:2821932@3216500+3085953",  # fl2va pruned int8
     "urn:air:minimaxh3:diffusionmodel:civitai:2821932@3216500+3086408",  # ref2va pruned int8
 ]
-H_RESOURCES = H_MODELS + [(air, strength) for _, strength, air in H_LORAS if air]
 # Moss base models, best first. The SFT checkpoint is the stock one the setup script downloads for the SFW profile.
 MOSS_MODELS = ["Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "moss_image_sft_int8_convrot.safetensors"]
 M_UNET = "18:1"
@@ -69,15 +62,17 @@ IMAGE_MODELS = {
 
 
 def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
-    """The H3 LoRAs that are installed; the optional (NSFW profile) ones are skipped when their file is missing."""
+    """Estimate the old LoRA stack for metadata on historical assets."""
     return [x for x in H_LORAS if (loras_dir / x[0]).exists() or x[0] not in OPTIONAL_LORAS]
 
 
-def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "default") -> list:
-    """Civitai resources to credit for an H3 render. A checkpoint that runs without the LoRA stack credits only itself."""
-    if not H3_MODELS[model]["loras"]:
-        return list(H3_MODELS[model].get("resources", []))
-    return H_MODELS + [(air, strength) for _, strength, air in (H_LORAS if loras is None else loras) if air]
+def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "motiontie") -> list:
+    """Credit the actual checkpoint, including retired models on historical assets."""
+    if model == "default":
+        return H_MODELS + [(air, strength) for _, strength, air in (H_LORAS if loras is None else loras) if air]
+    if model == "silktie":
+        return ["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]
+    return list(H3_MODELS[model]["resources"])
 
 
 def moss_model(models_dir: Path) -> str | None:
@@ -139,8 +134,7 @@ def build_h3(
     include_refmod_hint: bool = True,
     refmod_hints: dict[str, str] | None = None,
     steps: int = 8,
-    loras: list[tuple[str, float, str]] | None = None,  # defaults to all of H_LORAS
-    model: str = "default",  # a key of H3_MODELS
+    model: str = "motiontie",  # a key of H3_MODELS
     sampler: str = "default",  # a key of H3_SAMPLERS
 ) -> dict:
     g = copy.deepcopy(wf)
@@ -149,18 +143,9 @@ def build_h3(
     g[H_SCHEDULER]["inputs"]["scheduler"] = H3_SAMPLERS[sampler]["scheduler"]
     g[H_VAE_VIDEO]["inputs"]["vae_name"] = H3_VAES["video"]
     g[H_VAE_AUDIO]["inputs"]["vae_name"] = H3_VAES["audio"]
-    if spec["unet"]:
-        g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
-    chain = (H_LORAS if loras is None else loras) if spec["loras"] else []
-    prev = H_UNET
-    for k, (name, strength, _) in enumerate(chain):
-        nid = H_LORA if k == 0 else f"{H_LORA}:{k}"
-        node = g.setdefault(nid, {"class_type": "LoraLoaderModelOnly", "inputs": {"model": [prev, 0]}})
-        node["inputs"].update(lora_name=name, strength_model=strength)
-        prev = nid
-    if not chain:  # the model goes straight to the preview node
-        del g[H_LORA]
-    g[H_PREVIEW]["inputs"]["model"] = [prev, 0]
+    g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
+    del g[H_LORA]
+    g[H_PREVIEW]["inputs"]["model"] = [H_UNET, 0]
     g[H_SCHEDULER]["inputs"]["steps"] = steps
     g[H_PROMPT]["inputs"]["value"] = prompt
     g[H_DURATION]["inputs"]["value"] = duration

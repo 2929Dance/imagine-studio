@@ -57,44 +57,29 @@ def test_h3_combinations(ff, refmod, include_hint):
         assert g["5612"]["inputs"]["conditioning"] == ["5645", 0]
 
 
-def test_h3_skips_missing_optional_loras(tmp_path):
-    (tmp_path / "minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors").touch()
-    loras = w.available_loras(tmp_path)
-    assert not {n for n, *_ in loras} & w.OPTIONAL_LORAS
-    g = h3(loras=loras)
-    w.assert_valid(g)
-    assert len([n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(loras)
-    assert len(w.h3_resources(loras)) < len(w.h3_resources())
-
-
-@pytest.mark.parametrize("model", ["motiontie", "silktie"])
 @pytest.mark.parametrize("ff", [None, "a.png"])
 @pytest.mark.parametrize("refmod", [False, True])
-def test_h3_checkpoints_without_loras(model, ff, refmod):
-    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None, model=model)
+def test_h3_checkpoint_without_loras(ff, refmod):
+    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None)
     w.assert_valid(g)
-    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS[model]["unet"]
+    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
     assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])  # the mt VAEs
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
     from app import metadata as md
 
-    (air,) = w.h3_resources(model=model)  # credits only itself, no LoRAs
+    (air,) = w.h3_resources()
     assert md.civitai_resources([air])[0]["type"] == "checkpoint"
-    d = h3()  # the default keeps its checkpoint and the whole stack
-    assert d["5509"]["inputs"]["unet_name"] == H3["5509"]["inputs"]["unet_name"]
-    assert len([n for n in d.values() if n["class_type"] == "LoraLoaderModelOnly"]) == len(w.H_LORAS)
-    assert d["5489"]["inputs"]["vae_name"] == w.H3_VAES["video"]  # the default model uses the same mt VAEs
-    assert d["5490"]["inputs"]["vae_name"] == w.H3_VAES["audio"]
     assert (H3["5489"]["inputs"]["vae_name"], H3["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])  # and so does the file
 
 
 def test_checkpoint_resources():
     from app import metadata as md
 
-    got = {m: md.civitai_resources(w.h3_resources(model=m))[0]["modelVersionId"] for m in ("motiontie", "silktie")}
-    assert got == {"motiontie": 3484189, "silktie": 3493040}
+    assert w.h3_resources() == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]
+    assert md.civitai_resources(w.h3_resources(model="silktie"))[0]["modelVersionId"] == 3493040
+    assert w.h3_resources(model="default")[:2] == w.H_MODELS
 
 
 def test_h3_sampler_pairs():

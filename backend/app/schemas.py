@@ -220,7 +220,7 @@ class Capabilities(BaseModel):
     h3_models: list[ModelOption] = []
     h3_samplers: list[ModelOption] = []
     image_models: list[ModelOption] = []
-    h3_model: str = "default"
+    h3_model: str = "motiontie"
     h3_sampler: str = "default"
     image_model: str = "moss"
 

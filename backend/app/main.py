@@ -439,8 +439,11 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0))
-        default = "default" if m.kind is JobKind.video else None
-        req.h3 = H3Params(model=p.get("h3_model", default), sampler=p.get("h3_sampler", default),
+        model = p.get("h3_model")
+        if model in (None, "default", "silktie"):
+            model = settings.h3_model
+        sampler = p.get("h3_sampler", "default" if m.kind is JobKind.video else None)
+        req.h3 = H3Params(model=model, sampler=sampler,
                           steps=p.get("steps", 8), refmods=refs)
         return req
 

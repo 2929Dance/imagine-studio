@@ -100,6 +100,39 @@ async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("profile", ["sfw", "nsfw"])
+async def test_motiontie_is_installed_for_both_profiles(tmp_path, monkeypatch, profile):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    manifest = json.loads((Path(__file__).parent.parent / "models.json").read_text(encoding="utf8"))
+    filename = "motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors"
+    models = [item for item in manifest if item["dest"].startswith("diffusion_models/") and
+              ("h3" in item["dest"].lower() or "tie" in item["dest"].lower())]
+    assert len(models) == 1
+    item = models[0]
+    assert item["repo"] == "sandpies/cleantie-v2Sing-hybrid"
+    assert item["file"] == item["dest"] == f"diffusion_models/{filename}"
+    assert "profile" not in item
+    assert not [item for item in manifest if item["dest"].startswith("loras/")]
+    manifest_path = tmp_path / "models.json"
+    manifest_path.write_text(json.dumps(models), encoding="utf8")
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", models_manifest=manifest_path)
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, req.headers.get("authorization")))
+        return httpx.Response(200, content=b"motiontie")
+
+    inst = Installer(settings, httpx.MockTransport(handler))
+    inst.start(profile)
+    await finish(inst)
+    assert inst.status(profile).ready
+    assert (settings.models_dir / item["dest"]).read_bytes() == b"motiontie"
+    assert seen == [(f"/{item['repo']}/resolve/main/{item['file']}", None)]
+    inst.start(profile)
+    await finish(inst)
+    assert len(seen) == 1
+
+
+@pytest.mark.parametrize("profile", ["sfw", "nsfw"])
 async def test_bundled_refmods_download_in_both_profiles_without_overwriting(tmp_path, monkeypatch, profile):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     repo = "tomedonaku29/Minimax-H3-RefMods-2929Dance"

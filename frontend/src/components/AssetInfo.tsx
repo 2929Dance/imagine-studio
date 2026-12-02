@@ -4,12 +4,14 @@ import { promptWithMentions } from '../lib/presets'
 import { MentionText } from './MentionText'
 
 const labelOf = (list: ModelOption[] | undefined, id: string) => list?.find((o) => o.id === id)?.label ?? id
+const h3Label = (caps: Capabilities | null, id: string) =>
+  id === 'default' ? 'MiniMax H3 + LoRAs' : id === 'silktie' ? 'SilkTie' : labelOf(caps?.h3_models, id)
 
 /** The models an asset was made with. Videos from before the choice existed used the defaults; plain images have none to show. */
 function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
   const p = a.params
   if (a.kind === 'video') {
-    return [labelOf(caps?.h3_models, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
+    return [h3Label(caps, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
   }
   if (p.image_model) {
     return labelOf(caps?.image_models, p.image_model)

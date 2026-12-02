@@ -370,6 +370,8 @@ class Worker:
         info["h3_model"], info["h3_sampler"] = h3.model or self.d.settings.h3_model, h3.sampler or self.d.settings.h3_sampler
         info["h3_still"] = job.request.kind is JobKind.edit or (
             job.request.kind is JobKind.image and (bool(h3.refmods) or (job.request.image.model or self.d.settings.image_model) == "h3still"))
+        if (job.request.kind is JobKind.video or info["h3_still"]) and info["h3_model"] not in wf.H3_MODELS:
+            raise ValueError(f"H3 model {info['h3_model']} is no longer available; resubmit with MotionTie")
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -478,12 +480,12 @@ class Worker:
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
                                  include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                                 loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
+                                 model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["h3_still"]:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
                                   refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                                  loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
+                                  model=info["h3_model"], sampler=info["h3_sampler"])
         elif req.kind is JobKind.image:
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
@@ -493,7 +495,7 @@ class Worker:
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
                             include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                            loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
+                            model=info["h3_model"], sampler=info["h3_sampler"])
         wf.assert_valid(g)
         return g
 

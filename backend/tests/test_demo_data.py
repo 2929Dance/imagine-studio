@@ -154,7 +154,9 @@ def test_bundled_gallery_and_remix(tmp_path):
             assert client.get(f"/api/assets/{asset['id']}/gallery-thumbnail").status_code == 200
             assert client.get(f"/api/jobs/{asset['job_id']}").status_code == 200
         assert client.post(f"/api/assets/{image['id']}/remix").status_code == 200
-        assert client.post(f"/api/assets/{edit['id']}/remix").status_code == 200
+        edit_remix = client.post(f"/api/assets/{edit['id']}/remix")
+        assert edit_remix.status_code == 200 and edit_remix.json()["h3"]["model"] == "motiontie"
         remix = client.post(f"/api/assets/{video['id']}/remix")
         assert remix.status_code == 200
+        assert remix.json()["h3"]["model"] == "motiontie"
         assert remix.json()["source_asset_id"] == edit["id"]

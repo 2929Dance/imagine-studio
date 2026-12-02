@@ -102,7 +102,7 @@ cd ..\frontend; npm install
 When any model listed in [`backend/models.json`](backend/models.json) is missing, the app opens the settings page (also at `#/settings`, or the ⚙ button in the header). Its **Model files** section downloads the files into `backend/models` with progress, resumes interrupted downloads and skips files you already have. Pick a content profile first:
 
 - **sfw** (default): the stock Moss Image SFT model from Hugging Face.
-- **nsfw**: Moody Moss Mix V6 and the unlocked H3 LoRAs (`M3_Unlocked`, `BoobSlider`). Moody Moss Mix and `M3_Unlocked` come from Civitai and need an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download those files yourself into the listed `backend/models` folders.
+- **nsfw**: Moody Moss Mix V6. It comes from Civitai and needs an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download it yourself into the listed `backend/models` folder.
 
 The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
@@ -115,7 +115,7 @@ The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain
 
 **Choosing models.** For text-to-image, use **Image model** to select MOSS Image (quality, default) or H3 Still (fast). Toggle characters in **Character** or type `@character` mentions; reference images use H3 Still automatically. Edits also use H3 Still, with the source as `<Picture 1>`. Each character has its own video strength (0–1) or image/edit **Copies** slider, injecting it up to four times for a tighter face at additional VRAM and time cost. Images and edits offer resolutions up to 8 MP; larger renders need more time and memory. Edits retain the source's aspect ratio; H3 Still works best at around 2.5–3 MP or higher. H3 Still needs [Fizgig H3 Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) and the H3 VAEs; it unloads Moss and loads H3, like a video.
 
-Under **Options → Advanced**, H3 images and videos offer a checkpoint (the default fused model with its LoRA stack, or MotionTie / SilkTie without LoRAs) and sampler (Euler / simple, or LCM / beta57). Your last picks are remembered, and a remix retains the original choices. Unavailable choices are greyed out with a reason. MotionTie and SilkTie are not downloaded automatically: put `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` and `silktie_v2Sing_eros_8step_int8_minmaxxed.safetensors` in `backend/models/diffusion_models`. H3 uses `minimax_h3_video_vae_mt_fp16.safetensors` and `minimax_h3_audio_vae_mt_fp32.safetensors` from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT), downloaded by the settings page. The `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
+Both profiles use the MotionTie INT8 checkpoint for H3 images and videos, without the old H3 LoRA stack. The settings page downloads it from [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid), and the H3 VAEs from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT). Existing model files are not deleted. Remixes of assets made with the retired H3 + LoRAs or SilkTie use MotionTie instead; historical asset metadata is preserved. Queued jobs explicitly selecting a retired model must be resubmitted. Under **Options → Advanced**, select Euler / simple or LCM / beta57; the `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
 
 MOSS Edit, CharRef and SnapRef are no longer used or downloaded; existing model files and supplied workflow exports are not deleted. Older images remain viewable and can be edited with H3 Still, but their removed MOSS edit/reference recipes cannot be remixed. Jobs queued with the previous request format fail instead of running with changed settings; submit them again.
 
@@ -152,7 +152,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `20` | Upper limit for video length (s) |
 | `IMAGINE_IMAGE_MODEL` | `moss` | Text-to-image default: `moss` or `h3still` |
-| `IMAGINE_H3_MODEL` | `default` | H3 checkpoint for requests that do not choose one: `default`, `motiontie` or `silktie` |
+| `IMAGINE_H3_MODEL` | `motiontie` | H3 checkpoint. Previous `default` and `silktie` settings migrate to MotionTie. |
 | `IMAGINE_H3_SAMPLER` | `default` | H3 sampler/scheduler for requests that do not choose one: `default` (euler / simple) or `lcm_beta57` |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
