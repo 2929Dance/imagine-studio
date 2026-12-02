@@ -405,7 +405,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"default": False, "motiontie": False, "silktie": False}
         assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no mt VAEs yet: no video can be made at all
         assert caps["h3_models"][1]["reason"].startswith("motiontie_")  # the checkpoint is named first
-        assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"hq": False, "charref": False}  # no LoRAs in this folder
+        assert {o["id"]: o["available"] for o in caps["edit_models"]} == {"hq": False, "charref": False, "h3still": False}  # no LoRAs or VAEs in this folder
 
         video = {"kind": "video", "prompt": "x"}
         r = c.post("/api/jobs", json=video)
@@ -464,6 +464,23 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert made["params"]["edit_model"] == "charref"
         assert c.post(f"/api/assets/{made['id']}/remix").json()["image"]["edit_model"] == "charref"
 
+        # H3 Still edits the source itself, as <Picture 1> of the reference conditioning
+        comfy.nodes = {}
+        r = c.post("/api/jobs", json={**edit, "image": {"edit_model": "h3still"}, "video": {"model": "motiontie"}})
+        assert r.status_code == 422 and "no H3 Still node" in r.text
+        comfy.nodes = {"FizgigH3StillLatent": {}}
+        r = c.post("/api/jobs", json={**edit, "image": {"edit_model": "h3still", "megapixels": 2.5}, "video": {"model": "motiontie"}})
+        assert r.status_code == 202, r.text
+        assert wait(c, r.json()["id"])["status"] == "done"
+        g = comfy.graphs[-1]
+        cond = g["5645"]
+        assert cond["class_type"] == "MiniMaxH3ReferenceToVideo" and cond["inputs"]["ref_images.ref_image_0"] == ["edit_scale", 0]
+        assert g["5510:523"]["inputs"]["value"] == "<Picture 1> and red" and g["edit_scale"]["inputs"]["megapixels"] == 2.5
+        assert g["edit_load"]["inputs"]["image"] in comfy.uploads and g["5509"]["inputs"]["unet_name"] == unet.name
+        made = [a for a in c.get("/api/assets").json() if a["params"].get("edit_model") == "h3still"][0]
+        assert made["params"]["op"] == "edit" and made["params"]["h3_model"] == "motiontie" and made["source_asset_id"] == src
+        remix = c.post(f"/api/assets/{made['id']}/remix").json()
+        assert remix["kind"] == "edit" and remix["image"]["edit_model"] == "h3still" and remix["video"]["model"] == "motiontie"
 
 def test_h3_sampler_choice(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))

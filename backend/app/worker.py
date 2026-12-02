@@ -350,6 +350,7 @@ class Worker:
             img = job.request.image
             info["ref_strength"] = 1.0 if img.ref_strength is None else img.ref_strength
             info["ref_fidelity"] = 1.0 if img.ref_fidelity is None else img.ref_fidelity
+        info["h3_still"] = info["edit_model"] == "h3still"  # H3 renders this image, as a single frame
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -463,6 +464,11 @@ class Worker:
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels,
                                   refmods=[RefmodRef(name=req.reference_refmod, strength=1.0)], steps=v.steps,
                                   loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
+        elif info["h3_still"]:  # an edit by H3: the source is <Picture 1>
+            v = req.video
+            g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                                 megapixels=req.image.megapixels, source=first_frame, steps=v.steps,
+                                 loras=wf.available_loras(self.d.settings.loras_dir), model=info["h3_model"], sampler=info["h3_sampler"])
         elif info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
             g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet,
@@ -540,7 +546,7 @@ class Worker:
         if is_video and await self._starts_from_image(anchor_id):
             video_resources = md.IMAGE_RESOURCES + video_resources  # the first frame was made by the Moss Image checkpoint
         # an H3 Still image was made by the H3 checkpoint, not by Moss
-        image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("ref_model") == "h3still" else md.IMAGE_RESOURCES
+        image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("h3_still") else md.IMAGE_RESOURCES
         for main, thumb in files:
             asset_id = uuid.uuid4().hex[:12]
             data, ext = main
@@ -589,7 +595,7 @@ class Worker:
                 params["edit_model"] = info["edit_model"]
                 if info.get("ref_model") == "snapref":  # how strongly the icon was read
                     params.update(ref_strength=info["ref_strength"], ref_fidelity=info["ref_fidelity"])
-                if info.get("ref_model") == "h3still":  # the checkpoint and sampler that drew it
+                if info.get("h3_still"):  # the checkpoint and sampler that drew it
                     params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.video.steps)
                 if req.reference_refmod:
                     params["reference_refmod"] = req.reference_refmod

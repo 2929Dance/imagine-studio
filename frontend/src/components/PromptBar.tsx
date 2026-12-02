@@ -64,10 +64,11 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const refStrength = req.image.ref_strength ?? choices.ref_strength ?? 1
   const refFidelity = req.image.ref_fidelity ?? choices.ref_fidelity ?? 1
   const snapref = hasRef && refModel === 'snapref'
-  const h3still = hasRef && refModel === 'h3still'  // H3 renders the image, so it takes H3's checkpoint and sampler
+  const h3still = (hasRef && refModel === 'h3still') || (isEdit && editModel === 'h3still')  // H3 renders the image, so it takes H3's checkpoint and sampler
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
-      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } }
+      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null },
+          ...(editModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) }
       : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null,
           ...(refModel === 'snapref' ? { ref_strength: refStrength, ref_fidelity: refFidelity } : {}) },
           ...(refModel === 'h3still' ? { video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } } : {}) } : r

@@ -16,6 +16,8 @@ def _files(settings: Settings, field: str, key: str) -> list:
         files = [settings.models_dir / "diffusion_models" / spec["unet"]] if spec["unet"] else []
         return files + [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]  # every H3 video needs these VAEs
     if field == "edit_model":
+        if "lora" not in spec:  # H3 Still
+            return [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]
         return [settings.loras_dir / spec["lora"]]
     if field == "ref_model":  # SnapRef is an adapter file; CharRef is the edit LoRA of that name; H3 Still needs the H3 VAEs
         if key == "h3still":
@@ -29,8 +31,8 @@ async def _probe(comfy, field: str):
     None means it could not be asked; the job then decides."""
     if field == "h3_sampler":
         return await comfy.scheduler_names()
-    if field == "ref_model":
-        return {k: await comfy.has_node(v["node"]) for k, v in wf.REF_MODELS.items() if "node" in v}
+    if field in ("ref_model", "edit_model"):
+        return {k: await comfy.has_node(v["node"]) for k, v in CATALOGS[field].items() if "node" in v}
     return None
 
 
@@ -43,7 +45,7 @@ def _problem(settings: Settings, field: str, key: str, probe) -> str | None:
     missing = [f.name for f in _files(settings, field, key) if not f.exists()]
     if missing:
         return f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing from the models folder"
-    if field == "ref_model" and probe and probe.get(key) is False:
+    if field in ("ref_model", "edit_model") and probe and probe.get(key) is False:
         return f"ComfyUI has no {spec['label']} node. Run the setup script to install it, then restart ComfyUI."
     return None
 

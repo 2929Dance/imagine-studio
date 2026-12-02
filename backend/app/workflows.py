@@ -134,7 +134,28 @@ EDIT_MODELS = {
     "charref": dict(lora="moss_image_charref_v2.safetensors", edit_format="ai-toolkit", steps=50, cfg=3.0, scheduler="sgm_uniform",
                     prefix="Same character and art style as Picture 1. ", label="CharRef",
                     note="Keeps a character's look; slower. Edits that use a reference character always use it."),
+    # MiniMax H3 edits the picture itself (an experiment); needs the Fizgig H3 Still nodes, no LoRA file
+    "h3still": dict(label="H3 Still", note="MiniMax H3 edits the image as a single frame (experimental). Works best at about 2.5 MP.",
+                    node="FizgigH3StillLatent"),
 }
+H_EDIT_LOAD, H_EDIT_SCALE, H_EDIT_SIZE = "edit_load", "edit_scale", "edit_size"
+
+
+def build_h3_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, source: str, prefix: str, **kw) -> dict:
+    """The H3 Still graph with the source image as <Picture 1> of MiniMaxH3ReferenceToVideo; the output has the source's
+    aspect ratio at `megapixels`."""
+    g = build_h3_still(wf, prompt=f"<Picture 1> and {instruction}", seed=seed, aspect_ratio="1:1", megapixels=megapixels,
+                       prefix=prefix, refmods=None, **kw)
+    g[H_EDIT_LOAD] = {"class_type": "LoadImage", "inputs": {"image": source}}
+    g[H_EDIT_SCALE] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
+        "image": [H_EDIT_LOAD, 0], "upscale_method": "lanczos", "megapixels": megapixels, "resolution_steps": 32}}
+    g[H_EDIT_SIZE] = {"class_type": "GetImageSize", "inputs": {"image": [H_EDIT_SCALE, 0]}}
+    g[H_COND] = {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": {
+        "clip": ["5488", 0], "vae": [H_VAE_VIDEO, 0], "audio_vae": [H_VAE_AUDIO, 0], "prompt": [H_PROMPT, 0],
+        "width": [H_EDIT_SIZE, 0], "height": [H_EDIT_SIZE, 1], "length": [H_LENGTH_NODE, 1], "ref_image_size": "match",
+        "ref_images.ref_image_0": [H_EDIT_SCALE, 0]}}
+    g[STILL_LATENT]["inputs"].update(width=[H_EDIT_SIZE, 0], height=[H_EDIT_SIZE, 1])
+    return g
 
 
 def build_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, source: str, prefix: str, model: str = "hq",
