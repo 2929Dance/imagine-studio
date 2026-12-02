@@ -10,7 +10,7 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
   if (a.kind === 'video') {
     return [labelOf(caps?.h3_models, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
   }
-  return p.op === 'edit' && p.edit_model ? labelOf(caps?.edit_models, p.edit_model) : null
+  return p.op === 'edit' && p.edit_model ? labelOf([...(caps?.edit_models ?? []), ...(caps?.ref_models ?? [])], p.edit_model) : null
 }
 
 /** Prompt, enhanced prompt and generation parameters of an asset. */

@@ -2,7 +2,10 @@ export type Kind = 'image' | 'video' | 'edit'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
 export interface RefmodRef { name: string; strength: number }
-export interface ImageParams { aspect_ratio: string; megapixels: number; seed: number | null; edit_model?: string | null }
+export interface ImageParams {
+  aspect_ratio: string; megapixels: number; seed: number | null
+  edit_model?: string | null; ref_model?: string | null
+}
 export interface VideoParams extends ImageParams {
   duration: number; steps: 6 | 8 | 10; upscale: number; interpolate: number; refmods: RefmodRef[]
   model?: string | null; sampler?: string | null
@@ -67,10 +70,12 @@ export interface Capabilities {
   h3_models: ModelOption[]
   h3_samplers: ModelOption[]
   edit_models: ModelOption[]
+  ref_models: ModelOption[]
   /** The server's default for each, used when a request does not choose */
   h3_model: string
   h3_sampler: string
   edit_model: string
+  ref_model: string
 }
 
 export type SetupProfile = 'sfw' | 'nsfw'

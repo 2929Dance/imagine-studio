@@ -41,6 +41,15 @@ class ComfyClient:
     async def interrupt(self) -> None:
         await self.http.post("/interrupt")
 
+    async def has_node(self, name: str) -> bool | None:
+        """Whether ComfyUI has loaded a node class, or None when it cannot be asked."""
+        try:
+            r = await self.http.get(f"/object_info/{name}", timeout=5)
+            r.raise_for_status()
+            return name in r.json()
+        except (httpx.HTTPError, TypeError, ValueError):
+            return None
+
     async def scheduler_names(self) -> list[str] | None:
         """The schedulers BasicScheduler accepts, or None when ComfyUI cannot be asked."""
         try:

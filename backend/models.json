@@ -18,5 +18,6 @@
   { "profile": "sfw", "repo": "Comfy-Org/MOSS-Image", "file": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "dest": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "note": "Moss Image base model, stock SFT (5.4 GB)" },
   { "repo": "akhaliq/MOSS-Image-Edit-HQ", "file": "armV5-moss-edit-lora.safetensors", "dest": "loras/moss_edit_hq_armV5.safetensors", "note": "Edit LoRA 'hq' (default)" },
   { "repo": "7err4/MOSS-Image-CharRef", "file": "moss_image_charref_v2.safetensors", "dest": "loras/moss_image_charref_v2.safetensors", "note": "Character-reference LoRA" },
+  { "repo": "0ppxnhximxr/SnapRef-Moss-PRE1", "file": "snapref_moss_v1_pre1.safetensors", "dest": "loras/snapref_moss_v1_pre1.safetensors", "note": "SnapRef Moss character-reference adapter (0.36 GB)" },
   { "repo": "Comfy-Org/Frame-Interpolation", "file": "frame_interpolation/rife_v4.26.safetensors", "dest": "frame_interpolation/rife_v4.26.safetensors", "note": "RIFE frame interpolation (23 MB)" }
 ]

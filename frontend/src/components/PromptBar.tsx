@@ -58,9 +58,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const h3Model = req.video.model ?? choices.h3_model ?? caps?.h3_model
   const h3Sampler = req.video.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
   const editModel = req.image.edit_model ?? choices.edit_model ?? caps?.edit_model
+  const refModel = req.image.ref_model ?? choices.ref_model ?? caps?.ref_model
+  const hasRef = isNewImage && !!mentions?.refmods.length  // a new image with a character: how it is read from the icon
   const withChoices = (r: JobCreate): JobCreate =>
     r.kind === 'video' ? { ...r, video: { ...r.video, model: h3Model ?? null, sampler: h3Sampler ?? null } }
-      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } } : r
+      : r.kind === 'edit' ? { ...r, image: { ...r.image, edit_model: editModel ?? null } }
+      : r.reference_refmod ? { ...r, image: { ...r.image, ref_model: refModel ?? null } } : r
 
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [taHeight, setTaHeight] = useState<number | null>(null)
@@ -276,7 +279,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               )}
             </div>
           )}
-          {caps && (isVideo || isEdit) && (
+          {caps && (isVideo || isEdit || hasRef) && (
             <div className="chips">
               <span className="hint">Advanced</span>
               {isVideo && (
@@ -290,6 +293,10 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               {isEdit && (
                 <Menu label="Edit model" display={shown(caps.edit_models, editModel)} value={editModel ?? ''}
                   onChange={(v) => { setParams({ edit_model: v }); remember({ edit_model: v }) }} options={asOptions(caps.edit_models)} />
+              )}
+              {hasRef && (
+                <Menu label="Character" display={shown(caps.ref_models, refModel)} value={refModel ?? ''}
+                  onChange={(v) => { setParams({ ref_model: v }); remember({ ref_model: v }) }} options={asOptions(caps.ref_models)} />
               )}
             </div>
           )}

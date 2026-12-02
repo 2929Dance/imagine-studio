@@ -91,6 +91,19 @@ def test_h3_sampler_pairs():
     assert h3(sampler="lcm_beta57", model="motiontie", steps=10)["5501"]["inputs"]["steps"] == 10  # independent of model and steps
 
 
+def test_snapref_graph():
+    g = w.build_snapref(MOSS, prompt="in a cafe", reference="icon.png", **COMMON)
+    w.assert_valid(g)
+    node = g["snapref"]
+    assert node["class_type"] == "SnapRefMoss" and node["inputs"]["reference_1"] == "icon.png"
+    assert node["inputs"]["model"] == ["18:1", 0] and node["inputs"]["vae"] == ["18:3", 0]  # straight after the loader, the Moss VAE
+    assert g["18:27"]["inputs"]["model"] == ["snapref", 0]  # and the rest of the model chain takes its output
+    consumers = [k for k, n in g.items() for v in n["inputs"].values() if v == ["18:1", 0]]
+    assert consumers == ["snapref"]  # nothing bypasses the adapter
+    assert g["18:17"]["inputs"]["value"] == "in a cafe" and g["18:6"]["inputs"]["batch_size"] == 1  # still the Moss graph
+    assert "snapref" not in MOSS and MOSS["18:27"]["inputs"]["model"] == ["18:1", 0]  # the original is untouched
+
+
 def test_moss_model_fallback(tmp_path):
     d = tmp_path / "diffusion_models"
     d.mkdir()

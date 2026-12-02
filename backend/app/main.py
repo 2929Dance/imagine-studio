@@ -87,7 +87,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_models=await choices.options(settings, d.comfy, "h3_model"),
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             edit_models=await choices.options(settings, d.comfy, "edit_model"),
-            h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, edit_model=settings.edit_model,
+            ref_models=await choices.options(settings, d.comfy, "ref_model"),
+            h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, edit_model=settings.edit_model, ref_model=settings.ref_model,
         )
 
     # ------------------------------------------------------------ model setup
@@ -131,8 +132,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
             wanted += [("h3_model", v.model), ("h3_sampler", v.sampler)]
-        if req.kind is JobKind.edit and not req.reference_refmod:  # with a reference character the edit model is fixed
+        if req.kind is JobKind.edit and not req.reference_refmod:
             wanted.append(("edit_model", req.image.edit_model))
+        if req.reference_refmod:  # the edit model is fixed here; what varies is how the character is read from the icon
+            wanted.append(("ref_model", req.image.ref_model))
         for field, given in wanted:
             if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
                 raise HTTPException(422, why)
@@ -405,7 +408,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         common = {k: v for k, v in common.items() if v is not None or k == "seed"}
         if m.kind is JobKind.image:
             # an edit remix keeps the edit model it was made with (a reference character always uses charref)
-            req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None)
+            req.image = ImageParams(**common, edit_model=p.get("edit_model") if is_edit and not ref else None,
+                                    ref_model=p.get("edit_model") if ref else None)
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0), steps=p.get("steps", 8),

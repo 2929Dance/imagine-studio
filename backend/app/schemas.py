@@ -56,6 +56,7 @@ class ImageParams(BaseModel):
     megapixels: float = Field(1.0, gt=0, le=4)
     seed: int | None = None  # None = random per variant
     edit_model: str | None = None  # edit jobs: a key of workflows.EDIT_MODELS; None = the server default
+    ref_model: str | None = None  # images with a reference character: a key of workflows.REF_MODELS; None = the server default
 
 
 class VideoParams(BaseModel):
@@ -205,9 +206,11 @@ class Capabilities(BaseModel):
     h3_models: list[ModelOption] = []
     h3_samplers: list[ModelOption] = []
     edit_models: list[ModelOption] = []
+    ref_models: list[ModelOption] = []
     h3_model: str = "default"
     h3_sampler: str = "default"
     edit_model: str = "hq"
+    ref_model: str = "charref"
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---

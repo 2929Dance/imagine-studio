@@ -1,4 +1,4 @@
-"""The selectable video models, samplers and edit models: what exists and whether each can be used right now."""
+"""The selectable video models, samplers, edit models and reference models: what exists and whether each can be used right now."""
 
 from __future__ import annotations
 
@@ -6,43 +6,56 @@ from . import workflows as wf
 from .config import Settings
 from .schemas import ModelOption
 
-CATALOGS = {"h3_model": wf.H3_MODELS, "h3_sampler": wf.H3_SAMPLERS, "edit_model": wf.EDIT_MODELS}
+CATALOGS = {"h3_model": wf.H3_MODELS, "h3_sampler": wf.H3_SAMPLERS, "edit_model": wf.EDIT_MODELS, "ref_model": wf.REF_MODELS}
 
 
 def _files(settings: Settings, field: str, key: str) -> list:
-    """The files that have to exist for a model choice to be usable."""
+    """The files that have to exist for a choice to be usable."""
     spec = CATALOGS[field][key]
     if field == "h3_model":
         files = [settings.models_dir / "diffusion_models" / spec["unet"]] if spec["unet"] else []
         return files + [settings.models_dir / "vae" / name for name in wf.H3_VAES.values()]  # every H3 video needs these VAEs
     if field == "edit_model":
         return [settings.loras_dir / spec["lora"]]
+    if field == "ref_model":  # SnapRef is an adapter file; CharRef is the edit LoRA of that name
+        return [settings.models_dir / spec["adapter"]] if "adapter" in spec else [settings.loras_dir / wf.EDIT_MODELS["charref"]["lora"]]
     return []
 
 
-def _problem(settings: Settings, field: str, key: str, schedulers: list[str] | None) -> str | None:
+async def _probe(comfy, field: str):
+    """What ComfyUI says about a field's choices: the schedulers it offers, or whether it has each node loaded.
+    None means it could not be asked; the job then decides."""
+    if field == "h3_sampler":
+        return await comfy.scheduler_names()
+    if field == "ref_model":
+        return {k: await comfy.has_node(v["node"]) for k, v in wf.REF_MODELS.items() if "node" in v}
+    return None
+
+
+def _problem(settings: Settings, field: str, key: str, probe) -> str | None:
     spec = CATALOGS[field][key]
     if field == "h3_sampler":
-        # None = ComfyUI could not be asked; let the job decide
-        if schedulers is not None and spec["scheduler"] not in schedulers:
+        if probe is not None and spec["scheduler"] not in probe:
             return f"ComfyUI does not offer the {spec['scheduler']} scheduler yet. Restart ComfyUI so the Imagine Studio node can add it."
         return None
     missing = [f.name for f in _files(settings, field, key) if not f.exists()]
-    if not missing:
-        return None
-    return f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing from the models folder"
+    if missing:
+        return f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing from the models folder"
+    if field == "ref_model" and probe and probe.get(key) is False:
+        return f"ComfyUI has no {spec['label']} node. Run the setup script to install it, then restart ComfyUI."
+    return None
 
 
 async def problem(settings: Settings, comfy, field: str, key: str) -> str | None:
     """Why this choice cannot be used right now, or None when it can."""
-    return _problem(settings, field, key, await comfy.scheduler_names() if field == "h3_sampler" else None)
+    return _problem(settings, field, key, await _probe(comfy, field))
 
 
 async def options(settings: Settings, comfy, field: str) -> list[ModelOption]:
-    schedulers = await comfy.scheduler_names() if field == "h3_sampler" else None
+    probe = await _probe(comfy, field)
     out = []
     for key, spec in CATALOGS[field].items():
-        reason = _problem(settings, field, key, schedulers)
+        reason = _problem(settings, field, key, probe)
         out.append(ModelOption(id=key, label=spec["label"], note=spec["note"], available=reason is None, reason=reason))
     return out
 

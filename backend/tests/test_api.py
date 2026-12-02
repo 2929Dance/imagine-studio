@@ -110,9 +110,13 @@ class FakeComfy:
         pass
 
     schedulers: list[str] | None = None  # what ComfyUI offers; None = cannot be asked
+    nodes: dict | None = None  # the node classes ComfyUI has loaded; None = cannot be asked
 
     async def scheduler_names(self):
         return self.schedulers
+
+    async def has_node(self, name):
+        return None if self.nodes is None else name in self.nodes
 
     async def fetch(self, filename, subfolder="", type_="output"):
         return filename.encode()  # o.png = rendered image, p.png = video poster
@@ -504,6 +508,65 @@ def test_h3_sampler_choice(tmp_path, monkeypatch):
 
         comfy.schedulers = None  # ComfyUI cannot be asked: the choice is not blocked
         assert c.get("/api/capabilities").json()["h3_samplers"][1]["available"]
+
+
+def test_character_reference_models(tmp_path, monkeypatch):
+    models = tmp_path / "models"
+    (models / "refmods").mkdir(parents=True)
+    (models / "refmods" / "mio_refMod.safetensors").touch()
+    (models / "refmods" / "mio_refMod.png").write_bytes(b"icon")
+    install_vaes(models)
+    comfy = FakeComfy()
+    comfy.nodes = {}  # ComfyUI is up, but has no SnapRef node (yet)
+    charref = models / "loras" / w.EDIT_MODELS["charref"]["lora"]
+    adapter = models / w.REF_MODELS["snapref"]["adapter"]
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
+        caps = c.get("/api/capabilities").json()
+        assert caps["ref_model"] == "charref" and [o["id"] for o in caps["ref_models"]] == ["charref", "snapref"]
+        assert not any(o["available"] for o in caps["ref_models"])  # neither file is installed
+        assert "moss_image_charref" in caps["ref_models"][0]["reason"] and "snapref_moss" in caps["ref_models"][1]["reason"]
+
+        ref = {"kind": "image", "prompt": "in a cafe", "reference_refmod": "mio_refMod"}
+        r = c.post("/api/jobs", json=ref)  # the default (CharRef) was never checked before it failed inside ComfyUI
+        assert r.status_code == 422 and "moss_image_charref" in r.text
+        charref.parent.mkdir(parents=True)
+        charref.touch()
+        r = c.post("/api/jobs", json=ref)
+        assert r.status_code == 202, r.text
+        assert wait(c, r.json()["id"])["status"] == "done"
+        assert comfy.graphs[-1]["4"]["inputs"]["lora_name"] == w.EDIT_MODELS["charref"]["lora"]  # the edit workflow, as before
+        made = c.get("/api/assets").json()[0]
+        assert made["params"]["edit_model"] == "charref" and made["params"]["reference_refmod"] == "mio_refMod"
+
+        snap = {**ref, "image": {"ref_model": "snapref"}}
+        r = c.post("/api/jobs", json=snap)
+        assert r.status_code == 422 and "snapref_moss" in r.text  # the adapter file is missing
+        adapter.touch()
+        r = c.post("/api/jobs", json=snap)
+        assert r.status_code == 422 and "no SnapRef node" in r.text  # ComfyUI has not loaded the node
+        comfy.nodes = {"SnapRefMoss": {}}
+        assert [o["available"] for o in c.get("/api/capabilities").json()["ref_models"]] == [True, True]  # picked up without a restart
+        r = c.post("/api/jobs", json={**snap, "variants": 2})
+        assert r.status_code == 202, r.text
+        assert wait(c, r.json()["id"])["status"] == "done"
+        for g in comfy.graphs[-2:]:
+            node = g["snapref"]
+            assert node["class_type"] == "SnapRefMoss" and node["inputs"]["adapter"] == w.REF_MODELS["snapref"]["adapter"]
+            assert node["inputs"]["reference_1"].endswith(".png") and node["inputs"]["reference_1"] in comfy.uploads[-2:]
+            assert g["18:27"]["inputs"]["model"] == ["snapref", 0] and "4" not in g  # the Moss graph, not the edit graph
+        made = [a for a in c.get("/api/assets").json() if a["params"].get("edit_model") == "snapref"]
+        assert len(made) == 2 and made[0]["params"]["reference_refmod"] == "mio_refMod"
+        remix = c.post(f"/api/assets/{made[0]['id']}/remix").json()
+        assert remix["reference_refmod"] == "mio_refMod" and remix["image"]["ref_model"] == "snapref" and remix["kind"] == "image"
+        old = c.post(f"/api/assets/{c.get('/api/assets').json()[-1]['id']}/remix").json()  # the CharRef one from before
+        assert old["image"]["ref_model"] == "charref"
+
+        c.app.state.deps.settings.ref_model = "snapref"  # IMAGINE_REF_MODEL: the default for requests that do not choose
+        wait(c, c.post("/api/jobs", json=ref).json()["id"])
+        assert "snapref" in comfy.graphs[-1]
+        assert c.post("/api/jobs", json={**ref, "image": {"ref_model": "nope"}}).status_code == 422
+        # plain images and videos are untouched by all of this
+        assert c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).status_code == 202
 
 
 def test_missing_media_file_is_a_404(ctx):

@@ -59,6 +59,15 @@ H_RESOURCES = H_MODELS + [(air, strength) for _, strength, air in H_LORAS if air
 # Moss base models, best first. The SFT checkpoint is the stock one the setup script downloads for the SFW profile.
 MOSS_MODELS = ["Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "moss_image_sft_int8_convrot.safetensors"]
 M_UNET, E_UNET = "18:1", "1"
+M_VAE = "18:3"
+# How a new image takes a character from its icon: CharRef is an edit LoRA run through the edit workflow; SnapRef is a reference
+# adapter with its own ComfyUI node (comfy_nodes are installed by the setup scripts), run on the plain Moss workflow.
+REF_MODELS = {
+    "charref": dict(label="CharRef", note="Edit LoRA that redraws the icon's character in a new scene."),
+    "snapref": dict(label="SnapRef", note="Reference adapter (preview) that reads the character from the icon.",
+                    adapter="loras/snapref_moss_v1_pre1.safetensors", node="SnapRefMoss"),
+}
+SNAPREF_NODE = "snapref"  # id of the node build_snapref adds
 
 
 def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
@@ -93,6 +102,21 @@ def build_moss(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixel
     g[M_SAMPLER]["inputs"]["seed"] = seed
     g[M_RES]["inputs"].update(aspect_ratio=aspect_ratio, megapixels=megapixels)
     g[M_SAVE]["inputs"]["filename_prefix"] = prefix
+    return g
+
+
+def build_snapref(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixels: float, prefix: str, reference: str,
+                  unet: str | None = None, strength: float = 1.0, fidelity: float = 1.0) -> dict:
+    """The Moss text-to-image graph with a SnapRef Moss node right after the model loader, reading `reference` (an image already
+    uploaded to ComfyUI) as the character. The prompt should only describe the scene."""
+    g = build_moss(wf, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, megapixels=megapixels, prefix=prefix, unet=unet)
+    for node in g.values():  # whatever took the loader's model now takes the adapted one
+        for k, v in node["inputs"].items():
+            if v == [M_UNET, 0]:
+                node["inputs"][k] = [SNAPREF_NODE, 0]
+    g[SNAPREF_NODE] = {"class_type": REF_MODELS["snapref"]["node"], "inputs": {
+        "model": [M_UNET, 0], "vae": [M_VAE, 0], "adapter": REF_MODELS["snapref"]["adapter"],
+        "reference_1": reference, "weight_1": 1.0, "strength": strength, "fidelity": fidelity}}
     return g
 
 

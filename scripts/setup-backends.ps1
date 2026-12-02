@@ -47,6 +47,11 @@ $CustomNodes = [ordered]@{
     'minimax-h3-hybrid-cond'   = 'https://github.com/kitsune123150/minimax-h3-hybrid-cond'
 }
 
+# Nodes that live in a Hugging Face repo rather than on GitHub: repo, a pinned commit and the folder that is the node.
+$HfNodes = [ordered]@{
+    'ComfyUI-SnapRef-Moss' = @{ Repo = '0ppxnhximxr/SnapRef-Moss-PRE1'; Revision = '0ab7cee434c3171cbd3378e60496f159d30610af'; Folder = 'comfyui/ComfyUI-SnapRef-Moss' }
+}
+
 function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Info($msg) { Write-Host "    $msg" }
 function Warn($msg) { Write-Host "    WARNING: $msg" -ForegroundColor Yellow }
@@ -143,6 +148,15 @@ if (-not $SkipComfy) {
         $req = Join-Path $dir 'requirements.txt'
         if (Test-Path $req) { Exec uv @('pip', 'install', '--python', $ComfyPython, '-r', $req) }
     }
+    foreach ($name in $HfNodes.Keys) {
+        Info $name
+        $n = $HfNodes[$name]
+        Exec uv @('run', '--no-project', '--with', 'huggingface_hub', 'python', (Join-Path $PSScriptRoot 'fetch_hf_node.py'),
+                  $n.Repo, $n.Revision, $n.Folder, (Join-Path $nodesDir $name))
+    }
+    # SnapRef removes the background of a character picture with it (about 170 MB model, fetched on first use)
+    Info 'onnxruntime'
+    Exec uv @('pip', 'install', '--python', $ComfyPython, 'onnxruntime')
 
     Step 'Model paths'
     $base = ($ModelsDir -replace '\\', '/')

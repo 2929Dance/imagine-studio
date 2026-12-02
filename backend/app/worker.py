@@ -344,6 +344,9 @@ class Worker:
         # a request may choose its models; an empty choice means the server default
         info["h3_model"], info["h3_sampler"] = v.model or self.d.settings.h3_model, v.sampler or self.d.settings.h3_sampler
         info["edit_model"] = self._edit_model(job.request)
+        info["ref_model"] = (job.request.image.ref_model or self.d.settings.ref_model) if job.request.reference_refmod else None
+        if info["ref_model"]:  # a reference character: the model that read it is what the asset records
+            info["edit_model"] = info["ref_model"]
         graph = self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -451,7 +454,10 @@ class Worker:
         graph_src, _ = self._flows[JobKind.edit if req.is_edit else req.kind]
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
-        if req.is_edit:
+        if info["ref_model"] == "snapref":  # the plain Moss graph, with the icon read by the SnapRef adapter
+            g = wf.build_snapref(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
+                                 aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, reference=first_frame, unet=unet)
+        elif req.is_edit:
             g = wf.build_edit(graph_src, instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               megapixels=req.image.megapixels, source=first_frame, model=info["edit_model"],
                               aspect_ratio=req.image.aspect_ratio if req.reference_refmod else None, unet=unet)
