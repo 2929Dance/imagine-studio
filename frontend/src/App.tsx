@@ -29,6 +29,7 @@ export default function App() {
   const [reelQuery, setReelQuery] = useState('')
   const mainRef = useRef<HTMLElement>(null)
   const galleryScroll = useRef(0)
+  const [showTop, setShowTop] = useState(false)  // the jump-to-top button appears once the gallery is scrolled
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [req, setReq] = useState<JobCreate>(() => defaultRequest('image'))
   const [jobs, setJobs] = useState<Job[]>([])
@@ -217,8 +218,17 @@ export default function App() {
       ) : null}
       {(
         <div style={{ display: onGallery ? 'contents' : 'none' }}>
-          <main ref={mainRef} onScroll={(e) => { if (onGallery) galleryScroll.current = e.currentTarget.scrollTop }}>
+          <main ref={mainRef} onScroll={(e) => {
+            const top = e.currentTarget.scrollTop
+            if (onGallery) { galleryScroll.current = top; setShowTop(top > 400) }
+          }}>
             <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+            {showTop && (
+              <div className="to-top">
+                <button type="button" title="Back to the top" aria-label="Back to the top"
+                  onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0 }) }}>↑</button>
+              </div>
+            )}
           </main>
           <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
             onSubmit={submit} busy={busy} error={error} />
