@@ -67,7 +67,8 @@ for entry in "${SERVICES[@]}"; do
   fi
   if listening "$port"; then echo "$name: already running on :$port"; continue; fi
   # setsid gives each service its own process group so the whole tree can be stopped
-  (cd "$dir" && setsid nohup $cmd >"$LOGS/$name.out.log" 2>"$LOGS/$name.err.log" </dev/null & echo $! >"$pidfile")
+  (cd "$dir" && exec setsid nohup $cmd) >"$LOGS/$name.out.log" 2>"$LOGS/$name.err.log" </dev/null &
+  echo $! >"$pidfile"
   started+=("$name")
   echo "$name: starting on :$port (logs in engines/logs)"
 done
