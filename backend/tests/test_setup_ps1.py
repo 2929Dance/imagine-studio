@@ -36,6 +36,7 @@ function git { throw 'web-only setup must not use git' }
 function Invoke-WebRequest { throw 'web-only setup must not download engines' }
 function Invoke-RestMethod { throw 'web-only setup must not fetch releases or verify ComfyUI' }
 function Start-Process { throw 'web-only setup must not launch ComfyUI' }
+function nvidia-smi { throw 'web-only setup must not probe NVIDIA hardware' }
 & $Launcher -WebOnly -Update -Verify
 ConvertTo-Json -Depth 5 -Compress @($global:calls)
 """, encoding="utf8")
@@ -53,6 +54,54 @@ ConvertTo-Json -Depth 5 -Compress @($global:calls)
                              ("npm", ["install", "--no-save"], str(root / "frontend")))
             self.assertFalse((root / "engines" / "ComfyUI").exists())
             self.assertFalse((root / "engines" / "llama.cpp").exists())
+
+    def test_rendering_setup_checks_gpu_before_any_install(self):
+        for detected in ("unavailable", "empty", "nvidia"):
+            with self.subTest(detected=detected), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "scripts").mkdir()
+                launcher = root / "scripts" / "setup-backends.ps1"
+                shutil.copyfile(ROOT / "scripts" / "setup-backends.ps1", launcher)
+                llama = root / "engines" / "llama.cpp"
+                llama.mkdir(parents=True)
+                (llama / "llama-server.exe").touch()
+                (llama / ".installed").write_text("b12359 cuda-13.5")
+                harness = root / "test.ps1"
+                harness.write_text(r"""
+param($Launcher, $Detected)
+$ErrorActionPreference = 'Stop'
+function nvidia-smi {
+    if ($Detected -eq 'unavailable') { $global:LASTEXITCODE = 1; return }
+    $global:LASTEXITCODE = 0
+    if ($Detected -eq 'nvidia') { 'NVIDIA test GPU' }
+}
+function git { throw 'unexpected git invocation' }
+function uv {
+    if ($args[0] -ne 'run') { throw 'unexpected dependency install' }
+    $global:LASTEXITCODE = 0
+    'demo-installed'
+}
+function Invoke-WebRequest { throw 'unexpected download' }
+try {
+    & $Launcher -SkipComfy
+} catch {
+    Write-Output $_.Exception.Message
+    exit 1
+}
+""", encoding="utf8")
+                result = subprocess.run(
+                    ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness),
+                     str(launcher), detected],
+                    capture_output=True, text=True, timeout=20,
+                )
+                if detected == "nvidia":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("already installed", result.stdout)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("-WebOnly", result.stdout)
+                    self.assertIn("No CUDA packages were installed", result.stdout)
+                    self.assertNotIn("demo-installed", result.stdout)
 
 
 if __name__ == "__main__":

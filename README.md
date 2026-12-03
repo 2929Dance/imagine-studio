@@ -79,6 +79,8 @@ To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the 
 - Node.js 22.12+ (required by Vite 8). On Linux with [nvm](https://github.com/nvm-sh/nvm) installed, `setup-backends.sh` installs the version in [`.nvmrc`](.nvmrc) (26) when your Node is too old, and `start.sh` switches to it automatically.
 - Git, and roughly 70 GB of disk for models
 
+The automatic rendering setup supports NVIDIA/CUDA only. Both setup scripts check for a GPU and working driver with `nvidia-smi` before installing anything; they stop with guidance instead of downloading CUDA on an unsupported machine. A web-only computer does not need an NVIDIA GPU: use `scripts/setup-backends.sh --web-only` on Linux or `scripts\setup-backends.ps1 -WebOnly` on Windows, then configure the remote rendering URLs in Settings. CPU, AMD and Intel rendering installs are not configured automatically.
+
 ## Setup
 
 ```powershell

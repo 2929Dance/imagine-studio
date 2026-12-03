@@ -110,6 +110,20 @@ function Ensure-Repo {
 
 # ---------------------------------------------------------------- prerequisites
 Step 'Checking prerequisites'
+if (-not $SkipComfy -or -not $SkipLlama) {
+    $gpu = $null
+    if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
+        $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $detected = & nvidia-smi --query-gpu=name --format=csv,noheader 2>$null
+            if ($LASTEXITCODE -eq 0) { $gpu = ($detected -join ', ').Trim() }
+        } finally { $ErrorActionPreference = $prev }
+    }
+    if (-not $gpu) {
+        throw 'Local rendering setup needs an NVIDIA GPU with a working driver (nvidia-smi could not detect one). For a web-only computer using a separate rendering server, re-run with -WebOnly. No CUDA packages were installed.'
+    }
+    Info "NVIDIA GPU: $gpu"
+}
 $tools = if ($WebOnly) { @('uv', 'node', 'npm') } else { @('git', 'uv') }
 foreach ($tool in $tools) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "'$tool' not found on PATH" }

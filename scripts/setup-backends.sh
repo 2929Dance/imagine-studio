@@ -78,6 +78,18 @@ ensure_repo() {  # ensure_repo url dir [owner/repo for release checkout]
 }
 
 step 'Checking prerequisites'
+if [ "$SKIP_COMFY" = 0 ] || [ "$SKIP_LLAMA" = 0 ]; then
+  gpu=""
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    gpu="$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null)" || gpu=""
+  fi
+  if [ -z "${gpu//[[:space:]]/}" ]; then
+    echo 'Local rendering setup needs an NVIDIA GPU with a working driver (nvidia-smi could not detect one).' >&2
+    echo 'For a web-only computer using a separate rendering server, re-run with --web-only. No CUDA packages were installed.' >&2
+    exit 1
+  fi
+  info "NVIDIA GPU: $gpu"
+fi
 need git; need uv; need curl; need python3
 mkdir -p "$ENGINES"
 info ok
