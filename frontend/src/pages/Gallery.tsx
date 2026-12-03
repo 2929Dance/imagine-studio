@@ -21,10 +21,11 @@ interface GalleryProps {
   loading: boolean
   onMore: () => void
   onChanged: () => void
+  onDeleted: (id: string) => void
   onReelQuery?: (query: string) => void
 }
 
-export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, tagChange, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onReelQuery }: GalleryProps) {
+export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, tagChange, onOpen, hasMore: rootHasMore, loading: rootLoading, onMore: rootMore, onChanged, onDeleted, onReelQuery }: GalleryProps) {
   const { locale, t } = useI18n()
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const { rating: filter, kind, tag, character } = filters
@@ -113,6 +114,7 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, ta
     setDeleteError(null)
     try {
       await api.deleteMany(ids, false, plan.liked_ids)
+      ids.forEach(onDeleted)
       stopSelecting()
       setVersion((v) => v + 1)
       onChanged()

@@ -12,6 +12,7 @@ import { Settings } from './pages/Settings'
 import { useI18n } from './i18n/I18nProvider'
 import { statusLabel } from './i18n/messages'
 import { jobPrompt } from './lib/presets'
+import { pruneDeletedAsset } from './lib/gallery'
 import { useDismissed } from './hooks/useDismissed'
 import './App.css'
 
@@ -80,10 +81,7 @@ export default function App() {
 
   // older pages are not refetched, so a deleted item (and anything derived from it) is dropped by hand
   const pruneOlder = useCallback((id: string) => {
-    const prune = (nodes: AssetNode[]): AssetNode[] => nodes.flatMap((n) => n.id === id
-      ? n.kind === 'video' ? n.children.map((c) => ({ ...c, source_asset_id: n.source_asset_id })) : []
-      : [{ ...n, children: prune(n.children) }])
-    setOlder(prune)
+    setOlder((nodes) => pruneDeletedAsset(nodes, id))
   }, [])
 
   // items that also appear in the first page (e.g. a re-fetched root) are shown once
@@ -241,7 +239,7 @@ export default function App() {
             const top = e.currentTarget.scrollTop
             if (onGallery) { galleryScroll.current = top; setShowTop(top > 400) }
           }}>
-            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onReelQuery={setReelQuery} />
+            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onDeleted={pruneOlder} onReelQuery={setReelQuery} />
             {showTop && (
               <div className="to-top">
                 <button type="button" title={t('backToTop')} aria-label={t('backToTop')}
