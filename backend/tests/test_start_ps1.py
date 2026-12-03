@@ -12,6 +12,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(os.name == "nt", "requires Windows PowerShell")
 class PowerShellLauncherTest(unittest.TestCase):
+    def test_render_batch_wrapper_forwards_options(self):
+        with tempfile.TemporaryDirectory(prefix="render launcher ") as tmp:
+            root = Path(tmp)
+            shutil.copyfile(ROOT / "start-render.bat", root / "start-render.bat")
+            (root / "start.bat").write_text("@echo off\necho %*\n", encoding="ascii")
+            result = subprocess.run(
+                ["cmd", "/d", "/c", str(root / "start-render.bat"), "-RenderHost", "192.0.2.10"],
+                check=True, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(result.stdout.strip(), "-Mode render -RenderHost 192.0.2.10")
+
     def test_modes_scope_start_and_stop(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

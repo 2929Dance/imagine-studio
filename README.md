@@ -149,6 +149,8 @@ On Linux use `./start.sh`. Services that already answer on their port are left a
 
 Use `start.bat -Mode render` for llama.cpp + ComfyUI only, or `start.bat -Mode web` for the API + frontend only. Linux equivalents are `./start.sh --mode render` and `./start.sh --mode web`. The default mode is `all`. Modes also scope stopping and restarting: for example, `stop.bat -Mode web` or `restart.bat -Mode web` leaves rendering services alone; on Linux, use `./start.sh --mode web --stop` then `./start.sh --mode web`. Both groups use the same local service addresses, so they can be run in separate terminals on the same machine. Render-only mode does not require Node.js.
 
+On Windows, double-click `start-render.bat` to start only llama.cpp and ComfyUI. It also forwards options, for example `start-render.bat -RenderHost 192.168.1.50`.
+
 To prepare a Linux web-only machine, run `scripts/setup-backends.sh --web-only`, then `./start.sh --mode web`. This installs the API and frontend dependencies and demo gallery, skipping ComfyUI, custom nodes, PyTorch/CUDA and llama.cpp. `--verify` does not start ComfyUI in web-only mode.
 
 For a separate rendering machine, bind rendering services to its trusted-network IP with `start.bat -Mode render -RenderHost 192.168.1.50` (Linux: `./start.sh --mode render --render-host 192.168.1.50`). On the web machine, set both endpoint URLs before starting:
