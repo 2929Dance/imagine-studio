@@ -23,9 +23,28 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<React.CSSProperties>()
+  const [offset, setOffset] = useState(0)
   const focusOnOpen = useRef(false)
   const close = useCallback(() => setOpen(false), [])
   useClickAway(ref, open, close)
+
+  useLayoutEffect(() => {
+    if (!open || floating || !ref.current || !list.current) return
+    const update = () => {
+      if (!ref.current || !list.current) return
+      const left = ref.current.getBoundingClientRect().left
+      const width = list.current.getBoundingClientRect().width
+      setOffset(Math.max(8, Math.min(left, window.innerWidth - width - 8)) - left)
+    }
+    update()
+    const frame = requestAnimationFrame(update)
+    const observer = new ResizeObserver(update)
+    observer.observe(list.current)
+    observer.observe(ref.current)
+    if (ref.current.parentElement) observer.observe(ref.current.parentElement)
+    window.addEventListener('resize', update)
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', update) }
+  }, [open, floating])
 
   useLayoutEffect(() => {
     if (!open || !floating || !trigger.current || !list.current) return
@@ -37,7 +56,7 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
       const height = Math.min(240, list.current.scrollHeight + 2)
       const up = below < height && above > below
       setPosition({
-        left: rect.left, width: rect.width,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)), width: rect.width,
         top: up ? 'auto' : rect.bottom + 6,
         bottom: up ? window.innerHeight - rect.top + 6 : 'auto',
         maxHeight: Math.max(0, Math.min(240, up ? above : below)),
@@ -93,7 +112,7 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
       </button>
       {open && (
         <div ref={list} className={`popover ${direction === 'down' ? 'down' : ''}`}
-          style={floating ? position ?? { visibility: 'hidden' } : undefined}>
+          style={floating ? position ?? { visibility: 'hidden' } : { left: offset }}>
           {options.map((o, i) => (
             <button type="button" key={i} className={o.value === value ? 'on' : ''} title={o.title} disabled={o.disabled}
               aria-pressed={showLabel ? undefined : o.value === value}

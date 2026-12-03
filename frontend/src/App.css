@@ -163,7 +163,7 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 .chip.toggle { color: var(--dim); }
 .chip.toggle.on { color: #0b0d14; }
 .menu { position: relative; }
-.popover { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; min-width: 150px; max-height: 60vh; overflow-y: auto;
+.popover { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; min-width: 150px; max-width: calc(100vw - 16px); max-height: 60vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line);
   border-radius: 8px; box-shadow: 0 8px 24px #0009; }
 .popover button { border: none; background: none; text-align: left; padding: 5px 8px; white-space: nowrap; display: flex; justify-content: space-between; gap: 14px; }
@@ -177,6 +177,7 @@ main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
 .popover button:hover .ref img.big { display: block; }
 .popover .strength { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 4px; border-top: 1px solid var(--line); margin-top: 2px; font-size: 12px; color: var(--dim); }
 .popover .strength.solo { border-top: 0; margin-top: 0; min-width: 170px; }
+.popover .strength input[type="range"] { width: 100%; min-width: 0; }
 .seed { width: 90px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color: inherit; font-size: 12px; }
 .reuse { font-size: 12px; color: var(--accent); }
 
