@@ -30,8 +30,10 @@ H3_SAMPLERS = {
     "lcm_beta57": dict(sampler="lcm", scheduler="beta57", label="LCM / beta57",
                        note="The pair MotionTie recommends: bigger early steps, finer ones near the end."),
 }
-# H3 uses the Sol video VAE and the MT audio VAE (files in models/vae).
+# H3 videos use the Sol video VAE and the MT audio VAE (files in models/vae).
 H3_VAES = dict(video="minimax_h3_sol_vae_int8_convrot.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
+# Fizgig's single-frame decoder needs the MT video VAE, not Sol's decoder interface.
+H3_STILL_VAES = {**H3_VAES, "video": "minimax_h3_video_vae_mt_fp16.safetensors"}
 # MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
@@ -207,6 +209,7 @@ def build_h3_still(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megap
     Its conditioning node still makes the video latent, which nothing reads."""
     g = build_h3(wf, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, megapixels=megapixels, duration=1.0, prefix=prefix,
                  first_frame=None, refmods=refmods, **kw)
+    g[H_VAE_VIDEO]["inputs"]["vae_name"] = H3_STILL_VAES["video"]
     for nid in (H_SAVE_VIDEO, H_SAVE_POSTER, "5643", "5596", "5648", "5497"):  # video / poster / audio outputs
         del g[nid]
     if H_REFMOD_APPLY in g:

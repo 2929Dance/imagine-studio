@@ -142,7 +142,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if req.kind is not JobKind.image or req.h3.refmods or (req.image.model or settings.image_model) == "h3still":
                 wanted += [("h3_model", req.h3.model), ("h3_sampler", req.h3.sampler)]
         for field, given in wanted:
-            if (why := await choices.refuse(settings, d.comfy, field, given)) is not None:
+            if (why := await choices.refuse(settings, d.comfy, field, given, still=req.kind is not JobKind.video)) is not None:
                 raise HTTPException(422, why)
         if req.post_of:
             target = await d.db.get_asset(req.post_of)

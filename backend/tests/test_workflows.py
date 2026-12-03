@@ -98,7 +98,7 @@ def test_h3_still_graph():
     w.assert_valid(g)
     assert g["5504"]["inputs"]["latent_image"] == ["still_latent", 0] and g["still_latent"]["inputs"]["width"] == ["5510:380", 0]
     assert g["still_decode"]["inputs"] == {"samples": ["5504", 0], "vae": ["5489", 0]}
-    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_sol_vae_int8_convrot.safetensors"
+    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_video_vae_mt_fp16.safetensors"
     assert g["9"]["inputs"]["images"] == ["still_decode", 0] and g["9"]["inputs"]["filename_prefix"] == "t/x"
     assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
     assert not {"5640", "5641", "5643", "5596", "5648", "5649", "5497"} & set(g)  # the video and audio outputs are gone
@@ -113,7 +113,7 @@ def test_h3_edit_prompt_hint(with_refmod, include_hint):
                         refmods=refs, include_refmod_hint=include_hint)
     w.assert_valid(g)
     assert g["5510:523"]["inputs"]["value"] == "<Picture 1> and change her hair"
-    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_sol_vae_int8_convrot.safetensors"
+    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_video_vae_mt_fp16.safetensors"
     assert g["5645"]["inputs"]["prompt"] == (["refmod_prompt", 0] if with_refmod and include_hint else ["5510:523", 0])
     assert ("refmod_prompt" in g) == (with_refmod and include_hint)
 

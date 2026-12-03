@@ -149,7 +149,7 @@ class FakeComfy:
 def install_vaes(models):
     """Every H3 generation needs the VAEs; the fake models folder gets empty stand-ins."""
     (models / "vae").mkdir(parents=True, exist_ok=True)
-    for name in w.H3_VAES.values():
+    for name in set(w.H3_VAES.values()) | set(w.H3_STILL_VAES.values()):
         (models / "vae" / name).touch()
 
 
@@ -606,6 +606,30 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         assert wait(c, r.json()["id"])["status"] == "done"
         copy = [a for a in c.get("/api/assets").json() if a["id"] != video["id"]][0]
         assert copy["params"]["h3_model"] == "motiontie"
+
+
+@pytest.mark.parametrize("missing", ["video", "still"])
+def test_h3_vae_requirements_follow_render_kind(ctx, missing):
+    c, _, comfy = ctx
+    settings = c.app.state.deps.settings
+    name = w.H3_VAES["video"] if missing == "video" else w.H3_STILL_VAES["video"]
+    (settings.models_dir / "vae" / name).unlink()
+    caps = c.get("/api/capabilities").json()
+    still_option = next(option for option in caps["image_models"] if option["id"] == "h3still")
+    assert still_option["available"] == (missing == "video")
+    if missing == "still":
+        assert name in still_option["reason"]
+
+    video = c.post("/api/jobs", json={"kind": "video", "prompt": "a landscape", "enhance": False})
+    still = c.post("/api/jobs", json={
+        "kind": "image", "prompt": "a landscape", "enhance": False, "image": {"model": "h3still"},
+    })
+    allowed, refused = (still, video) if missing == "video" else (video, still)
+    assert refused.status_code == 422 and name in refused.text
+    assert allowed.status_code == 202, allowed.text
+    assert wait(c, allowed.json()["id"])["status"] == "done"
+    expected = w.H3_STILL_VAES["video"] if missing == "video" else w.H3_VAES["video"]
+    assert comfy.graphs[-1]["5489"]["inputs"]["vae_name"] == expected
 
 
 @pytest.mark.parametrize("old_model", ["default", "silktie"])

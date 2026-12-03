@@ -6,6 +6,7 @@
 
   { "repo": "Comfy-Org/MiniMax-H3", "file": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "dest": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "note": "H3 text encoder (27 GB)" },
   { "repo": "Comfy-Org/MiniMax-H3", "file": "vae/minimax_h3_sol_vae_int8_convrot.safetensors", "dest": "vae/minimax_h3_sol_vae_int8_convrot.safetensors", "note": "H3 Sol video VAE (2 GB)" },
+  { "repo": "lovartai/H3-VAE-MT", "file": "comfy/minimax_h3_video_vae_mt_fp16.safetensors", "dest": "vae/minimax_h3_video_vae_mt_fp16.safetensors", "note": "H3 Still / edit video VAE (5.2 GB)" },
   { "repo": "lovartai/H3-VAE-MT", "file": "comfy/minimax_h3_audio_vae_mt_fp32.safetensors", "dest": "vae/minimax_h3_audio_vae_mt_fp32.safetensors", "note": "H3 audio VAE (0.6 GB)" },
   { "repo": "t8star/Taeh3-Comfy", "file": "models/vae_approx/taeh3_2d_kijai.safetensors", "dest": "vae_approx/taeh3.safetensors", "note": "H3 live preview decoder (10 MB)" },
   { "repo": "sandpies/cleantie-v2Sing-hybrid", "file": "diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", "dest": "diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", "note": "MotionTie H3 checkpoint, 8-step INT8 (22.5 GB)" },
