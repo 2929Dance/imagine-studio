@@ -21,7 +21,7 @@ $services = @(
        Args = @('-m', (Join-Path $root "backend\models\$Model"), '-ngl', '999', '-fa', 'on', '-c', '4096', '-np', '1',
                 '-b', '2048', '-ub', '512', '-ctk', 'q8_0', '-ctv', 'q8_0', '-t', '8', '-tb', '16', '--jinja',
                 '--reasoning', 'off', '--temp', '1.0', '--top-k', '64', '--top-p', '0.95', '--min-p', '0',
-                '--repeat-penalty', '1.0', '-n', '1400', '--no-context-shift', '--host', '127.0.0.1', '--port', '8080') },
+                '--repeat-penalty', '1.0', '-n', '2800', '--no-context-shift', '--host', '127.0.0.1', '--port', '8080') },
     @{ Name = 'comfy'; Port = 8188; Dir = Join-Path $root 'engines\ComfyUI'
        Exe = Join-Path $root 'engines\ComfyUI\.venv\Scripts\python.exe'
        Args = @('-X', 'utf8', 'main.py', '--port', '8188', '--listen', '127.0.0.1', '--disable-auto-launch', '--preview-method', 'auto') },
