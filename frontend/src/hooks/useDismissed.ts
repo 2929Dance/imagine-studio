@@ -5,7 +5,7 @@ const read = (): Set<string> => {
   try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]) } catch { return new Set() }
 }
 
-/** Failed jobs the user dismissed; persisted so they stay gone after a reload and in sync across views. */
+/** Dismissed failures and completed jobs whose results were shown; shared across views and reloads. */
 export function useDismissed(): [Set<string>, (id: string) => void] {
   const [ids, setIds] = useState<Set<string>>(read)
   useEffect(() => {

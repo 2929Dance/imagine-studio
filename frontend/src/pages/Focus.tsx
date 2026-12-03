@@ -7,11 +7,12 @@ import { JobCard } from '../components/JobCard'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { TagEditor } from '../components/TagEditor'
-import { awaitingResult, countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
+import { countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
 import { PromptBar } from '../components/PromptBar'
 import { PromptPanel } from '../components/PromptPanel'
 import { ZoomImage } from '../components/ZoomImage'
 import { useDismissed } from '../hooks/useDismissed'
+import { useAwaitingResults } from '../hooks/useAwaitingResults'
 import { useI18n } from '../i18n/I18nProvider'
 import { statusLabel } from '../i18n/messages'
 import type { Locale } from '../i18n/messages'
@@ -109,9 +110,10 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const mode: Kind = canEdit && req.kind === 'edit' ? 'edit' : 'video'
 
   // jobs that animate/derive from something in this tree; a finished one stays until its result is in the tree
+  const awaiting = useAwaitingResults(jobs, ids)
   const pending = jobs
     .filter((j) => { const s = j.request.post_of ?? j.request.source_asset_id; return s && ids.has(s) })
-    .filter((j) => j.status === 'queued' || j.status === 'running' || awaitingResult(j, ids) || (j.status === 'failed' && !dismissed.has(j.id)))
+    .filter((j) => j.status === 'queued' || j.status === 'running' || awaiting.has(j.id) || (j.status === 'failed' && !dismissed.has(j.id)))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
 
   // the left panel lists the tree with each pending job where its result will appear: under the image it derives from

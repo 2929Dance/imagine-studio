@@ -113,11 +113,6 @@ export function promptWithMentions(prompt: string, refmods?: { name: string }[])
 
 export const jobPrompt = (j: Job) => promptWithMentions(j.request.prompt, j.request.h3.refmods)
 
-/** A job that just finished but whose result is not in `have` (the loaded assets) yet; it stays visible until it is. */
-export const awaitingResult = (j: Job, have: Set<string>) =>
-  j.status === 'done' && Date.now() - Date.parse(j.finished_at ?? '') < 20000
-  && j.renders.some((r) => r.asset_ids.length > 0) && !j.renders.some((r) => r.asset_ids.some((id) => have.has(id)))
-
 /** Positions and names of recognized character mentions, in prompt order. */
 export function refmodMentions(prompt: string, refmods: string[]): { start: number; end: number; name: string }[] {
   const found: { start: number; end: number; name: string }[] = []

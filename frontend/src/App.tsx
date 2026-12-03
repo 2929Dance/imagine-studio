@@ -81,8 +81,11 @@ export default function App() {
 
   // older pages are not refetched, so a deleted item (and anything derived from it) is dropped by hand
   const pruneOlder = useCallback((id: string) => {
+    for (const job of jobs) {
+      if (job.renders.some((render) => render.asset_ids.includes(id))) dismiss(job.id)
+    }
     setOlder((nodes) => pruneDeletedAsset(nodes, id))
-  }, [])
+  }, [jobs, dismiss])
 
   // items that also appear in the first page (e.g. a re-fetched root) are shown once
   const shown = (() => {

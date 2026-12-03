@@ -5,7 +5,8 @@ import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { dayKey, dayLabel } from '../lib/dates'
 import { countFilters, FilterMenu, NO_FILTERS, periodRange } from '../components/FilterMenu'
 import type { Filters } from '../components/FilterMenu'
-import { latest, awaitingResult } from '../lib/presets'
+import { latest } from '../lib/presets'
+import { useAwaitingResults } from '../hooks/useAwaitingResults'
 import { PlaceholderTile, Tile } from '../components/Tile'
 import { useI18n } from '../i18n/I18nProvider'
 
@@ -136,9 +137,9 @@ export function Gallery({ items: rootItems, jobs, pct, onOpenJob, tagRequest, ta
   const have = new Set<string>()
   const collect = (n: AssetNode) => { have.add(n.id); n.children.forEach(collect) }
   items.forEach(collect)
-  const awaiting = (j: Job) => awaitingResult(j, have)
+  const awaiting = useAwaitingResults(jobs, have)
   const upcoming = filtered ? [] : jobs
-    .filter((j) => !j.request.source_asset_id && !j.request.post_of && (j.status === 'queued' || j.status === 'running' || awaiting(j)))
+    .filter((j) => !j.request.source_asset_id && !j.request.post_of && (j.status === 'queued' || j.status === 'running' || awaiting.has(j.id)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   const sections: { key: string; label: string; full: string; tiles: AssetNode[] }[] = []
