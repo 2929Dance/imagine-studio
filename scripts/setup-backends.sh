@@ -4,7 +4,7 @@
 # Safe to re-run: existing clones, venvs and builds are reused. An existing ComfyUI checkout is NOT moved unless
 # --update is given. llama.cpp is installed from the prebuilt Ubuntu CUDA release at the tag given by --llama-tag.
 #
-# Usage: scripts/setup-backends.sh [--update] [--verify] [--skip-comfy] [--skip-llama] [--skip-app]
+# Usage: scripts/setup-backends.sh [--web-only] [--update] [--verify] [--skip-comfy] [--skip-llama] [--skip-app]
 #                                  [--llama-tag b12359|latest] [--llama-cuda 13.5] [--torch-index cu130]
 # Needs: git, uv, curl, tar and python3.
 set -euo pipefail
@@ -15,6 +15,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --update) UPDATE=1 ;;
     --verify) VERIFY=1 ;;
+    --web-only) SKIP_COMFY=1; SKIP_LLAMA=1 ;;
     --skip-comfy) SKIP_COMFY=1 ;;
     --skip-llama) SKIP_LLAMA=1 ;;
     --skip-app) SKIP_APP=1 ;;
