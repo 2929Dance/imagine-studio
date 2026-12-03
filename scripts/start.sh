@@ -32,7 +32,7 @@ export UV_LINK_MODE=copy
 
 # name | port | working dir | command
 SERVICES=(
-  "llama|8080|$ROOT|$ROOT/engines/llama.cpp/llama-server -m $ROOT/backend/models/$MODEL -ngl 999 -fa on -c 2048 -np 1 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 -t 8 -tb 16 --jinja --reasoning off --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0 --repeat-penalty 1.0 -n 2800 --no-context-shift --host 127.0.0.1 --port 8080"
+  "llama|8080|$ROOT|$ROOT/engines/llama.cpp/llama-server -m $ROOT/backend/models/$MODEL -ngl 999 -fa on -c 3072 -np 1 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 -t 8 -tb 16 --jinja --reasoning off --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0 --repeat-penalty 1.0 -n 2800 --no-context-shift --host 127.0.0.1 --port 8080"
   "comfy|8188|$ROOT/engines/ComfyUI|$ROOT/engines/ComfyUI/.venv/bin/python main.py --port 8188 --listen 127.0.0.1 --disable-auto-launch --preview-method auto"
   "backend|8000|$ROOT/backend|uv run --link-mode=copy uvicorn app.main:app --port 8000"
   "frontend|5173|$ROOT/frontend|node node_modules/vite/bin/vite.js --host $UI_HOST --port 5173 --strictPort"
