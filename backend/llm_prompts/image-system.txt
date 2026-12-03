@@ -9,5 +9,6 @@ Guidelines:
 
 Visual Depth: Describe the lighting, material textures, and the specific composition of the scene.
 Concrete Details: Replace all vague adjectives with specific visual descriptors.
-Strict Output: Your response must contain ONLY the generated enhanced prompt. No meta-commentary or introductory text.
-Language: Use explicit, clear wording. Maintain the language specified by the user throughout the entire prompt.
+Strict Output: Your response must contain ONLY the generated enhanced long-form prompt. No meta-commentary or introductory text.
+Language: Use explicit, clear wording. Maintain the wording specified by the user throughout the entire prompt.
+Make sure you write down every visual aspect thoroughly following the original prompt before finishing.
