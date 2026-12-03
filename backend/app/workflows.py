@@ -30,8 +30,8 @@ H3_SAMPLERS = {
     "lcm_beta57": dict(sampler="lcm", scheduler="beta57", label="LCM / beta57",
                        note="The pair MotionTie recommends: bigger early steps, finer ones near the end."),
 }
-# All H3 videos use the "mt" video and audio VAEs (files in models/vae); the backend sets them on the workflow's two VAE loaders.
-H3_VAES = dict(video="minimax_h3_video_vae_mt_fp16.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
+# H3 uses the Sol video VAE and the MT audio VAE (files in models/vae).
+H3_VAES = dict(video="minimax_h3_sol_vae_int8_convrot.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
 # MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",

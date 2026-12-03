@@ -99,6 +99,17 @@ async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
     assert inst.status().ready
 
 
+def test_h3_vae_manifest():
+    manifest = json.loads((Path(__file__).parent.parent / "models.json").read_text(encoding="utf8"))
+    vaes = {item["dest"]: item for item in manifest if item["dest"].startswith("vae/minimax_h3_")}
+    sol = "vae/minimax_h3_sol_vae_int8_convrot.safetensors"
+    audio = "vae/minimax_h3_audio_vae_mt_fp32.safetensors"
+    assert set(vaes) == {sol, audio}
+    assert vaes[sol]["repo"] == "Comfy-Org/MiniMax-H3" and vaes[sol]["file"] == sol
+    assert vaes[audio]["repo"] == "lovartai/H3-VAE-MT"
+    assert all("profile" not in item for item in vaes.values())
+
+
 @pytest.mark.parametrize("profile", ["sfw", "nsfw"])
 async def test_motiontie_is_installed_for_both_profiles(tmp_path, monkeypatch, profile):
     monkeypatch.delenv("HF_TOKEN", raising=False)

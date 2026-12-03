@@ -147,7 +147,7 @@ class FakeComfy:
 
 
 def install_vaes(models):
-    """Every H3 video needs the mt VAEs; the fake models folder gets empty stand-ins."""
+    """Every H3 generation needs the VAEs; the fake models folder gets empty stand-ins."""
     (models / "vae").mkdir(parents=True, exist_ok=True)
     for name in w.H3_VAES.values():
         (models / "vae" / name).touch()
@@ -645,13 +645,15 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     models = tmp_path / "models"
+    (models / "vae").mkdir()
+    (models / "vae" / "minimax_h3_video_vae_mt_fp16.safetensors").touch()
     unet = models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
     comfy = FakeComfy()
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
         assert (caps["h3_model"], caps["h3_sampler"]) == ("motiontie", "default")
         assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False}
-        assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no mt VAEs yet: no video can be made at all
+        assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no VAEs yet: no video can be made at all
         assert caps["h3_models"][0]["reason"].startswith("motiontie_")  # the checkpoint is named first
         assert not next(o for o in caps["image_models"] if o["id"] == "h3still")["available"]
 
