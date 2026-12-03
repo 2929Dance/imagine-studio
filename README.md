@@ -69,7 +69,7 @@ To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the 
 
 - **Backend** ([`backend/app`](backend/app)): FastAPI + SQLite (aiosqlite). A single worker pulls jobs off a FIFO queue, asks the LLM to enhance the prompt ([`enhance.py`](backend/app/enhance.py)), fills in the ComfyUI workflow ([`workflows.py`](backend/app/workflows.py)), submits it, and relays progress and previews from ComfyUI's WebSocket to the browser ([`comfy.py`](backend/app/comfy.py), [`events.py`](backend/app/events.py)). Results land in `backend/data` as files plus rows in `imagine.db`.
 - **ComfyUI** runs the workflows in [`backend/comfy_workflows`](backend/comfy_workflows) (API format for execution, UI format kept for editing). A small custom node in [`comfy_nodes/imagine_studio`](comfy_nodes/imagine_studio) evicts the text encoder between stages to save VRAM and adds the `beta57` scheduler.
-- **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 3072 context). A 2048-token context truncated H3 enhancement with an 1886-token input. The experimental 2800-token output cap remains, but input, chat formatting and output share the context limit. Long inputs leave less room for output, and the model may stop earlier.
+- **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 3072-token context, 2800-token output cap). Input, chat formatting and output share the context limit, so long inputs leave less room for output.
 - **Frontend** ([`frontend/src`](frontend/src)): React 19, Vite, TypeScript, hash-based routes.
 
 ## Requirements
@@ -126,9 +126,7 @@ The launcher starts ComfyUI with UTF-8 output so refmod descriptions can contain
 
 **Choosing models.** For text-to-image, use **Image model** to select MOSS Image (quality, default) or H3 Still (fast). Toggle characters in **Character** or type `@character` mentions; reference images use H3 Still automatically. Edits also use H3 Still, with the source as `<Picture 1>`. Each character has its own video strength (0–1) or image/edit **Copies** slider, injecting it up to four times for a tighter face at additional VRAM and time cost. Images and edits offer resolutions up to 8 MP; larger renders need more time and memory. Edits retain the source's aspect ratio; H3 Still works best at around 2.5–3 MP or higher. H3 Still needs [Fizgig H3 Still](https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still) and the H3 VAEs; it unloads Moss and loads H3, like a video.
 
-Both profiles use the MotionTie INT8 checkpoint for H3 images and videos, without the old H3 LoRA stack. The settings page downloads it from [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid), the Sol video VAE from [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3), and the MT video/audio VAEs from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT). Videos use Sol; H3 Still images and edits use the MT video VAE for compatibility with the Fizgig single-frame decoder. Both use the MT audio VAE for conditioning. Existing model files are not deleted. Remixes of assets made with the retired H3 + LoRAs or SilkTie use MotionTie instead; historical asset metadata is preserved. Queued jobs explicitly selecting a retired model must be resubmitted. Under **Options → Advanced**, select Euler / simple or LCM / beta57; the `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
-
-MOSS Edit, CharRef and SnapRef are no longer used or downloaded; existing model files and supplied workflow exports are not deleted. Older images remain viewable and can be edited with H3 Still, but their removed MOSS edit/reference recipes cannot be remixed. Jobs queued with the previous request format fail instead of running with changed settings; submit them again.
+Both profiles use the MotionTie INT8 checkpoint for H3 images and videos. The settings page downloads it from [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid), the Sol video VAE from [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3), and the MT video/audio VAEs from [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT). Videos use Sol; H3 Still images and edits use the MT video VAE for compatibility with the Fizgig single-frame decoder. Both use the MT audio VAE for conditioning. Under **Options → Advanced**, select Euler / simple or LCM / beta57; the `beta57` scheduler is provided by [`comfy_nodes`](comfy_nodes/imagine_studio).
 
 ## Run
 
@@ -143,7 +141,7 @@ Settings are remembered on this computer in `engines/launcher/settings.json`. Sa
 
 Closing the browser tab or the controller leaves services running. Open the launcher again to reconnect; only one controller runs per checkout, and process ownership survives a controller restart. It tracks process creation identities, not just PIDs or port numbers. It never stops a process it did not start. Stop/Restart wait for the Studio API's queued/running jobs, ComfyUI's queue and llama.cpp's active slots where applicable; **Cancel pending action** cancels the wait. If a running service cannot be queried, it is not assumed idle: the action waits and explains why. A partial failed/canceled action leaves services already started or stopped as they are.
 
-**Migrating from the old scripts:** if old services are still running, finish their jobs and stop them once in the terminal that launched them. The new panel labels them **Started elsewhere** rather than taking ownership. From then on, use the panel. `stop.bat` and `restart.bat` now open the panel with guidance; they do not immediately terminate processes. The previous terminal lifecycle flags (`--daemon`, `--stop`, `-Daemon`) are replaced by panel controls. Setup scripts remain available for installing/updating dependencies; they are not run automatically by the launcher.
+`stop.bat` and `restart.bat` open the panel with guidance; use its controls to stop or restart services. Setup scripts install/update dependencies separately and are not run automatically by the launcher.
 
 | Service | Port |
 | --- | --- |
@@ -152,9 +150,9 @@ Closing the browser tab or the controller leaves services running. Open the laun
 | Backend | 8000 |
 | Frontend (dev) | 5173 |
 
-The old PowerShell/Bash launch implementations have been replaced by thin entry points to [`scripts/launcher.py`](scripts/launcher.py). Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the small command-line interface, and `--no-browser` prints the local management URL for a manually opened browser. The URL includes a local access token; do not share it.
+The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with Windows and Linux entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the small command-line interface, and `--no-browser` prints the local management URL for a manually opened browser. The URL includes a local access token; do not share it.
 
-The Windows `start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**, preserving its network-enabled default. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
+The Windows `start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
 
 ### Separate rendering and web computers
 
@@ -183,7 +181,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `20` | Upper limit for video length (s) |
 | `IMAGINE_IMAGE_MODEL` | `moss` | Text-to-image default: `moss` or `h3still` |
-| `IMAGINE_H3_MODEL` | `motiontie` | H3 checkpoint. Previous `default` and `silktie` settings migrate to MotionTie. |
+| `IMAGINE_H3_MODEL` | `motiontie` | H3 checkpoint |
 | `IMAGINE_H3_SAMPLER` | `default` | H3 sampler/scheduler for requests that do not choose one: `default` (euler / simple) or `lcm_beta57` |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
 | `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
