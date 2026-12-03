@@ -1,3 +1,3 @@
 @echo off
-rem Open the control panel to restart services safely.
-call "%~dp0start.bat" -Restart %*
+rem Restart managed services directly, waiting for active work.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" -Restart -NoBrowser %*

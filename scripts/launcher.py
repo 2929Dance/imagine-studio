@@ -1,4 +1,4 @@
-"""Local-only service manager. Uses Python's standard library on Windows and Linux."""
+"""Service manager for Windows and Linux, sharing the selected service interfaces."""
 
 from __future__ import annotations
 
@@ -218,6 +218,26 @@ def get_json(host: str, port: int, path: str):
         connection.close()
 
 
+def local_addresses():
+    addresses = set()
+    try:
+        addresses.update(entry[4][0] for entry in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+    except socket.gaierror as error:
+        log.debug("Hostname does not resolve to local addresses: %s", error)
+    if sys.platform == "linux":
+        import fcntl
+        import struct
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            for _, name in socket.if_nameindex():
+                try:
+                    result = fcntl.ioctl(probe.fileno(), 0x8915, struct.pack("256s", name.encode()[:15]))
+                    addresses.add(socket.inet_ntoa(result[20:24]))
+                except OSError as error:
+                    log.debug("No IPv4 address for interface %s: %s", name, error)
+    return sorted(address for address in addresses if not address.startswith("127."))
+
+
 def valid_config(value: dict) -> dict:
     keys = {"mode", "render_host", "ui_host", "model"}
     if not isinstance(value, dict) or set(value) != keys:
@@ -254,6 +274,7 @@ class Manager:
         self.operation = {"active": False, "message": "Choose what to run, then click Start.", "error": None}
         self.cancel = threading.Event()
         self.thread: threading.Thread | None = None
+        self.panel: ControlServer | None = None
 
     def _read(self, name, default):
         path = self.state_dir / name
@@ -264,7 +285,14 @@ class Manager:
         with self.lock:
             if self.operation["active"]:
                 raise UserError("Wait for the current action to finish or cancel it before saving.")
-            write_json(self.state_dir / "settings.json", config)
+            if self.panel:
+                self.panel.rebind(config)
+            try:
+                write_json(self.state_dir / "settings.json", config)
+            except OSError:
+                if self.panel:
+                    self.panel.rebind(self.config)
+                raise
             self.config = config
         return config
 
@@ -375,7 +403,7 @@ class Manager:
     def busy_reason(self, names):
         # Inspect actual rendering services too: a remote web backend may own the queue.
         checks = []
-        if "backend" in names and self._owned("backend"):
+        if any(name in names for name in ("llama", "comfy", "backend")) and self._owned("backend"):
             checks.append(("backend", "/api/jobs?limit=200", lambda data: any(
                 job["status"] in ("queued", "running") for job in data)))
         if any(name in names for name in ("llama", "comfy", "backend")) and self._owned("comfy"):
@@ -391,13 +419,16 @@ class Manager:
                     return f"Waiting: cannot confirm {LABELS[name]} is idle ({e}). Check its logs, or cancel this action."
         return None
 
-    def action(self, action, target):
+    def action(self, action, target, mode=None):
         if action not in ("start", "stop", "restart") or target not in (*NAMES, "selected"):
             raise UserError("Choose a service and Start, Stop or Restart.")
+        if mode is not None and mode not in ("all", "render", "web"):
+            raise UserError("Choose Everything, Rendering only or Web only.")
         with self.lock:
             if self.operation["active"]:
                 raise UserError("Another action is in progress. Wait or cancel it first.")
-            names = tuple(self.names()) if target == "selected" else (target,)
+            selected = NAMES if mode == "all" else NAMES[:2] if mode == "render" else NAMES[2:] if mode == "web" else self.names()
+            names = tuple(selected) if target == "selected" else (target,)
             self.cancel.clear()
             self.operation = {"active": True, "message": "Preparing to " + action + "...", "error": None}
             self.thread = threading.Thread(target=self._perform, args=(action, names), daemon=True)
@@ -406,6 +437,9 @@ class Manager:
     def _perform(self, action, names):
         try:
             if action != "start":
+                for name in names:
+                    if not self._owned(name) and listening(self.host(name, running=False), PORTS[name]):
+                        raise UserError(f"{LABELS[name]} is running outside this manager; it cannot safely be stopped here.")
                 while reason := self.busy_reason(names):
                     with self.lock:
                         self.operation["message"] = reason
@@ -440,7 +474,8 @@ class Manager:
                             self.operation["message"] = f"Starting {LABELS[name]}..."
                         self.start_service(name)
             with self.lock:
-                self.operation["message"] = "Done. Services may still be loading; watch their status below."
+                self.operation["message"] = ("Stopped selected services." if action == "stop" else
+                                             "Started services. They may still be loading; watch their status below.")
         except (OSError, UserError, subprocess.SubprocessError) as e:
             log.exception("Service action failed")
             with self.lock:
@@ -461,6 +496,9 @@ class Manager:
                 managed = self._owned(name)
                 host = self.host(name) if managed else self.host(name, running=False)
                 services.append({"id": name, "label": LABELS[name], "port": PORTS[name], "host": host,
+                                 "listen_host": (self.records[name]["config"] if managed else self.config).get(
+                                     "render_host" if name in NAMES[:2] else "ui_host", "127.0.0.1")
+                                     if name != "backend" else "127.0.0.1",
                                  "managed": managed, "state": "starting" if managed else "stopped",
                                  "changed": managed and any(
                                      self.records[name]["config"].get(key) != self.config[key]
@@ -485,14 +523,11 @@ class Manager:
                 service["state"] = "external"
             elif service["previous"]:
                 service["state"] = "exited"
-        try:
-            addresses = sorted({entry[4][0] for entry in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-                                if not entry[4][0].startswith("127.")})
-        except socket.gaierror:
-            addresses = []
+        addresses = local_addresses()
         models = sorted(p.name for p in (self.root / "backend" / "models").glob("*.gguf"))
         return {"config": configs, "services": services, "operation": operation, "addresses": addresses,
-                "models": models, "root": str(self.root)}
+                "models": models, "root": str(self.root),
+                "panel_urls": self.panel.urls(addresses) if self.panel else []}
 
     def tail(self, name):
         if name not in NAMES:
@@ -512,11 +547,73 @@ class Manager:
 class ControlServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, manager: Manager, port=0):
+    def __init__(self, manager: Manager, port=0, *, host="127.0.0.1", primary=None):
         self.manager = manager
-        self.token = secrets.token_urlsafe(32)
-        super().__init__(("127.0.0.1", port), Handler)
-        self.origin = f"http://127.0.0.1:{self.server_port}"
+        self.primary = primary or self
+        self.token = primary.token if primary else secrets.token_urlsafe(32)
+        self.listeners: dict[str, ControlServer] = {}
+        self.network_port = 0
+        super().__init__((host, port), Handler)
+        self.origin = f"http://{host}:{self.server_port}"
+        if primary is None:
+            try:
+                self.rebind(manager.config)
+            except (OSError, UserError):
+                super().server_close()
+                raise
+            manager.panel = self
+
+    @staticmethod
+    def hosts(config):
+        hosts = ({config["render_host"]} if config["mode"] == "render" else
+                 {config["ui_host"]} if config["mode"] == "web" else
+                 {config["render_host"], config["ui_host"]})
+        return {"0.0.0.0"} if "0.0.0.0" in hosts else hosts - {"127.0.0.1"}
+
+    def _close_listeners(self):
+        for server in self.listeners.values():
+            server.shutdown()
+            server.server_close()
+        self.listeners.clear()
+
+    def _listen(self, hosts):
+        for host in sorted(hosts):
+            server = ControlServer(self.manager, self.network_port, host=host, primary=self)
+            self.network_port = server.server_port
+            self.listeners[host] = server
+            threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
+
+    def rebind(self, config):
+        hosts = self.hosts(config)
+        previous = set(self.listeners)
+        if hosts == previous:
+            return
+        self._close_listeners()
+        try:
+            self._listen(hosts)
+        except OSError as error:
+            self._close_listeners()
+            try:
+                self._listen(previous)
+            except OSError as restore_error:
+                log.exception("Could not restore control panel listeners")
+                raise UserError(f"Could not change panel interfaces ({error}) or restore them ({restore_error}). "
+                                "The panel is still accessible using its local launcher URL.") from restore_error
+            raise UserError(f"Could not listen on the selected interface: {error}. Settings were not saved.") from error
+
+    def urls(self, addresses):
+        urls = [self.origin + "/#" + self.token]
+        for host in sorted(self.listeners):
+            for address in addresses if host == "0.0.0.0" else [host]:
+                urls.append(f"http://{address}:{self.network_port}/#{self.token}")
+        return urls
+
+    def server_close(self):
+        if self.primary is self:
+            self._close_listeners()
+            if self.manager.panel is self:
+                self.manager.panel = None
+        super().server_close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -538,18 +635,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def authorized(self):
-        # Exact Host and Origin checks block DNS rebinding and cross-site local process control.
-        if self.headers.get("Host") != urlsplit(self.server.origin).netloc:
+        # Match the actual local socket address, not arbitrary DNS names, to block rebinding.
+        if not self.valid_host():
             return False
         origin = self.headers.get("Origin")
-        if origin is not None and origin != self.server.origin:
+        if origin is not None and origin != f"http://{self.headers['Host']}":
             return False
-        return hmac.compare_digest(self.headers.get("X-Launcher-Token", ""), self.server.token)
+        return hmac.compare_digest(self.headers.get("X-Launcher-Token", "").encode(), self.server.token.encode())
+
+    def valid_host(self):
+        host, port = self.connection.getsockname()[:2]
+        return self.headers.get("Host") == f"{host}:{port}"
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if self.headers.get("Host") != urlsplit(self.server.origin).netloc:
-            self.reply(403, {"error": "Open the launcher using its local URL."})
+        if not self.valid_host():
+            self.reply(403, {"error": "Open the panel using an IP address from its connection links."})
             return
         assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css")}
@@ -587,7 +688,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/config":
                 self.reply(200, self.server.manager.save_config(body))
             elif self.path == "/api/action":
-                self.server.manager.action(body.get("action"), body.get("target"))
+                self.server.manager.action(body.get("action"), body.get("target"), body.get("mode"))
                 self.reply(202, {"ok": True})
             elif self.path == "/api/cancel":
                 self.server.manager.cancel.set()
@@ -601,20 +702,69 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(500, {"error": str(e)})
 
 
+def controller_request(url, path, body=None):
+    endpoint = urlsplit(url)
+    connection = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=10)
+    try:
+        connection.request("POST" if body is not None else "GET", path,
+                           body=json.dumps(body) if body is not None else None,
+                           headers={"X-Launcher-Token": endpoint.fragment, "Content-Type": "application/json"})
+        response = connection.getresponse()
+        result = json.loads(response.read())
+        if response.status >= 400:
+            raise UserError(result.get("error", f"Controller returned HTTP {response.status}"))
+        return result
+    finally:
+        connection.close()
+
+
+def wait_for_action(status, cancel):
+    previous = None
+    try:
+        while True:
+            operation = status()
+            if operation["message"] != previous:
+                print(operation["message"], flush=True)
+                previous = operation["message"]
+            if not operation["active"]:
+                if operation["error"]:
+                    raise UserError(operation["error"])
+                return
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        cancel()
+        print("Canceling pending action. Work already running will not be interrupted.", flush=True)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Open Imagine Studio's local service control panel. "
+    parser = argparse.ArgumentParser(description="Open Imagine Studio's service control panel. "
                                      "Choose services and network access in the browser; no command flags needed.")
-    parser.add_argument("--no-browser", action="store_true", help="Print the local panel URL without opening a browser.")
-    parser.add_argument("--mode", "-Mode", choices=("all", "render", "web"), help="Select an initial run mode.")
+    parser.add_argument("--no-browser", action="store_true", help="Print panel URLs without opening a browser.")
+    parser.add_argument("--mode", "-Mode", choices=("all", "render", "web"),
+                        help="Select a run mode, or scope a terminal action to that group.")
     parser.add_argument("--render-host", "-RenderHost", help="Initial rendering listen address (or choose it in the panel).")
     parser.add_argument("--listen-all", "-ListenAll", action="store_true", help="Initially allow network access to the website.")
     parser.add_argument("--model", "-Model", help="Initial GGUF filename.")
-    parser.add_argument("--action", choices=("stop", "restart"), help="Open the panel; services still require a button click.")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--action", choices=("start", "stop", "restart", "cancel"),
+                         help="Perform an action directly from the terminal, without opening the browser.")
+    for action in ("start", "stop", "restart", "cancel"):
+        actions.add_argument("--" + action, "-" + action.capitalize(), dest="action", action="store_const", const=action,
+                             help="Cancel the pending action without interrupting running work." if action == "cancel" else
+                             f"{action.capitalize()} services directly; Stop/Restart wait for active work.")
+    parser.add_argument("--target", choices=(*NAMES, "selected"), default="selected", help="One service, or the selected mode's group.")
     args = parser.parse_args()
     manager = Manager()
     manager.state_dir.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=manager.state_dir / "controller.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
+    config = dict(manager.config)
+    for key in ("mode", "render_host", "model"):
+        if (value := getattr(args, key)) is not None:
+            config[key] = value
+    if args.listen_all:
+        config["ui_host"] = "0.0.0.0"
+    config = valid_config(config)
     # A filesystem lock is held for the lifetime of the controller, including across simultaneous launches.
     with (manager.state_dir / "controller.lock").open("a+b") as lockfile:
         try:
@@ -634,44 +784,39 @@ def main():
             if not owned(info.get("identity")):
                 raise UserError("The launcher is already starting. Please try again in a moment.")
             url = info["url"]
-            config = dict(manager.config)
-            for key in ("mode", "render_host", "model"):
-                if (value := getattr(args, key)) is not None:
-                    config[key] = value
-            if args.listen_all:
-                config["ui_host"] = "0.0.0.0"
-            if config != manager.config:
-                endpoint = urlsplit(url)
-                connection = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=5)
-                try:
-                    connection.request("POST", "/api/config", body=json.dumps(valid_config(config)),
-                                       headers={"X-Launcher-Token": endpoint.fragment, "Content-Type": "application/json"})
-                    response = connection.getresponse()
-                    result = json.loads(response.read())
-                    if response.status != 200:
-                        raise UserError(result.get("error", "Could not update the running launcher."))
-                finally:
-                    connection.close()
+            if args.action not in ("stop", "cancel") and config != manager.config:
+                controller_request(url, "/api/config", config)
             if args.action:
-                url = url.replace("/#", f"/?intent={args.action}#")
+                if args.action == "cancel":
+                    controller_request(url, "/api/cancel", {})
+                    print("Pending action cancellation requested.", flush=True)
+                else:
+                    controller_request(url, "/api/action", {"action": args.action, "target": args.target, "mode": args.mode})
+                    wait_for_action(lambda: controller_request(url, "/api/status")["operation"],
+                                    lambda: controller_request(url, "/api/cancel", {}))
+                return
             print(f"Imagine Studio control panel: {url}", flush=True)
+            for remote_url in controller_request(url, "/api/status")["panel_urls"][1:]:
+                print(f"Network control panel: {remote_url}", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)
             return
-        config = dict(manager.config)
-        for key in ("mode", "render_host", "model"):
-            if (value := getattr(args, key)) is not None:
-                config[key] = value
-        if args.listen_all:
-            config["ui_host"] = "0.0.0.0"
-        if config != manager.config:
+        if args.action not in ("stop", "cancel") and config != manager.config:
             manager.save_config(config)
+        if args.action:
+            if args.action == "cancel":
+                raise UserError("No controller is running with a pending action to cancel.")
+            manager.action(args.action, args.target, args.mode)
+            wait_for_action(lambda: dict(manager.operation), manager.cancel.set)
+            if manager.thread:
+                manager.thread.join()
+            return
         server = ControlServer(manager)
         url = server.origin + "/#" + server.token
         write_json(manager.state_dir / "control.json", {"identity": identity(os.getpid()), "url": url})
-        if args.action:
-            url = url.replace("/#", f"/?intent={args.action}#")
         print(f"Imagine Studio control panel: {url}", flush=True)
+        for remote_url in server.urls(manager.status()["addresses"])[1:]:
+            print(f"Network control panel: {remote_url}", flush=True)
         print("Closing this controller leaves managed services running. Reopen the launcher to manage them.", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
@@ -690,6 +835,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, UserError) as error:
+    except (OSError, ValueError, UserError, http.client.HTTPException) as error:
         print(f"Launcher: {error}", file=sys.stderr)
         sys.exit(1)

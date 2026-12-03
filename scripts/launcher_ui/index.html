@@ -16,7 +16,7 @@
     </header>
     <div id="connection-error" class="error" role="alert" hidden></div>
     <section class="panel">
-      <div class="section-head"><h2>Run on this computer</h2><span class="badge">Local control panel</span></div>
+      <div class="section-head"><h2>Run on this computer</h2><span class="badge">Service control panel</span></div>
       <form id="settings">
         <fieldset id="settings-fields" disabled>
           <label>What would you like to run?
@@ -53,7 +53,7 @@
               </label>
             </div>
           </div>
-          <p id="network-warning" class="warning" hidden>Network access has no sign-in protection. Only allow it on a trusted LAN or VPN, and restrict ports with your firewall. This management panel always stays on this computer.</p>
+          <p id="network-warning" class="warning" hidden>Use only a trusted LAN or encrypted VPN and restrict ports with your firewall. Rendering services and the website have no sign-in protection. The control panel follows the selected interfaces immediately on Save; its links contain a token that grants service-management access. Panel traffic uses unencrypted HTTP. Do not expose it publicly.</p>
           <label>Prompt-enhancement model
             <input id="model" list="models" placeholder="Choose a GGUF filename" autocomplete="off" required>
             <datalist id="models"></datalist>
@@ -79,6 +79,9 @@
       <h2>Connect from another computer</h2>
       <p class="hint">On the web computer, open Studio → Settings → Rendering servers and enter the rendering computer's URLs below. These are destinations, not listen addresses.</p>
       <div id="addresses"></div>
+      <h3>Control panel links</h3>
+      <p class="hint">Open a network link on another device to manage these services. Links contain an access token; share only with trusted users. The local link remains available on this computer.</p>
+      <div id="panel-addresses"></div>
       <p id="address-help" class="hint"></p>
     </section>
     <section id="log-panel" class="panel" hidden>

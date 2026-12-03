@@ -2,7 +2,6 @@
 
 const $ = (id) => document.getElementById(id)
 const token = location.hash.slice(1) || sessionStorage.getItem('launcher-token') || ''
-const intent = new URLSearchParams(location.search).get('intent')
 sessionStorage.setItem('launcher-token', token)
 history.replaceState(null, '', '/')
 let current = null
@@ -78,7 +77,8 @@ function renderServices(data) {
     const card = element('article', undefined, 'card')
     const head = element('div', undefined, 'section-head')
     head.append(element('h3', service.label), element('span', stateLabels[service.state], 'badge ' + service.state))
-    card.append(head, element('p', `http://${service.host}:${service.port}`, 'url'))
+    const host = service.listen_host === '0.0.0.0' ? location.hostname : service.listen_host
+    card.append(head, element('p', `http://${host}:${service.port}`, 'url'))
     if (service.changed) card.append(element('p', 'Settings changed — restart to apply', 'hint changed'))
     if (service.state === 'external') card.append(element('p', 'This service was started outside the manager. Stop it in its original terminal once, then start it here. We will not stop an unknown process.', 'hint'))
     if (service.state === 'exited') card.append(element('p', `Service exited${service.exit_code !== null ? ` (code ${service.exit_code})` : ''}. Open Logs to see why.`, 'hint changed'))
@@ -121,6 +121,16 @@ function renderAddresses(data) {
     fragment.append(row)
   }
   $('addresses').replaceChildren(fragment)
+  const links = (data.panel_urls || []).map((url, index) => {
+    const link = element('a', `${index === 0 ? 'Local' : 'Network'}: ${new URL(url).origin}`, 'url')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    const row = element('p')
+    row.append(link)
+    return row
+  })
+  $('panel-addresses').replaceChildren(...links)
   $('address-help').textContent = host === '127.0.0.1'
     ? 'Rendering access is set to “This computer only”. Choose “Other computers on my network” and restart rendering services to connect remotely.'
     : 'Use the IP on your trusted LAN or VPN. These are saved settings: services must be started/restarted before the URLs work. If no IP is listed, use this computer’s LAN/VPN address.'
@@ -130,16 +140,19 @@ function render(data) {
   current = data
   if (!dirty) fillForm(data.config)
   $('settings-fields').disabled = data.operation.active
-  $('action-state').textContent = intent && !data.operation.active && data.operation.message.startsWith('Choose')
-    ? `Click ${intent === 'stop' ? 'Stop' : 'Restart'} selected group below when ready. Active work will finish first.`
-    : data.operation.message
+  $('action-state').textContent = data.operation.message
   $('cancel').hidden = !data.operation.active
   showError('operation-error', data.operation.error)
   renderServices(data)
   for (const button of document.querySelectorAll('.group-actions [data-action]')) button.disabled = data.operation.active || dirty
   $('root').textContent = data.root
   const website = data.services.find((service) => service.id === 'frontend')
-  $('open-studio').href = `http://${website.host}:${website.port}`
+  const remote = !['127.0.0.1', 'localhost'].includes(location.hostname)
+  const localWebsite = website.listen_host === '127.0.0.1'
+  $('open-studio').setAttribute('aria-disabled', String(remote && localWebsite))
+  $('open-studio').title = remote && localWebsite ? 'Allow network access to the Studio website and restart it first.' : ''
+  if (remote && localWebsite) $('open-studio').removeAttribute('href')
+  else $('open-studio').href = `http://${website.listen_host === '0.0.0.0' ? location.hostname : website.listen_host}:${website.port}`
   const options = data.models.map((model) => {
     const option = document.createElement('option')
     option.value = model
@@ -189,7 +202,7 @@ $('settings').addEventListener('submit', async (event) => {
     const config = await api('config', formConfig())
     dirty = false
     fillForm(config)
-    $('save-result').textContent = 'Saved. Restart running services to apply changes.'
+    $('save-result').textContent = 'Saved. Panel access updated; restart services to apply their changes.'
     showError('connection-error', null)
     await refresh()
   } catch (error) {

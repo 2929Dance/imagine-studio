@@ -130,7 +130,7 @@ Both profiles use the MotionTie INT8 checkpoint for H3 images and videos. The se
 
 ## Run
 
-**Windows:** double-click `start.bat`. **Linux:** open `Imagine Studio.desktop` (your file manager may first ask you to allow launching/trust this file), or run `./start.sh`. Both open the same local browser control panel. The panel uses Python's standard library: no Electron, extra GUI packages, Node.js or running Studio API are needed just to manage rendering services. On Windows the entry point uses the Python available through `uv`; on Linux the panel needs Python 3.10+.
+**Windows:** double-click `start.bat`. **Linux:** open `Imagine Studio.desktop` (your file manager may first ask you to allow launching/trust this file), or run `./start.sh`. Both open the same browser control panel. The panel uses Python's standard library: no Electron, extra GUI packages, Node.js or running Studio API are needed just to manage rendering services. On Windows the entry point uses the Python available through `uv`; on Linux the panel needs Python 3.10+.
 
 1. Choose **Everything**, **Rendering only**, or **Web only**.
 2. Choose **This computer only** or **Other computers on my network**, separately for rendering services and the website. A specific IPv4 interface is also available.
@@ -141,7 +141,21 @@ Settings are remembered on this computer in `engines/launcher/settings.json`. Sa
 
 Closing the browser tab or the controller leaves services running. Open the launcher again to reconnect; only one controller runs per checkout, and process ownership survives a controller restart. It tracks process creation identities, not just PIDs or port numbers. It never stops a process it did not start. Stop/Restart wait for the Studio API's queued/running jobs, ComfyUI's queue and llama.cpp's active slots where applicable; **Cancel pending action** cancels the wait. If a running service cannot be queried, it is not assumed idle: the action waits and explains why. A partial failed/canceled action leaves services already started or stopped as they are.
 
-`stop.bat` and `restart.bat` open the panel with guidance; use its controls to stop or restart services. Setup scripts install/update dependencies separately and are not run automatically by the launcher.
+Services can also be managed directly from a terminal, without opening a browser:
+
+```powershell
+# Windows
+.\stop.bat -Mode render
+.\restart.bat -Target comfy
+```
+
+```bash
+# Linux
+./start.sh --stop --mode render
+./start.sh --restart --target comfy
+```
+
+`--start`, `--stop` and `--restart` perform the action and print progress. Use `--mode all|render|web` for a group or `--target llama|comfy|backend|frontend` for one service. Without either, the saved run mode is used. Stop/Restart wait for active and queued work; Ctrl+C cancels the pending action, or use `./start.sh --cancel` (`scripts\start.ps1 -Cancel` on Windows). Terminal actions work with or without an open control panel and report errors with a nonzero exit code. A scoped Stop does not change the saved run mode. Setup scripts install/update dependencies separately and are not run automatically by the launcher.
 
 | Service | Port |
 | --- | --- |
@@ -150,7 +164,7 @@ Closing the browser tab or the controller leaves services running. Open the laun
 | Backend | 8000 |
 | Frontend (dev) | 5173 |
 
-The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with Windows and Linux entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the small command-line interface, and `--no-browser` prints the local management URL for a manually opened browser. The URL includes a local access token; do not share it.
+The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with Windows and Linux entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the command-line interface, and `--no-browser` prints panel URLs without opening a browser. Panel links contain an access token; share them only with trusted users who may manage services.
 
 The Windows `start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
 
@@ -162,11 +176,13 @@ On the web computer, run `scripts/setup-backends.sh --web-only` (Linux) or `scri
 
 Web-only mode sets `IMAGINE_WEB_ONLY=true`: model downloads and their Settings panel are disabled, and missing model downloads do not trigger the setup redirect. Install models on the rendering computer. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`). Output media transfers over ComfyUI's API. The web/API computer stores media, job history and metadata in `backend/data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its own output files.
 
-Rendering URLs saved in Studio Settings apply without restarting the API, while generation/prompt preparation are idle. They persist in `backend/data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and override `IMAGINE_COMFY_URL` / `IMAGINE_LLM_URL`. Remove that file while the API is stopped to return to environment defaults. These URLs select connection destinations; the launcher controls local listening addresses and processes. The local panel does not remotely start or stop services on another computer.
+Rendering URLs saved in Studio Settings apply without restarting the API, while generation/prompt preparation are idle. They persist in `backend/data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and override `IMAGINE_COMFY_URL` / `IMAGINE_LLM_URL`. Remove that file while the API is stopped to return to environment defaults. These URLs select connection destinations; the launcher manages processes on the computer where it runs. To manage that computer remotely, open one of its control panel network links.
 
-To browse Studio from another device, allow network access for the **Studio website**, save, restart the frontend and open `http://<web-computer-IP>:5173`. This is independent of rendering access. An existing `.listen` file supplies the initial website-access default only until launcher settings are saved. The management panel itself always binds to `127.0.0.1` on a dynamically assigned port, with token and same-origin checks, and cannot be shared over the LAN.
+To browse Studio from another device, allow network access for the **Studio website**, save, restart the frontend and open `http://<web-computer-IP>:5173`. This is independent of rendering access. An existing `.listen` file supplies the initial website-access default only until launcher settings are saved.
 
-The generation services and Studio website have no sign-in protection: expose them only on a trusted LAN/VPN, restrict ports with your firewall, and never forward them directly to the internet.
+The control panel follows the rendering interface in **Rendering only** mode, the website interface in **Web only** mode, and both in **Everything** mode. `0.0.0.0` allows all IPv4 interfaces; specific addresses expose only those interfaces. Saving updates panel access immediately, without restarting services. A separate local loopback link remains available so the launcher and terminal controls can reconnect. The panel lists token-bearing **Control panel links** using its dynamically assigned network port. Remote requests require that token and matching IP-based Host/Origin checks; use the provided IP links rather than custom hostnames.
+
+The generation services and Studio website have no sign-in protection. The control panel requires its token but uses unencrypted HTTP. Use only a trusted LAN or encrypted VPN, restrict ports with your firewall, and never forward the panel or services directly to the internet.
 Prompt copying also works over HTTP where the browser supports selection-based copying; if it is blocked, select and copy the prompt manually.
 
 ## Configuration

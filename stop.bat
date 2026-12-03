@@ -1,3 +1,3 @@
 @echo off
-rem Open the control panel to stop services safely.
-call "%~dp0start.bat" -Stop %*
+rem Stop managed services directly, waiting for active work.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" -Stop -NoBrowser %*

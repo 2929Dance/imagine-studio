@@ -133,10 +133,10 @@ class ControllerTest(unittest.TestCase):
         self.assertFalse(launcher.identity(children[0]))
 
     def test_busy_render_and_prompt_prefetch_delay_stop_and_can_cancel(self):
-        self.perform("start", "comfy")
-        self.perform("start", "llama")
-        self.ready(("llama", "comfy"))
-        for name in ("comfy", "llama"):
+        for name in ("comfy", "llama", "backend"):
+            self.perform("start", name)
+        self.ready(("llama", "comfy", "backend"))
+        for name in ("comfy", "llama", "backend"):
             with self.subTest(busy=name):
                 (self.root / "work.json").write_text(json.dumps({name: True}))
                 self.manager.action("stop", "comfy")
@@ -178,16 +178,22 @@ class ControllerTest(unittest.TestCase):
             self.manager.action("start", "frontend")
             self.wait_for(lambda: not self.manager.operation["active"])
             self.assertIn("outside this manager", self.manager.operation["error"])
-            self.perform("stop", "frontend")
+            self.manager.action("stop", "frontend")
+            self.wait_for(lambda: not self.manager.operation["active"])
+            self.assertIn("outside this manager", self.manager.operation["error"])
             self.assertTrue(launcher.listening("127.0.0.1", self.ports["frontend"]))
         self.perform("start", "frontend")
         self.ready(("frontend",))
         actual = dict(self.manager.records["frontend"]["identity"])
-        self.manager.records["frontend"]["identity"]["start"] = "stale"
-        self.assertFalse(self.manager._owned("frontend"))
-        self.perform("stop", "frontend")
-        self.assertTrue(launcher.owned(actual))
-        self.manager.records["frontend"]["identity"] = actual
+        try:
+            self.manager.records["frontend"]["identity"]["start"] = "stale"
+            self.assertFalse(self.manager._owned("frontend"))
+            self.manager.action("stop", "frontend")
+            self.wait_for(lambda: not self.manager.operation["active"])
+            self.assertIn("outside this manager", self.manager.operation["error"])
+            self.assertTrue(launcher.owned(actual))
+        finally:
+            self.manager.records["frontend"]["identity"] = actual
 
     def test_unresponsive_managed_service_is_not_assumed_idle(self):
         self.perform("start", "llama")
@@ -263,11 +269,11 @@ class ControllerTest(unittest.TestCase):
             self.wait_for(info_path.exists, "isolated control panel to start")
             before = json.loads(info_path.read_text())
             repeated = subprocess.run(
-                command + ["--mode", "render", "--render-host", "0.0.0.0", "--action", "restart"],
+                command + ["--mode", "render", "--render-host", "0.0.0.0"],
                 capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
-            self.assertIn("?intent=restart#", repeated.stdout)
+            self.assertIn("Imagine Studio control panel:", repeated.stdout)
             self.assertEqual(json.loads(info_path.read_text()), before)
             self.assertEqual(self.make_manager().config["mode"], "render")
             self.assertEqual(self.make_manager().config["render_host"], "0.0.0.0")
@@ -275,6 +281,150 @@ class ControllerTest(unittest.TestCase):
         finally:
             process.terminate()
             process.communicate(timeout=10)
+
+    def test_panel_interface_selection_by_run_mode(self):
+        config = {**self.manager.config, "render_host": "127.0.0.2", "ui_host": "127.0.0.3"}
+        self.assertEqual(launcher.ControlServer.hosts({**config, "mode": "render"}), {"127.0.0.2"})
+        self.assertEqual(launcher.ControlServer.hosts({**config, "mode": "web"}), {"127.0.0.3"})
+        self.assertEqual(launcher.ControlServer.hosts({**config, "mode": "all"}), {"127.0.0.2", "127.0.0.3"})
+        self.assertEqual(launcher.ControlServer.hosts({**config, "ui_host": "0.0.0.0"}), {"0.0.0.0"})
+        self.assertEqual(launcher.ControlServer.hosts(self.manager.config), set())
+
+    def test_panel_network_authentication_and_live_interface_changes(self):
+        self.server = launcher.ControlServer(self.manager)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        config = {**self.manager.config, "mode": "render", "render_host": "127.0.0.2"}
+        self.manager.save_config(config)
+        self.assertEqual(set(self.server.listeners), {"127.0.0.2"})
+        port = self.server.network_port
+        url = f"http://127.0.0.2:{port}/#{self.server.token}"
+        self.assertIn(url, self.manager.status()["panel_urls"])
+        self.assertEqual(launcher.controller_request(url, "/api/status")["config"], config)
+        for headers in ({"X-Launcher-Token": ""}, {"Origin": "http://evil.example"}, {"Host": f"evil.example:{port}"}):
+            connection = http.client.HTTPConnection("127.0.0.2", port, timeout=5)
+            default = {"X-Launcher-Token": self.server.token, "Origin": f"http://127.0.0.2:{port}"}
+            connection.request("GET", "/api/status", headers={**default, **headers})
+            response = connection.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+            connection.close()
+        wildcard = {**config, "render_host": "0.0.0.0"}
+        self.assertEqual(launcher.controller_request(url, "/api/config", wildcard), wildcard)
+        self.assertEqual(set(self.server.listeners), {"0.0.0.0"})
+        self.assertEqual(self.server.network_port, port)
+        self.assertEqual(launcher.controller_request(url, "/api/status")["config"], wildcard)
+        local = {**config, "render_host": "127.0.0.1"}
+        self.assertEqual(launcher.controller_request(url, "/api/config", local), local)
+        self.assertEqual(self.server.listeners, {})
+        self.assertFalse(launcher.listening("127.0.0.2", port))
+        self.assertEqual(launcher.controller_request(self.server.origin + "/#" + self.server.token, "/api/status")["config"], local)
+
+    def test_panel_bind_and_persistence_failures_restore_existing_interfaces(self):
+        self.server = launcher.ControlServer(self.manager)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        previous = {**self.manager.config, "mode": "render", "render_host": "127.0.0.2"}
+        self.manager.save_config(previous)
+        port = self.server.network_port
+        with self.assertRaises(launcher.UserError):
+            self.manager.save_config({**previous, "render_host": "192.0.2.123"})
+        self.assertEqual(self.manager.config, previous)
+        self.assertEqual(self.make_manager().config, previous)
+        self.assertTrue(launcher.listening("127.0.0.2", port))
+        with patch.object(launcher, "write_json", side_effect=PermissionError("read-only")):
+            with self.assertRaises(PermissionError):
+                self.manager.save_config({**previous, "render_host": "0.0.0.0"})
+        self.assertEqual(self.manager.config, previous)
+        self.assertEqual(set(self.server.listeners), {"127.0.0.2"})
+        self.assertTrue(launcher.listening("127.0.0.2", port))
+
+    def cli_driver(self):
+        import shutil
+        scripts = self.root / "scripts"
+        scripts.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "scripts" / "launcher.py", scripts / "launcher.py")
+        driver = self.root / "driver.py"
+        driver.write_text(
+            "import importlib.util, os, sys\n"
+            "from pathlib import Path\n"
+            "root = Path(__file__).parent\n"
+            "spec = importlib.util.spec_from_file_location('launcher', root / 'scripts' / 'launcher.py')\n"
+            "app = importlib.util.module_from_spec(spec); spec.loader.exec_module(app)\n"
+            f"app.PORTS.update({self.ports!r})\n"
+            "def command(self, name):\n"
+            "    return ([sys.executable, '-u', str(root / 'service.py'), str(root), name, "
+            "str(app.PORTS[name]), self.config['model']], root, os.environ.copy())\n"
+            "app.Manager.command = command\n"
+            "def no_browser(*args): raise RuntimeError('terminal actions must not open a browser')\n"
+            "app.webbrowser.open = no_browser\n"
+            "try: app.main()\n"
+            "except app.UserError as error: print(str(error), file=sys.stderr); sys.exit(1)\n"
+        )
+        return [sys.executable, str(driver)]
+
+    def test_terminal_actions_work_without_a_running_controller_and_scope_groups(self):
+        command = self.cli_driver()
+        try:
+            for mode in ("render", "web"):
+                result = subprocess.run(command + ["--start", "--mode", mode], capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.manager = self.make_manager()
+            self.ready(launcher.NAMES)
+            for action, mode, alive in (("--restart", "render", launcher.NAMES),
+                                        ("--stop", "render", ("backend", "frontend")),
+                                        ("--stop", "web", ())):
+                before = {name: record["identity"] for name, record in self.manager.records.items()}
+                result = subprocess.run(command + [action, "--mode", mode], capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.manager = self.make_manager()
+                self.assertEqual({name for name in launcher.NAMES if self.manager._owned(name)}, set(alive))
+                if mode == "render":
+                    self.assertTrue(all(launcher.owned(before[name]) for name in ("backend", "frontend")))
+            self.assertEqual(self.manager.config["mode"], "render")  # restart saved its mode; scoped stops do not change it
+        finally:
+            self.manager = self.make_manager()
+
+    def test_terminal_stop_reports_unmanaged_service_without_claiming_success(self):
+        command = self.cli_driver()
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", self.ports["frontend"]))
+            sock.listen()
+            result = subprocess.run(command + ["--stop", "--target", "frontend"],
+                                    capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cannot safely be stopped", result.stderr)
+            self.assertNotIn("Stopped selected services.", result.stdout)
+            self.assertTrue(launcher.listening("127.0.0.1", self.ports["frontend"]))
+
+    def test_terminal_stop_uses_running_controller_and_waits_for_work(self):
+        command = self.cli_driver()
+        controller = subprocess.Popen(command + ["--no-browser"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        stopping = None
+        try:
+            path = self.root / "engines" / "launcher" / "control.json"
+            self.wait_for(path.exists)
+            url = json.loads(path.read_text())["url"]
+            result = subprocess.run(command + ["--start", "--mode", "render"], capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.manager = self.make_manager()
+            self.ready(("comfy", "llama"))
+            (self.root / "work.json").write_text('{"comfy": true}')
+            stopping = subprocess.Popen(command + ["--stop"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.wait_for(lambda: launcher.controller_request(url, "/api/status")["operation"]["message"].startswith("Waiting for"))
+            self.assertIsNone(stopping.poll())
+            (self.root / "work.json").write_text("{}")
+            out, err = stopping.communicate(timeout=15)
+            self.assertEqual(stopping.returncode, 0, err)
+            self.assertIn("Stopped selected services.", out)
+            self.manager = self.make_manager()
+            self.assertFalse(any(self.manager._owned(name) for name in launcher.NAMES))
+            self.assertIsNone(controller.poll())
+        finally:
+            if stopping and stopping.poll() is None:
+                stopping.terminate()
+                stopping.communicate(timeout=10)
+            controller.terminate()
+            controller.communicate(timeout=10)
+            self.manager = self.make_manager()
 
     @unittest.skipIf(os.name == "nt", "nvm lookup is used by Linux desktop launches")
     def test_desktop_finds_nvm_major_version_and_clears_inherited_network_access(self):

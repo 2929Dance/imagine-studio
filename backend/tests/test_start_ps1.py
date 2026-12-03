@@ -11,6 +11,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(os.name == "nt", "requires Windows PowerShell")
 class LauncherEntryTest(unittest.TestCase):
+    def test_batch_terminal_actions_run_in_foreground_and_preserve_exit_code(self):
+        with tempfile.TemporaryDirectory(prefix="studio entry ") as tmp:
+            root = Path(tmp)
+            shutil.copyfile(ROOT / "start.bat", root / "start.bat")
+            (root / "powershell.cmd").write_text("@echo off\necho %*\nexit /b 7\n")
+            for action in ("-Stop", "-Restart", "-Cancel", "-NoBrowser"):
+                with self.subTest(action=action):
+                    result = subprocess.run(
+                        ["cmd", "/d", "/c", str(root / "start.bat"), "-Mode", "render", action],
+                        cwd=root, capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+                    self.assertIn("-Mode render " + action, result.stdout)
+                    self.assertNotIn("-WindowStyle Hidden", result.stdout)
+
     def test_render_batch_preserves_network_default_and_forwards_options(self):
         with tempfile.TemporaryDirectory(prefix="render launcher ") as tmp:
             root = Path(tmp)
@@ -44,7 +59,7 @@ function uv {
             self.assertEqual(json.loads(result.stdout), [
                 "run", "--no-project", "--offline", "python", str(root / "scripts" / "launcher.py"),
                 "--mode", "render", "--render-host", "0.0.0.0", "--model", "a model.gguf",
-                "--no-browser", "--action", "restart",
+                "--no-browser", "--restart",
             ])
 
     def test_rendering_shortcut_defaults_allow_explicit_host_override(self):

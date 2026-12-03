@@ -20,6 +20,7 @@ button, .button { display: inline-flex; align-items: center; justify-content: ce
 .secondary { background: #242b3c; color: #e2e8ff; border-color: #414b65; }
 button:hover, .button:hover { filter: brightness(1.12); }
 button:disabled, fieldset:disabled { opacity: .5; cursor: not-allowed; }
+a[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 :focus-visible { outline: 2px solid #c2cbff; outline-offset: 3px; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .group-actions { margin: 18px 0; }
