@@ -4,7 +4,7 @@ import json
 import os
 import struct
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -192,7 +192,7 @@ def test_reel_batches_exclude_seen_and_preserve_filters(ctx):
     db = c.app.state.deps.db
     for i in range(26):
         asset = AssetMeta(
-            id=f"video-{i}", kind="video", created_at=datetime.now(timezone.utc), job_id="job",
+            id=f"video-{i}", kind="video", created_at=datetime.now(timezone.utc) - timedelta(days=i * 100), job_id="job",
             user_prompt="", enhanced_prompt="", enhance_enabled=False, file=f"{i}.mp4",
             rating=1 if i < 24 else 0, tags=["chosen"] if i < 25 else [],
             params={"refmods": [{"name": "character"}]} if i < 23 else {},
@@ -209,7 +209,9 @@ def test_reel_batches_exclude_seen_and_preserve_filters(ctx):
     assert c.post("/api/reel", json={**filters, "exclude": seen}).json() == []
     restarted = c.post("/api/reel", json={**filters, "avoid_first": second_ids[-1]}).json()
     assert restarted[0]["id"] != second_ids[-1]
-    assert len(c.get("/api/reel", params={**filters, "limit": 100}).json()) == 23
+    all_matching = c.get("/api/reel", params={**filters, "limit": 100}).json()
+    assert len(all_matching) == 23
+    assert {asset["id"] for asset in all_matching} == {f"video-{i}" for i in range(23)}
 
     only_one = c.post("/api/reel", json={**filters, "exclude": seen[:-1], "avoid_first": seen[-1]}).json()
     assert [a["id"] for a in only_one] == [seen[-1]]

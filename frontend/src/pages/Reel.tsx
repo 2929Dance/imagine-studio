@@ -88,6 +88,11 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     const r = q.get('rating')
     return { rating: r === null ? undefined : Number(r), tag: q.get('tag') ?? undefined, character: q.get('character') ?? undefined }
   })
+  const activeFilters = [
+    rating === undefined ? null : t(rating === 1 ? 'liked' : rating === -1 ? 'disliked' : 'unrated'),
+    tag ? `#${tag}` : null,
+    character ? refmodLabel(character) : null,
+  ].filter((value): value is string => value !== null)
   const more = useCallback(async () => {
     if (inFlight.current) return
     const version = requestVersion.current
@@ -169,9 +174,9 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     <div className={`reel ${clips.length ? 'has-clips' : ''} ${controlsShown ? 'controls-shown' : ''}`}>
       <div className="reel-bar">
         <button type="button" className="ghost" onClick={onClose}><ArrowLeft aria-hidden="true" /> {t('back')}</button>
-        {(tag || character) && (
-          <button type="button" className="ghost" title={t('showAllVideos')}
-            onClick={() => resetFilter({})}>{tag ? `#${tag}` : refmodLabel(character ?? '')} <X aria-hidden="true" /></button>
+        {activeFilters.length > 0 && (
+          <button type="button" className="ghost" title={t('showAllVideos')} aria-label={t('showAllVideos')}
+            onClick={() => resetFilter({})}>{activeFilters.join(' · ')} <X aria-hidden="true" /></button>
         )}
       </div>
       <div className="reel-scroll" ref={box}>
