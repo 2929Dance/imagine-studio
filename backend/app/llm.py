@@ -26,6 +26,9 @@ class LlmClient:
     async def aclose(self) -> None:
         await self.http.aclose()
 
+    def configure(self, base_url: str) -> None:
+        self.http.base_url = base_url
+
     async def ok(self) -> bool:
         try:
             return (await self.http.get("/health", timeout=2)).status_code == 200

@@ -2,6 +2,9 @@ import type { MessageKey } from './en'
 import type { Message } from './types'
 
 export const zh_CN = {
+  servers: '生成服务器', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
+  serversHelp: '输入 Web 后端可访问的完整 URL，包括端口（通常为 8188 和 8080）。使用生成电脑的 IP，而非 0.0.0.0。请在生成空闲时保存。仅使用可信的服务器和网络。',
+  serversSaved: '已保存并应用，无需重启。这些 URL 将覆盖此 Web 后端的环境变量默认值。',
   language: '语言', partial: '部分模型信息和服务器错误消息可能以英语显示。',
   settings: '设置', settingsSections: '设置分类', models: '模型文件', tags: '标签', back: '返回',
   cancel: '取消', save: '保存', delete: '删除', rename: '重命名', done: '完成', continue: '继续',

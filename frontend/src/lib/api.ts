@@ -95,6 +95,7 @@ export interface SetupStatus { profile: SetupProfile; running: boolean; ready: b
 export interface DeleteResult { count: number; liked_ids: string[] }
 export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
+export interface RenderServers { comfy_url: string; llm_url: string }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -116,6 +117,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
 })
 
 export const api = {
+  servers: () => req<RenderServers>('/settings/servers'),
+  saveServers: (body: RenderServers) => req<RenderServers>('/settings/servers', json('PUT', body)),
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),
   cancelSetup: () => req<SetupStatus>('/setup/cancel', json('POST')),

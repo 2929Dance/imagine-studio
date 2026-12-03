@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
-import type { SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
+import type { RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { useI18n } from '../i18n/I18nProvider'
 import { isLocale, languages } from '../i18n/messages'
 
-const tabs = [{ id: 'models' }, { id: 'tags' }] as const
+const tabs = [{ id: 'models' }, { id: 'tags' }, { id: 'servers' }] as const
 
 export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
   const { locale, setLocale, t } = useI18n()
@@ -48,7 +48,58 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
       <div role="tabpanel" id="settings-panel-tags" aria-labelledby="settings-tab-tags" hidden={tab !== 'tags'} tabIndex={0}>
         <TagManager onChanged={onTagsChanged} />
       </div>
+      <div role="tabpanel" id="settings-panel-servers" aria-labelledby="settings-tab-servers" hidden={tab !== 'servers'} tabIndex={0}>
+        <ServerSettings />
+      </div>
     </main>
+  )
+}
+
+function ServerSettings() {
+  const { t } = useI18n()
+  const [servers, setServers] = useState<RenderServers | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    api.servers().then(setServers).catch((e) => setError((e as Error).message))
+  }, [])
+  const save = async () => {
+    if (!servers) return
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    try {
+      setServers(await api.saveServers(servers))
+      setSaved(true)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section>
+      <h3>{t('servers')}</h3>
+      <p className="hint">{t('serversHelp')}</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {servers ? (
+        <form className="settings-servers" onSubmit={(e) => { e.preventDefault(); void save() }}>
+          <label>{t('comfyUrl')}
+            <input type="url" required value={servers.comfy_url} disabled={busy}
+              placeholder="http://192.168.1.50:8188"
+              onChange={(e) => { setServers({ ...servers, comfy_url: e.target.value }); setSaved(false) }} />
+          </label>
+          <label>{t('llmUrl')}
+            <input type="url" required value={servers.llm_url} disabled={busy}
+              placeholder="http://192.168.1.50:8080"
+              onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
+          </label>
+          <button type="submit" disabled={busy}>{t('save')}</button>
+          {saved && <p className="hint" role="status">{t('serversSaved')}</p>}
+        </form>
+      ) : !error && <p className="hint">{t('loading')}</p>}
+    </section>
   )
 }
 

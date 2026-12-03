@@ -2,6 +2,9 @@ import type { MessageKey } from './en'
 import type { Message } from './types'
 
 export const hi = {
+  servers: 'जनरेशन सर्वर', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
+  serversHelp: 'वेब बैकएंड से सुलभ पूरे URL और पोर्ट दर्ज करें (आमतौर पर 8188 और 8080)। जनरेशन कंप्यूटर का IP इस्तेमाल करें, 0.0.0.0 नहीं। जनरेशन बंद होने पर सहेजें। केवल विश्वसनीय सर्वर और नेटवर्क इस्तेमाल करें।',
+  serversSaved: 'सहेजा और लागू किया गया। पुनः आरंभ आवश्यक नहीं। इस वेब बैकएंड पर ये URL एनवायरनमेंट के डिफ़ॉल्ट मानों की जगह लेंगे।',
   language: 'भाषा', partial: 'मॉडल की कुछ जानकारी और सर्वर के त्रुटि संदेश अंग्रेज़ी में दिखाई दे सकते हैं।',
   settings: 'सेटिंग्स', settingsSections: 'सेटिंग्स के अनुभाग', models: 'मॉडल फ़ाइलें', tags: 'टैग', back: 'वापस',
   cancel: 'रद्द करें', save: 'सहेजें', delete: 'हटाएँ', rename: 'नाम बदलें', done: 'हो गया', continue: 'जारी रखें',

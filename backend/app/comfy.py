@@ -25,6 +25,10 @@ class ComfyClient:
     async def aclose(self) -> None:
         await self.http.aclose()
 
+    def configure(self, base_url: str) -> None:
+        self.base = base_url.rstrip("/")
+        self.http.base_url = self.base
+
     async def upload_image(self, name: str, data: bytes, mime: str = "image/png") -> str:
         """Upload into ComfyUI's input folder (also used for videos); returns the name to reference in a graph."""
         r = await self.http.post("/upload/image", files={"image": (name, data, mime)}, data={"overwrite": "true"})

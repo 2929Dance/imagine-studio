@@ -92,6 +92,10 @@ class Worker:
         }
 
     # ---- lifecycle
+    @property
+    def busy(self) -> bool:
+        return self.current is not None or self._prep is not None or self._probe is not None
+
     def start(self) -> None:
         self._task = asyncio.create_task(self._loop())
 

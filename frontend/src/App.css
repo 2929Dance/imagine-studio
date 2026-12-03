@@ -33,6 +33,10 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .settings-head { display: flex; align-items: center; justify-content: space-between; }
 .settings h3 { margin: 18px 0 6px; font-size: 15px; }
 .settings-tabs { margin-top: 14px; }
+.settings-servers { display: grid; gap: 14px; max-width: 560px; }
+.settings-servers label { display: grid; gap: 6px; }
+.settings-servers input { width: 100%; box-sizing: border-box; }
+.settings-servers button { justify-self: start; }
 .settings-language { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .settings-language select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .settings-language + .hint { margin: 6px 0 0; }

@@ -2,6 +2,9 @@ import type { MessageKey } from './en'
 import type { Message } from './types'
 
 export const id = {
+  servers: 'Server generasi', comfyUrl: 'URL ComfyUI', llmUrl: 'URL llama.cpp',
+  serversHelp: 'Masukkan URL lengkap yang dapat dijangkau backend web, termasuk port (biasanya 8188 dan 8080). Gunakan IP komputer generasi, bukan 0.0.0.0. Simpan saat tidak ada generasi aktif. Gunakan hanya server dan jaringan tepercaya.',
+  serversSaved: 'Disimpan dan diterapkan tanpa memulai ulang. URL ini menggantikan nilai lingkungan pada backend web ini.',
   language: 'Bahasa', partial: 'Sebagian informasi model dan pesan kesalahan server mungkin ditampilkan dalam bahasa Inggris.',
   settings: 'Pengaturan', settingsSections: 'Bagian pengaturan', models: 'Berkas model', tags: 'Tag', back: 'Kembali',
   cancel: 'Batal', save: 'Simpan', delete: 'Hapus', rename: 'Ubah nama', done: 'Selesai', continue: 'Lanjutkan',

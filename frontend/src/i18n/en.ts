@@ -2,6 +2,9 @@ import type { Message } from './types'
 
 export const en = {
   language: 'Language',
+  servers: 'Rendering servers', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
+  serversHelp: 'Enter full URLs reachable from the web backend, including ports (usually 8188 and 8080). Use the rendering computer’s IP, not 0.0.0.0. Save when generation is idle. Only use trusted servers and networks.',
+  serversSaved: 'Saved and applied. No restart needed. These URLs override environment defaults on this web backend.',
   partial: 'Some model information and server error messages may appear in English.',
   settings: 'Settings', settingsSections: 'Settings sections', models: 'Model files', tags: 'Tags', back: 'Back',
   cancel: 'Cancel', save: 'Save', delete: 'Delete', rename: 'Rename', done: 'Done', continue: 'Continue',

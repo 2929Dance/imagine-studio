@@ -24,7 +24,7 @@ from . import metadata as md
 from . import enhance as en
 from . import workflows as wf
 from .comfy import ComfyClient
-from .config import Settings
+from .config import RenderServers, Settings
 from .db import Database
 from .events import TERMINAL, EventBus
 from .lineage import DeletePlan, plan_delete
@@ -50,9 +50,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     settings = settings or Settings()
     thumbnail_slots = asyncio.Semaphore(3)
     thumbnail_dir = settings.data_dir / "gallery_thumbnails"
+    servers_path = settings.data_dir / "render-servers.json"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if servers_path.exists():
+            saved = RenderServers.model_validate_json(servers_path.read_text(encoding="utf8"))
+            settings.comfy_url, settings.llm_url = saved.comfy_url, saved.llm_url
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
@@ -76,6 +80,27 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     def refmod_names() -> list[str]:
         return sorted(p.stem for p in settings.refmod_dir.glob("*.safetensors"))
+
+    @app.get("/api/settings/servers", response_model=RenderServers)
+    async def render_servers():
+        return RenderServers(comfy_url=settings.comfy_url, llm_url=settings.llm_url)
+
+    @app.put("/api/settings/servers", response_model=RenderServers)
+    async def save_render_servers(body: RenderServers, request: Request):
+        if request.app.state.worker.busy:
+            raise HTTPException(409, "Wait for generation and prompt preparation to finish before changing servers")
+        pending = servers_path.with_suffix(".tmp")
+        try:
+            pending.write_text(body.model_dump_json(indent=2), encoding="utf8")
+            pending.replace(servers_path)
+        except OSError as e:
+            logging.getLogger("imagine.config").exception("Could not save rendering server URLs")
+            raise HTTPException(500, "Could not save rendering server URLs") from e
+        d = deps(request)
+        d.comfy.configure(body.comfy_url)
+        d.llm.configure(body.llm_url)
+        settings.comfy_url, settings.llm_url = body.comfy_url, body.llm_url
+        return body
 
     # ------------------------------------------------------------ capabilities
     @app.get("/api/capabilities", response_model=Capabilities)

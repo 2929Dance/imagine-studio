@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -198,6 +199,97 @@ def test_web_only_disables_model_downloads(tmp_path):
         assert response.status_code == 409 and "web-only" in response.text
         assert not settings.models_dir.exists()
         assert not (settings.data_dir / "setup.json").exists()
+
+
+def test_render_servers_apply_persist_and_route_requests(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data", web_only=True)
+    wanted = {"comfy_url": "http://render-box:8188", "llm_url": "https://llm-box:8080"}
+    with TestClient(create_app(settings)) as c:
+        assert c.get("/api/settings/servers").json() == {
+            "comfy_url": settings.comfy_url, "llm_url": settings.llm_url,
+        }
+        response = c.put("/api/settings/servers", json={k: v + "/" for k, v in wanted.items()})
+        assert response.status_code == 200, response.text
+        assert response.json() == wanted
+        assert json.loads((settings.data_dir / "render-servers.json").read_text()) == wanted
+        d = c.app.state.deps
+        assert d.comfy.base == wanted["comfy_url"]
+        assert str(d.comfy.http.base_url).rstrip("/") == wanted["comfy_url"]
+        assert str(d.llm.http.base_url).rstrip("/") == wanted["llm_url"]
+
+        calls = []
+
+        def transport(request):
+            calls.append(str(request.url))
+            return httpx.Response(200, json={})
+
+        async def probe():
+            # Keep each client's configured base URL, but replace network IO with a local transport.
+            for client in (d.comfy, d.llm):
+                base_url = client.http.base_url
+                await client.http.aclose()
+                client.http = httpx.AsyncClient(base_url=base_url, transport=httpx.MockTransport(transport))
+                assert await client.ok()
+
+        c.portal.call(probe)
+        assert calls == ["http://render-box:8188/system_stats", "https://llm-box:8080/health"]
+
+    fresh = Settings(data_dir=settings.data_dir, web_only=True, comfy_url="http://env-box:8188")
+    with TestClient(create_app(fresh)) as c:
+        assert c.get("/api/settings/servers").json() == wanted
+        assert c.app.state.deps.comfy.base == wanted["comfy_url"]
+        assert str(c.app.state.deps.llm.http.base_url).rstrip("/") == wanted["llm_url"]
+
+
+@pytest.mark.parametrize("url", [
+    "", "render-box:8188", "ftp://render-box:8188", "http://0.0.0.0:8188",
+    "http://[::]:8188", "http://user:password@render-box:8188",
+    "http://render-box:8188?token=secret", "http://render-box:8188/#fragment",
+])
+def test_render_servers_reject_invalid_urls(ctx, url):
+    c, _, _ = ctx
+    before = c.get("/api/settings/servers").json()
+    for field in ("comfy_url", "llm_url"):
+        assert c.put("/api/settings/servers", json={**before, field: url}).status_code == 422
+    assert c.get("/api/settings/servers").json() == before
+    assert not (c.app.state.deps.settings.data_dir / "render-servers.json").exists()
+
+
+@pytest.mark.parametrize("attribute,value", [("current", "active-job"), ("_prep", ("job", None)), ("_probe", object())])
+def test_render_servers_refuse_changes_while_busy(ctx, attribute, value):
+    c, _, _ = ctx
+    before = c.get("/api/settings/servers").json()
+    worker = c.app.state.worker
+    setattr(worker, attribute, value)
+    try:
+        response = c.put("/api/settings/servers", json={
+            "comfy_url": "http://other:8188", "llm_url": "http://other:8080",
+        })
+        assert response.status_code == 409
+        assert c.get("/api/settings/servers").json() == before
+        assert not (c.app.state.deps.settings.data_dir / "render-servers.json").exists()
+    finally:
+        setattr(worker, attribute, None)
+
+
+def test_render_servers_save_failure_does_not_apply(ctx, monkeypatch):
+    c, _, _ = ctx
+    before = c.get("/api/settings/servers").json()
+    original = Path.replace
+
+    def refuse(path, target):
+        if path.name == "render-servers.tmp":
+            raise PermissionError("test: read-only destination")
+        return original(path, target)
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    response = c.put("/api/settings/servers", json={
+        "comfy_url": "http://other:8188", "llm_url": "http://other:8080",
+    })
+    assert response.status_code == 500
+    assert "Could not save" in response.text
+    assert c.get("/api/settings/servers").json() == before
+    assert not (c.app.state.deps.settings.data_dir / "render-servers.json").exists()
 
 
 def test_reel_batches_exclude_seen_and_preserve_filters(ctx):

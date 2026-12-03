@@ -2,6 +2,9 @@ import type { MessageKey } from './en'
 import type { Message } from './types'
 
 export const fr = {
+  servers: 'Serveurs de génération', comfyUrl: 'URL de ComfyUI', llmUrl: 'URL de llama.cpp',
+  serversHelp: 'Saisissez les URL complètes accessibles depuis le backend web, avec les ports (généralement 8188 et 8080). Utilisez l’adresse IP du serveur de génération, pas 0.0.0.0. Enregistrez hors génération. Utilisez uniquement des serveurs et réseaux de confiance.',
+  serversSaved: 'Enregistré et appliqué sans redémarrage. Ces URL remplacent les valeurs de l’environnement sur ce backend web.',
   language: 'Langue', partial: 'Certaines informations sur les modèles et les erreurs du serveur peuvent apparaître en anglais.',
   settings: 'Paramètres', settingsSections: 'Sections des paramètres', models: 'Fichiers des modèles', tags: 'Étiquettes', back: 'Retour',
   cancel: 'Annuler', save: 'Enregistrer', delete: 'Supprimer', rename: 'Renommer', done: 'Terminé', continue: 'Continuer',

@@ -4,10 +4,25 @@ import logging
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import BaseModel, HttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).parent.parent
+
+
+class RenderServers(BaseModel):
+    comfy_url: str
+    llm_url: str
+
+    @field_validator("comfy_url", "llm_url")
+    @classmethod
+    def server_url(cls, value: str) -> str:
+        url = HttpUrl(value.strip())
+        if url.username or url.password or url.query or url.fragment:
+            raise ValueError("Server URLs must not contain credentials, query strings or fragments")
+        if url.host in ("0.0.0.0", "[::]", "::"):
+            raise ValueError("Use the rendering computer's IP or hostname, not a listen address")
+        return str(url).rstrip("/")
 
 
 class Settings(BaseSettings):
