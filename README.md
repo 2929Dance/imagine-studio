@@ -69,7 +69,7 @@ To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the 
 
 - **Backend** ([`backend/app`](backend/app)): FastAPI + SQLite (aiosqlite). A single worker pulls jobs off a FIFO queue, asks the LLM to enhance the prompt ([`enhance.py`](backend/app/enhance.py)), fills in the ComfyUI workflow ([`workflows.py`](backend/app/workflows.py)), submits it, and relays progress and previews from ComfyUI's WebSocket to the browser ([`comfy.py`](backend/app/comfy.py), [`events.py`](backend/app/events.py)). Results land in `backend/data` as files plus rows in `imagine.db`.
 - **ComfyUI** runs the workflows in [`backend/comfy_workflows`](backend/comfy_workflows) (API format for execution, UI format kept for editing). A small custom node in [`comfy_nodes/imagine_studio`](comfy_nodes/imagine_studio) evicts the text encoder between stages to save VRAM and adds the `beta57` scheduler.
-- **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 4096 context). The launcher currently allows up to 2800 output tokens as an experiment; input and output share the context limit, and the model may stop earlier.
+- **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 2048 context). The experimental 2800-token output cap remains, but input, chat formatting and output share the smaller context limit. Long inputs leave less room for output, and the model may stop earlier.
 - **Frontend** ([`frontend/src`](frontend/src)): React 19, Vite, TypeScript, hash-based routes.
 
 ## Requirements
