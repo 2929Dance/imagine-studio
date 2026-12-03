@@ -123,6 +123,34 @@ class LauncherTest(unittest.TestCase):
         self.wait_for(lambda: not any(self.alive(p) for p in self.groups + child_pids))
         self.assertTrue(all(not p.exists() for p in files))
 
+    def test_modes_start_and_stop_only_selected_services(self):
+        for sock in self.sockets:
+            sock.close()
+        for mode, names in (("render", ("llama", "comfy")), ("web", ("backend", "frontend"))):
+            with self.subTest(mode=mode):
+                (self.root / "scripts" / "node-env.sh").write_text(
+                    "ensure_node() { return 1; }\n" if mode == "render" else "ensure_node() { return 0; }\n"
+                )
+                subprocess.run(["bash", str(self.launcher), "--mode", mode, "--daemon"],
+                               check=True, capture_output=True, timeout=10)
+                files, child_pids = self.started(names)
+                other = {"llama", "comfy", "backend", "frontend"} - set(names)
+                self.assertTrue(all(not (self.root / "engines" / "pids" / f"{name}.pid").exists() for name in other))
+                opposite = "web" if mode == "render" else "render"
+                subprocess.run(["bash", str(self.launcher), "--mode", opposite, "--stop"],
+                               check=True, capture_output=True, timeout=10)
+                self.assertTrue(all(self.alive(pid) for pid in self.groups + child_pids))
+                subprocess.run(["bash", str(self.launcher), "--mode", mode, "--stop"],
+                               check=True, capture_output=True, timeout=10)
+                self.wait_for(lambda: not any(self.alive(pid) for pid in self.groups + child_pids))
+                self.assertTrue(all(not path.exists() for path in files))
+
+    def test_invalid_mode_is_rejected(self):
+        result = subprocess.run(["bash", str(self.launcher), "--mode", "invalid"],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown mode", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

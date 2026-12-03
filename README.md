@@ -145,6 +145,18 @@ On Linux use `./start.sh`. Services that already answer on their port are left a
 
 [`scripts/start.ps1`](scripts/start.ps1) does the work and accepts `-Model <gguf>` to pick another LLM, `-ListenAll`, `-Daemon` to detach, and `-Stop`. Logs go to `engines/logs`. The Linux script takes `--model`, `--listen-all`, `--daemon` and `--stop`.
 
+Use `start.bat -Mode render` for llama.cpp + ComfyUI only, or `start.bat -Mode web` for the API + frontend only. Linux equivalents are `./start.sh --mode render` and `./start.sh --mode web`. The default mode is `all`. Modes also scope stopping and restarting: for example, `stop.bat -Mode web` or `restart.bat -Mode web` leaves rendering services alone; on Linux, use `./start.sh --mode web --stop` then `./start.sh --mode web`. Both groups use the same local service addresses, so they can be run in separate terminals on the same machine. Render-only mode does not require Node.js.
+
+For a separate rendering machine, bind rendering services to its trusted-network IP with `start.bat -Mode render -RenderHost 192.168.1.50` (Linux: `./start.sh --mode render --render-host 192.168.1.50`). On the web machine, set both endpoint URLs before starting:
+
+```powershell
+$env:IMAGINE_COMFY_URL = 'http://192.168.1.50:8188'
+$env:IMAGINE_LLM_URL = 'http://192.168.1.50:8080'
+.\start.bat -Mode web
+```
+
+On Linux, use `IMAGINE_COMFY_URL=http://192.168.1.50:8188 IMAGINE_LLM_URL=http://192.168.1.50:8080 ./start.sh --mode web`. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`); downloads in Settings target that folder, not the remote server. Output media transfers over ComfyUI's API. The web/API machine stores generated media, job history and metadata in `backend/data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its output files on the rendering machine. Keep both services behind a trusted LAN/VPN and firewall; they have no authentication. `-RenderHost` / `--render-host` defaults to `127.0.0.1` and is independent of the UI-only `-ListenAll` / `--listen-all` option. Restart already-running services to change their bind addresses or endpoint URLs.
+
 To reach the UI from another device (for example over Tailscale), start with `start.bat -ListenAll` or `./start.sh --listen-all`, or create an empty file named `.listen` in the repo root to make it the default (it is git-ignored), then open `http://<host>:5173`. Only the web UI binds to `0.0.0.0`; it proxies `/api` to the backend, and the backend, ComfyUI and llama.cpp stay on `127.0.0.1`. There is no authentication, so use this only on a network you trust.
 Prompt copying also works over HTTP where the browser supports selection-based copying; if it is blocked, select and copy the prompt manually.
 

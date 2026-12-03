@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Starts llama-server, ComfyUI, the backend API and the Vite frontend (http://127.0.0.1:5173); skips any that already answer on their port.
-# Usage: scripts/start.sh [--model <gguf filename in backend/models>] [--listen-all] [--daemon] [--stop]
+# Usage: scripts/start.sh [--mode all|render|web] [--render-host <address>] [--model <gguf filename in backend/models>] [--listen-all] [--daemon] [--stop]
 #   default: stays in the terminal streaming logs; Ctrl+C stops what it started.  --daemon: start detached and return.
-#   --listen-all: serve the web UI on 0.0.0.0 (e.g. for Tailscale/LAN); the API, ComfyUI and llama.cpp stay on 127.0.0.1 behind the UI's proxy.
+#   --listen-all: expose the UI only. --render-host: bind ComfyUI and llama.cpp (default 127.0.0.1; trusted networks only).
 set -euo pipefail
 
-MODEL='gemma-4-31B-it-UD-IQ2_M.gguf' DAEMON=0 STOP=0 UI_HOST=127.0.0.1
+MODEL='gemma-4-31B-it-UD-IQ2_M.gguf' MODE=all DAEMON=0 STOP=0 UI_HOST=127.0.0.1 RENDER_HOST=127.0.0.1
 while [ $# -gt 0 ]; do
   case "$1" in
+    --mode) MODE="${2:?--mode requires all, render or web}"; shift ;;
+    --render-host) RENDER_HOST="${2:?--render-host requires an address}"; shift ;;
     --model) MODEL="$2"; shift ;;
     --listen-all) UI_HOST=0.0.0.0; export IMAGINE_LISTEN_ALL=1 ;;
     --daemon) DAEMON=1 ;;
@@ -17,10 +19,14 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+case "$MODE" in
+  all|render|web) ;;
+  *) echo "unknown mode: $MODE (expected all, render or web)" >&2; exit 2 ;;
+esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/node-env.sh"
-if [ "$STOP" = 0 ] && ! ensure_node "$ROOT" 0; then
+if [ "$STOP" = 0 ] && [ "$MODE" != render ] && ! ensure_node "$ROOT" 0; then
   echo "Node.js $(node -v 2>/dev/null || echo 'not found') is too old for the frontend (Vite 8 needs 20.19+ or 22.12+). Run scripts/setup-backends.sh (installs it via nvm if available) or install a newer Node, then re-run." >&2
   exit 1
 fi
@@ -32,8 +38,8 @@ export UV_LINK_MODE=copy
 
 # name | port | working dir | command
 SERVICES=(
-  "llama|8080|$ROOT|$ROOT/engines/llama.cpp/llama-server -m $ROOT/backend/models/$MODEL -ngl 999 -fa on -c 3072 -np 1 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 -t 8 -tb 16 --jinja --reasoning off --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0 --repeat-penalty 1.0 -n 2800 --no-context-shift --host 127.0.0.1 --port 8080"
-  "comfy|8188|$ROOT/engines/ComfyUI|$ROOT/engines/ComfyUI/.venv/bin/python main.py --port 8188 --listen 127.0.0.1 --disable-auto-launch --preview-method auto"
+  "llama|8080|$ROOT|$ROOT/engines/llama.cpp/llama-server -m $ROOT/backend/models/$MODEL -ngl 999 -fa on -c 3072 -np 1 -b 2048 -ub 512 -ctk q8_0 -ctv q8_0 -t 8 -tb 16 --jinja --reasoning off --temp 1.0 --top-k 64 --top-p 0.95 --min-p 0 --repeat-penalty 1.0 -n 2800 --no-context-shift --host $RENDER_HOST --port 8080"
+  "comfy|8188|$ROOT/engines/ComfyUI|$ROOT/engines/ComfyUI/.venv/bin/python main.py --port 8188 --listen $RENDER_HOST --disable-auto-launch --preview-method auto"
   "backend|8000|$ROOT/backend|uv run --link-mode=copy uvicorn app.main:app --port 8000"
   "frontend|5173|$ROOT/frontend|node node_modules/vite/bin/vite.js --host $UI_HOST --port 5173 --strictPort"
 )
@@ -51,6 +57,9 @@ port_pids() {
 started=()
 for entry in "${SERVICES[@]}"; do
   IFS='|' read -r name port dir cmd <<<"$entry"
+  case "$MODE:$name" in
+    render:backend|render:frontend|web:llama|web:comfy) continue ;;
+  esac
   pidfile="$PIDS/$name.pid"
   if [ "$STOP" = 1 ]; then
     if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then

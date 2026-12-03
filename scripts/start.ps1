@@ -1,8 +1,11 @@
 # Starts llama-server, ComfyUI, the backend API and the Vite frontend (http://127.0.0.1:5173); skips any that already answer on their port.
-# Usage: scripts\start.ps1 [-Model <gguf filename in backend\models>] [-ListenAll] [-Daemon] [-Stop]
+# Usage: scripts\start.ps1 [-Mode all|render|web] [-RenderHost <address>] [-Model <gguf filename in backend\models>] [-ListenAll] [-Daemon] [-Stop]
 #   default: stays in the terminal streaming logs; Ctrl+C stops what it started.  -Daemon: start detached and return.
-#   -ListenAll: serve the web UI on 0.0.0.0 (e.g. for Tailscale/LAN); the API, ComfyUI and llama.cpp stay on 127.0.0.1 behind the UI's proxy.
+#   -ListenAll: expose the UI only. -RenderHost: bind ComfyUI and llama.cpp (default 127.0.0.1; trusted networks only).
 param(
+    [ValidateSet('all', 'render', 'web')]
+    [string]$Mode = 'all',
+    [string]$RenderHost = '127.0.0.1',
     [string]$Model = 'gemma-4-31B-it-UD-IQ2_M.gguf',
     [switch]$ListenAll,
     [switch]$Daemon,
@@ -21,10 +24,10 @@ $services = @(
        Args = @('-m', (Join-Path $root "backend\models\$Model"), '-ngl', '999', '-fa', 'on', '-c', '3072', '-np', '1',
                 '-b', '2048', '-ub', '512', '-ctk', 'q8_0', '-ctv', 'q8_0', '-t', '8', '-tb', '16', '--jinja',
                 '--reasoning', 'off', '--temp', '1.0', '--top-k', '64', '--top-p', '0.95', '--min-p', '0',
-                '--repeat-penalty', '1.0', '-n', '2800', '--no-context-shift', '--host', '127.0.0.1', '--port', '8080') },
+                '--repeat-penalty', '1.0', '-n', '2800', '--no-context-shift', '--host', $RenderHost, '--port', '8080') },
     @{ Name = 'comfy'; Port = 8188; Dir = Join-Path $root 'engines\ComfyUI'
        Exe = Join-Path $root 'engines\ComfyUI\.venv\Scripts\python.exe'
-       Args = @('-X', 'utf8', 'main.py', '--port', '8188', '--listen', '127.0.0.1', '--disable-auto-launch', '--preview-method', 'auto') },
+       Args = @('-X', 'utf8', 'main.py', '--port', '8188', '--listen', $RenderHost, '--disable-auto-launch', '--preview-method', 'auto') },
     @{ Name = 'backend'; Port = 8000; Dir = Join-Path $root 'backend'
        Exe = 'uv'
        Args = @('run', '--link-mode=copy', 'uvicorn', 'app.main:app', '--port', '8000') },
@@ -32,6 +35,8 @@ $services = @(
        Exe = if (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { 'C:\Program Files\nodejs\node.exe' }
        Args = @('node_modules\vite\bin\vite.js', '--host', $uiHost, '--port', '5173', '--strictPort') }
 )
+if ($Mode -eq 'render') { $services = @($services | Where-Object { $_.Name -in @('llama', 'comfy') }) }
+if ($Mode -eq 'web') { $services = @($services | Where-Object { $_.Name -in @('backend', 'frontend') }) }
 
 function Get-Listener($port) {
     Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1
