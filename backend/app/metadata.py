@@ -144,9 +144,9 @@ def compat_graph(prompt: str, *, seed: int | None, size: tuple[int, int] | None,
 
     res = civitai_resources(resources or [])
     model = add("UNETLoader", {"unet_name": details["Model"], "weight_dtype": "default"}) if details.get("Model") else None
-    for r in (r for r in res if r["type"] != "lora"):
+    for r in (r for r in res if r["type"] not in ("lora", "unknown")):
         model = add("UNETLoader", {"unet_name": r["air"], "weight_dtype": "default"})
-    loras = [(r["air"], r["weight"]) for r in res if r["type"] == "lora"]
+    loras = [(r["air"], r.get("weight", 1.0)) for r in res if r["type"] in ("lora", "unknown")]
     if not loras:
         for item in filter(None, (details.get("Loras") or "").split(", ")):
             name, _, strength = item.rpartition(":")

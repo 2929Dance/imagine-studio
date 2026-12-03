@@ -34,6 +34,8 @@ H3_SAMPLERS = {
 H3_VAES = dict(video="minimax_h3_sol_vae_int8_convrot.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
 # Fizgig's single-frame decoder needs the MT video VAE, not Sol's decoder interface.
 H3_STILL_VAES = {**H3_VAES, "video": "minimax_h3_video_vae_mt_fp16.safetensors"}
+MIO_REFMOD_AIR = "urn:air:minimaxh3:unknown:civitai:3020701@3429772+3325448"
+REFMOD_RESOURCES = {"mio": MIO_REFMOD_AIR}
 # MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
@@ -75,6 +77,17 @@ def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str =
     if model == "silktie":
         return ["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]
     return list(H3_MODELS[model]["resources"])
+
+
+def with_refmod_resources(resources: list, names: list[str]) -> list:
+    """Append Civitai resources for known RefMods while preserving order and uniqueness."""
+    additions = []
+    for name in names:
+        key = re.sub(r"_?refmod$", "", Path(name).stem, flags=re.IGNORECASE).lower()
+        air = REFMOD_RESOURCES.get(key)
+        if air:
+            additions.append(air)
+    return list(dict.fromkeys([*resources, *additions]))
 
 
 def moss_model(models_dir: Path) -> str | None:

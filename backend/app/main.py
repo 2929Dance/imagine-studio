@@ -421,6 +421,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
             source_resources = await source_image_resources(deps(request).db, meta.source_asset_id, settings)
             resources = source_resources + [resource for resource in resources if resource not in source_resources]
+        refmod_names = [ref["name"] for ref in meta.params.get("refmods", [])
+                        if isinstance(ref, dict) and isinstance(ref.get("name"), str)]
+        resources = wf.with_refmod_resources(resources, refmod_names)
         try:
             tmp = Path(tempfile.mkdtemp()) / src.name
             shutil.copyfile(src, tmp)

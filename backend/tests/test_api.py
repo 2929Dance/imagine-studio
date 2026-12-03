@@ -852,6 +852,13 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
 
         (models / "refmods").mkdir(exist_ok=True)
         (models / "refmods" / "mio_refMod.safetensors").touch()
+        png = io.BytesIO()
+        Image.new("RGB", (4, 4)).save(png, format="PNG")
+
+        async def fetch_png(filename, subfolder="", type_="output"):
+            return png.getvalue() if filename.endswith(".png") else filename.encode()
+
+        monkeypatch.setattr(comfy, "fetch", fetch_png)
         withmod = {**edit, "h3": {"model": "motiontie", "refmods": [{"name": "mio_refMod", "strength": 0.8, "copies": 3}]}}
         assert c.post("/api/jobs", json={**withmod, "h3": {"refmods": [{"name": "nope"}]}}).status_code == 422
         assert c.post("/api/jobs", json={**withmod, "h3": {"refmods": [{"name": "mio_refMod", "copies": 5}]}}).status_code == 422
@@ -863,6 +870,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
         made = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
         assert made["params"]["refmods"] == [{"name": "mio_refMod", "strength": 0.8, "copies": 3}] and "mio" in made["tags"]
+        assert w.MIO_REFMOD_AIR.encode() in c.get(f"/api/assets/{made['id']}/file").content
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
         assert remix["h3"]["refmods"][0]["name"] == "mio_refMod" and remix["prompt"].startswith("@mio")
         c.app.state.deps.settings.h3_refmod_hints = False

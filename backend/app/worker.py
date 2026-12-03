@@ -56,7 +56,9 @@ async def source_image_resources(db, anchor_id: str | None, settings: Settings) 
     if asset is None or asset.kind is JobKind.video:
         return []
     if asset.params.get("image_model") == "h3still" or asset.params.get("edit_model") == "h3still":
-        return wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", "default"))
+        resources = wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", "default"))
+        names = [ref["name"] for ref in asset.params.get("refmods", []) if isinstance(ref, dict) and isinstance(ref.get("name"), str)]
+        return wf.with_refmod_resources(resources, names)
     return list(md.IMAGE_RESOURCES)
 
 
@@ -554,11 +556,14 @@ class Worker:
         auto_tags = await self._auto_tags(r.enhanced_prompt)
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
+        video_resources = wf.with_refmod_resources(video_resources, names)
         if is_video:
             source_resources = await source_image_resources(self.d.db, anchor_id, s)
             video_resources = source_resources + [resource for resource in video_resources if resource not in source_resources]
         # an H3 Still image was made by the H3 checkpoint, not by Moss
         image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("h3_still") else md.IMAGE_RESOURCES
+        if info.get("h3_still"):
+            image_resources = wf.with_refmod_resources(image_resources, names)
         for main, thumb in files:
             asset_id = uuid.uuid4().hex[:12]
             data, ext = main
