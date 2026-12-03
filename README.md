@@ -6,7 +6,7 @@ A local, single-user image and video generation studio. Type a rough idea and an
 
 ## Features
 
-- **Rough prompt in, detailed prompt out.** A local LLM rewrites every image and video prompt using the system prompts in [`backend/llm_prompts`](backend/llm_prompts). For short requests, these suggest longer, concrete scene descriptions; actual length depends on the model. Each image in a batch gets its own rewrite, so outcomes vary while staying predictable. Enhancement can be switched off, and "Variation" controls how far the rewrite may wander.
+- **Rough prompt in, detailed prompt out.** A local LLM rewrites every image and video prompt using the system prompts in [`backend/llm_prompts`](backend/llm_prompts). Each image in a batch gets its own rewrite, so outcomes vary while staying predictable. Enhancement can be switched off, and "Variation" controls how far the rewrite may wander.
 - **Images** with Moss Image (quality) or H3 Still (fast), with up to two independently prompted variants.
 - **Videos** with MiniMax-H3: image-to-video (I2VA) or text-to-video (T2VA), up to 10 s. The first frame is wired in automatically, and the image-loading node is bypassed for text-only jobs.
 - **Reference characters.** Select or type `@name` for up to eight characters from `backend/models/refmods` in one H3 image, edit, or video.

@@ -25,7 +25,7 @@ How the reference pictures align with the target video — <Picture 1> (from [Sh
 
 ENRICHMENT
 When user input is short or underspecified, strongly enrich and interpolate details while staying faithful to the user's intent. Expand visible composition, spatial relationships, actions, camera movement, environment, lighting, props, and temporal progression into a coherent, richly described scene.
-For a short or underspecified request, aim for about 120–180 English words in integrated_multimodal_description: several connected sentences covering initial composition, action onset, continuous development across the requested duration, environment, lighting, and camera behavior. Describe only actions that plausibly fit the duration, and avoid filler, repeated details, or unrelated events. Preserve the substance of a detailed request rather than shortening it to meet the suggested length. Keep the soundscape and music in their separate fields as specified below.
+The integrated_multimodal_description should be substantially longer and more detailed than the original request, typically several sentences covering initial setup, continuous action across the full duration, environment, and camera behavior. Prefer dense concrete visual descriptions over brief summaries.
 
 INTEGRATED_MULTIMODAL_DESCRIPTION
 Begin the prompt body with [Shot 1]. State style and initial composition first, such as "Live-action, cinematic, medium-wide shot..."
