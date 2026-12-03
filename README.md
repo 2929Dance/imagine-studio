@@ -97,6 +97,8 @@ Setup copies the bundled demo gallery (an image, its edit, and a video) from `ba
 
 Useful flags: `-Update` (pull latest), `-Verify` (check only), `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda`, `-TorchIndex`.
 
+For a Windows web-only machine, use `scripts\setup-backends.ps1 -WebOnly`. This installs API/frontend dependencies and the demo gallery, skips rendering services (including `-Verify`), and replaces the separate dependency-install commands below. Requires uv and a supported Node.js/npm installation.
+
 Then install the frontend and backend dependencies once:
 
 ```powershell

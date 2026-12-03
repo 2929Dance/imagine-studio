@@ -14,10 +14,12 @@
 .PARAMETER Verify        Start ComfyUI briefly and check that every class_type used by
                          backend\comfy_workflows\*_api.json is registered.
 .PARAMETER SkipComfy / SkipLlama   Set up only one backend.
+.PARAMETER WebOnly       Install only the web/API dependencies and demo gallery; skip rendering services.
 .PARAMETER TorchIndex    PyTorch wheel index suffix (default cu130).
 #>
 [CmdletBinding()]
 param(
+    [switch]$WebOnly,
     [switch]$Update,
     [switch]$Verify,
     [switch]$SkipComfy,
@@ -28,6 +30,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($WebOnly) { $SkipComfy = $true; $SkipLlama = $true }
 $env:UV_LINK_MODE = 'copy'   # repo and uv cache may be on different drives
 
 $Root = Split-Path $PSScriptRoot -Parent
@@ -107,7 +110,8 @@ function Ensure-Repo {
 
 # ---------------------------------------------------------------- prerequisites
 Step 'Checking prerequisites'
-foreach ($tool in 'git', 'uv') {
+$tools = if ($WebOnly) { @('uv', 'node', 'npm') } else { @('git', 'uv') }
+foreach ($tool in $tools) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "'$tool' not found on PATH" }
 }
 New-Item -ItemType Directory -Force $Engines | Out-Null
@@ -116,6 +120,12 @@ Info 'ok'
 # ---------------------------------------------------------------- demo gallery
 Step 'Demo gallery'
 Exec uv @('run', '--no-project', '--offline', 'python', (Join-Path $Root 'scripts\install_demo.py'))
+
+if ($WebOnly) {
+    Step 'Backend and frontend dependencies'
+    Exec uv @('sync') -WorkDir (Join-Path $Root 'backend')
+    Exec npm @('install', '--no-save') -WorkDir (Join-Path $Root 'frontend')
+}
 
 # ---------------------------------------------------------------- ComfyUI
 if (-not $SkipComfy) {
