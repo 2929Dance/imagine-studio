@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Imagine Studio Launcher</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="eyebrow">IMAGINE STUDIO</p><h1>Your studio, ready to run.</h1>
+        <p class="muted">Start services, choose network access, and see what is happening. No terminal commands needed.</p></div>
+      <a id="open-studio" class="button secondary" href="http://127.0.0.1:5173" target="_blank" rel="noreferrer">Open Studio &#8599;</a>
+    </header>
+    <div id="connection-error" class="error" role="alert" hidden></div>
+    <section class="panel">
+      <div class="section-head"><h2>Run on this computer</h2><span class="badge">Local control panel</span></div>
+      <form id="settings">
+        <fieldset id="settings-fields" disabled>
+          <label>What would you like to run?
+            <select id="mode">
+              <option value="all">Everything — generate and browse here</option>
+              <option value="render">Rendering only — ComfyUI + llama.cpp</option>
+              <option value="web">Web only — use a separate rendering computer</option>
+            </select>
+          </label>
+          <p id="mode-help" class="hint"></p>
+          <div class="columns">
+            <div>
+              <label>Who can use this computer's rendering services?
+                <select id="render-access">
+                  <option value="127.0.0.1">This computer only</option>
+                  <option value="0.0.0.0">Other computers on my network</option>
+                  <option value="custom">One specific network interface…</option>
+                </select>
+              </label>
+              <label id="render-custom-label" hidden>Rendering listen IP
+                <input id="render-custom" placeholder="192.168.1.50" autocomplete="off">
+              </label>
+            </div>
+            <div>
+              <label>Who can open the Studio website?
+                <select id="ui-access">
+                  <option value="127.0.0.1">This computer only</option>
+                  <option value="0.0.0.0">Other computers on my network</option>
+                  <option value="custom">One specific network interface…</option>
+                </select>
+              </label>
+              <label id="ui-custom-label" hidden>Website listen IP
+                <input id="ui-custom" placeholder="192.168.1.50" autocomplete="off">
+              </label>
+            </div>
+          </div>
+          <p id="network-warning" class="warning" hidden>Network access has no sign-in protection. Only allow it on a trusted LAN or VPN, and restrict ports with your firewall. This management panel always stays on this computer.</p>
+          <label>Prompt-enhancement model
+            <input id="model" list="models" placeholder="Choose a GGUF filename" autocomplete="off" required>
+            <datalist id="models"></datalist>
+          </label>
+          <p class="hint">GGUF files in backend/models. Rendering-only mode does not need Node.js or the Studio API.</p>
+          <div class="actions"><button id="save" type="submit">Save settings</button><span id="save-result" class="hint" role="status"></span></div>
+        </fieldset>
+      </form>
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>Services</h2><span id="action-state" class="hint" role="status"></span></div>
+      <p class="hint">Settings apply the next time a service starts. Restart services marked “Settings changed” to apply them. Stop and Restart wait for active and queued generation.</p>
+      <div class="actions group-actions">
+        <button data-action="start" data-target="selected" disabled>Start selected group</button>
+        <button class="secondary" data-action="restart" data-target="selected" disabled>Restart selected group</button>
+        <button class="secondary" data-action="stop" data-target="selected" disabled>Stop selected group</button>
+        <button id="cancel" class="secondary" hidden>Cancel pending action</button>
+      </div>
+      <div id="operation-error" class="error" role="alert" hidden></div>
+      <div id="services" class="services"></div>
+    </section>
+    <section class="panel">
+      <h2>Connect from another computer</h2>
+      <p class="hint">On the web computer, open Studio → Settings → Rendering servers and enter the rendering computer's URLs below. These are destinations, not listen addresses.</p>
+      <div id="addresses"></div>
+      <p id="address-help" class="hint"></p>
+    </section>
+    <section id="log-panel" class="panel" hidden>
+      <div class="section-head"><h2 id="log-title">Logs</h2><button id="close-logs" class="secondary">Close logs</button></div>
+      <p class="hint">Showing the latest output. Logs refresh automatically and are also saved in engines/logs.</p>
+      <h3>Output</h3><pre id="log-out"></pre>
+      <h3>Errors and diagnostics</h3><pre id="log-err"></pre>
+    </section>
+    <footer class="hint"><p>Closing this browser tab leaves services running. Open the launcher again at any time.</p><p id="root"></p></footer>
+  </main>
+</body>
+</html>

@@ -1,81 +1,75 @@
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
-from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 @unittest.skipUnless(os.name == "nt", "requires Windows PowerShell")
-class PowerShellLauncherTest(unittest.TestCase):
-    def test_render_batch_wrapper_forwards_options(self):
+class LauncherEntryTest(unittest.TestCase):
+    def test_render_batch_preserves_network_default_and_forwards_options(self):
         with tempfile.TemporaryDirectory(prefix="render launcher ") as tmp:
             root = Path(tmp)
             shutil.copyfile(ROOT / "start-render.bat", root / "start-render.bat")
-            (root / "start.bat").write_text("@echo off\necho %*\n", encoding="ascii")
+            (root / "start.bat").write_text("@echo off\necho %*\n")
             result = subprocess.run(
-                ["cmd", "/d", "/c", str(root / "start-render.bat"), "-RenderHost", "192.0.2.10"],
+                ["cmd", "/d", "/c", str(root / "start-render.bat"), "-Model", "chosen.gguf"],
                 check=True, capture_output=True, text=True, timeout=10,
             )
-            self.assertEqual(result.stdout.strip(), "-Mode render -RenderHost 192.0.2.10")
+            self.assertEqual(result.stdout.strip(), "-RenderingOnly -Model chosen.gguf")
 
-    def test_modes_scope_start_and_stop(self):
-        with tempfile.TemporaryDirectory() as tmp:
+    def test_powershell_entry_forwards_options_to_shared_controller(self):
+        with tempfile.TemporaryDirectory(prefix="studio entry ") as tmp:
             root = Path(tmp)
             (root / "scripts").mkdir()
-            launcher = root / "scripts" / "start.ps1"
-            shutil.copyfile(ROOT / "scripts" / "start.ps1", launcher)
-            for mode, ports in (("all", [8080, 8188, 8000, 5173]),
-                                ("render", [8080, 8188]), ("web", [8000, 5173])):
-                for stop in (False, True):
-                    with self.subTest(mode=mode, stop=stop):
-                        command = r"""
-param($Launcher, $Mode, $Stopping)
-$global:ports = @()
-$global:actions = @()
-function Get-NetTCPConnection {
-    param($State, $LocalPort, $ErrorAction)
-    $global:ports += $LocalPort
-    if ($Stopping -eq 'yes') { [pscustomobject]@{ OwningProcess = $LocalPort } }
+            shutil.copyfile(ROOT / "scripts" / "start.ps1", root / "scripts" / "start.ps1")
+            harness = root / "test.ps1"
+            harness.write_text(r"""
+param($Launcher)
+function uv {
+    ConvertTo-Json -Compress @($args)
+    $global:LASTEXITCODE = 0
 }
-function Start-Process {
-    param($FilePath, $ArgumentList, $WorkingDirectory, $WindowStyle, [switch]$PassThru,
-          $RedirectStandardOutput, $RedirectStandardError)
-    $global:actions += @{ exe = $FilePath; args = @($ArgumentList) }
-    [pscustomobject]@{ Id = 123 }
+& $Launcher -Mode render -RenderHost 0.0.0.0 -Model 'a model.gguf' -NoBrowser -Restart
+""")
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness),
+                 str(root / "scripts" / "start.ps1")],
+                check=True, capture_output=True, text=True, timeout=20,
+            )
+            self.assertEqual(json.loads(result.stdout), [
+                "run", "--no-project", "--offline", "python", str(root / "scripts" / "launcher.py"),
+                "--mode", "render", "--render-host", "0.0.0.0", "--model", "a model.gguf",
+                "--no-browser", "--action", "restart",
+            ])
+
+    def test_rendering_shortcut_defaults_allow_explicit_host_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = Path(tmp) / "test.ps1"
+            harness.write_text(r"""
+param($Launcher, $HostOverride)
+function uv {
+    ConvertTo-Json -Compress @($args)
+    $global:LASTEXITCODE = 0
 }
-function Stop-Process {
-    param($Id, [switch]$Force)
-    $global:actions += $Id
-}
-& $Launcher -Mode $Mode -RenderHost '192.0.2.10' -Daemon -Stop:($Stopping -eq 'yes') | Out-Null
-ConvertTo-Json -Depth 5 -Compress @{ ports = @($global:ports); actions = @($global:actions) }
-"""
-                        harness = root / "test.ps1"
-                        harness.write_text(command, encoding="utf8")
-                        result = subprocess.run(
-                            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness),
-                             str(launcher), mode, "yes" if stop else "no"],
-                            check=True, capture_output=True, text=True, timeout=20,
-                        )
-                        data = json.loads(result.stdout.strip().splitlines()[-1])
-                        self.assertEqual(data["ports"], ports)
-                        self.assertEqual(len(data["actions"]), len(ports))
-                        if stop:
-                            self.assertEqual(data["actions"], ports)
-                        else:
-                            for port, action in zip(ports, data["actions"]):
-                                if port in (8080, 8188):
-                                    flag = "--host" if port == 8080 else "--listen"
-                                    args = action["args"]
-                                    self.assertEqual(args[args.index(flag) + 1], "192.0.2.10")
-                                elif port == 5173:
-                                    args = action["args"]
-                                    self.assertEqual(args[args.index("--host") + 1], "127.0.0.1")
+$options = @{ RenderingOnly = $true; NoBrowser = $true }
+if ($HostOverride) { $options.RenderHost = $HostOverride }
+& $Launcher @options
+""")
+            for override in ("", "192.0.2.10"):
+                with self.subTest(host=override):
+                    result = subprocess.run(
+                        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness),
+                         str(ROOT / "scripts" / "start.ps1"), override],
+                        check=True, capture_output=True, text=True, timeout=20,
+                    )
+                    args = json.loads(result.stdout)
+                    self.assertEqual(args[args.index("--mode") + 1], "render")
+                    self.assertEqual(args[args.index("--render-host") + 1], override or "0.0.0.0")
 
 
 if __name__ == "__main__":

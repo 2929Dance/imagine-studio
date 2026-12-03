@@ -1,3 +1,3 @@
 @echo off
-rem Start llama.cpp and ComfyUI only; pass options such as -RenderHost or -Model.
-call "%~dp0start.bat" -Mode render %*
+rem Open the control panel for rendering, allowing connections from other computers.
+call "%~dp0start.bat" -RenderingOnly %*

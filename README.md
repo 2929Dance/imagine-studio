@@ -76,7 +76,7 @@ To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the 
 
 - Windows or Linux with an NVIDIA GPU: **24 GB VRAM and 32 GB system RAM minimum** (tested on Windows and Linux with 24 GB cards).
 - Python 3.12+ with [uv](https://docs.astral.sh/uv/)
-- Node.js 22.12+ (required by Vite 8). On Linux with [nvm](https://github.com/nvm-sh/nvm) installed, `setup-backends.sh` installs the version in [`.nvmrc`](.nvmrc) (26) when your Node is too old, and `start.sh` switches to it automatically.
+- Node.js 22.12+ for the Studio website (required by Vite 8; not needed on rendering-only computers). On Linux with [nvm](https://github.com/nvm-sh/nvm) installed, `setup-backends.sh` installs the version in [`.nvmrc`](.nvmrc) (26) when your Node is too old. The launcher can find that installation even when opened from the desktop.
 - Git, and roughly 70 GB of disk for models
 
 The automatic rendering setup supports NVIDIA/CUDA only. Both setup scripts check for a GPU and working driver with `nvidia-smi` before installing anything; they stop with guidance instead of downloading CUDA on an unsupported machine. A web-only computer does not need an NVIDIA GPU: use `scripts/setup-backends.sh --web-only` on Linux or `scripts\setup-backends.ps1 -WebOnly` on Windows, then configure the remote rendering URLs in Settings. CPU, AMD and Intel rendering installs are not configured automatically.
@@ -132,13 +132,18 @@ MOSS Edit, CharRef and SnapRef are no longer used or downloaded; existing model 
 
 ## Run
 
-```powershell
-start.bat       # starts llama.cpp, ComfyUI, backend and frontend (Ctrl+C stops what it started)
-stop.bat
-restart.bat
-```
+**Windows:** double-click `start.bat`. **Linux:** open `Imagine Studio.desktop` (your file manager may first ask you to allow launching/trust this file), or run `./start.sh`. Both open the same local browser control panel. The panel uses Python's standard library: no Electron, extra GUI packages, Node.js or running Studio API are needed just to manage rendering services. On Windows the entry point uses the Python available through `uv`; on Linux the panel needs Python 3.10+.
 
-On Linux use `./start.sh`. Services that already answer on their port are left alone. Open <http://localhost:5173>.
+1. Choose **Everything**, **Rendering only**, or **Web only**.
+2. Choose **This computer only** or **Other computers on my network**, separately for rendering services and the website. A specific IPv4 interface is also available.
+3. Choose the prompt-enhancement GGUF model from `backend/models`, then **Save settings**.
+4. Click **Start selected group**. Service cards show Starting / Loading / Ready, with individual **Start**, **Stop**, **Restart** and **Logs** controls. **Open Studio** opens the website.
+
+Settings are remembered on this computer in `engines/launcher/settings.json`. Saving does not interrupt services; cards say **Settings changed** until restarted. Service logs are in `engines/logs`; controller diagnostics are in `engines/launcher/controller.log`. Missing models/dependencies and occupied ports are reported in the panel, not silently skipped.
+
+Closing the browser tab or the controller leaves services running. Open the launcher again to reconnect; only one controller runs per checkout, and process ownership survives a controller restart. It tracks process creation identities, not just PIDs or port numbers. It never stops a process it did not start. Stop/Restart wait for the Studio API's queued/running jobs, ComfyUI's queue and llama.cpp's active slots where applicable; **Cancel pending action** cancels the wait. If a running service cannot be queried, it is not assumed idle: the action waits and explains why. A partial failed/canceled action leaves services already started or stopped as they are.
+
+**Migrating from the old scripts:** if old services are still running, finish their jobs and stop them once in the terminal that launched them. The new panel labels them **Started elsewhere** rather than taking ownership. From then on, use the panel. `stop.bat` and `restart.bat` now open the panel with guidance; they do not immediately terminate processes. The previous terminal lifecycle flags (`--daemon`, `--stop`, `-Daemon`) are replaced by panel controls. Setup scripts remain available for installing/updating dependencies; they are not run automatically by the launcher.
 
 | Service | Port |
 | --- | --- |
@@ -147,27 +152,23 @@ On Linux use `./start.sh`. Services that already answer on their port are left a
 | Backend | 8000 |
 | Frontend (dev) | 5173 |
 
-[`scripts/start.ps1`](scripts/start.ps1) does the work and accepts `-Model <gguf>` to pick another LLM, `-ListenAll`, `-Daemon` to detach, and `-Stop`. Logs go to `engines/logs`. The Linux script takes `--model`, `--listen-all`, `--daemon` and `--stop`.
+The old PowerShell/Bash launch implementations have been replaced by thin entry points to [`scripts/launcher.py`](scripts/launcher.py). Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the small command-line interface, and `--no-browser` prints the local management URL for a manually opened browser. The URL includes a local access token; do not share it.
 
-Use `start.bat -Mode render` for llama.cpp + ComfyUI only, or `start.bat -Mode web` for the API + frontend only. Linux equivalents are `./start.sh --mode render` and `./start.sh --mode web`. The default mode is `all`. Modes also scope stopping and restarting: for example, `stop.bat -Mode web` or `restart.bat -Mode web` leaves rendering services alone; on Linux, use `./start.sh --mode web --stop` then `./start.sh --mode web`. Both groups use the same local service addresses, so they can be run in separate terminals on the same machine. Render-only mode does not require Node.js.
+The Windows `start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**, preserving its network-enabled default. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
 
-On Windows, double-click `start-render.bat` to start only llama.cpp and ComfyUI. It also forwards options, for example `start-render.bat -RenderHost 192.168.1.50`.
+### Separate rendering and web computers
 
-To prepare a Linux web-only machine, run `scripts/setup-backends.sh --web-only`, then `./start.sh --mode web`. This installs the API and frontend dependencies and demo gallery, skipping ComfyUI, custom nodes, PyTorch/CUDA and llama.cpp. `--verify` does not start ComfyUI in web-only mode.
+On the rendering computer, install rendering dependencies, open the launcher, choose **Rendering only** and allow other computers to use rendering services. Save and start. The panel lists ComfyUI and llama.cpp URLs using this computer's LAN/VPN addresses; use the address on your trusted network.
 
-For a separate rendering machine, bind rendering services to its trusted-network IP with `start.bat -Mode render -RenderHost 192.168.1.50` (Linux: `./start.sh --mode render --render-host 192.168.1.50`). On the web machine, set both endpoint URLs before starting:
+On the web computer, run `scripts/setup-backends.sh --web-only` (Linux) or `scripts\setup-backends.ps1 -WebOnly` (Windows). Open the launcher, choose **Web only**, save and start. In Studio, open **Settings > Rendering servers** and enter full URLs such as `http://192.168.1.50:8188` and `http://192.168.1.50:8080`, using the rendering computer's actual IP, not `0.0.0.0`.
 
-```powershell
-$env:IMAGINE_COMFY_URL = 'http://192.168.1.50:8188'
-$env:IMAGINE_LLM_URL = 'http://192.168.1.50:8080'
-.\start.bat -Mode web
-```
+Web-only mode sets `IMAGINE_WEB_ONLY=true`: model downloads and their Settings panel are disabled, and missing model downloads do not trigger the setup redirect. Install models on the rendering computer. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`). Output media transfers over ComfyUI's API. The web/API computer stores media, job history and metadata in `backend/data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its own output files.
 
-On Linux, use `IMAGINE_COMFY_URL=http://192.168.1.50:8188 IMAGINE_LLM_URL=http://192.168.1.50:8080 ./start.sh --mode web`. Web launcher mode sets `IMAGINE_WEB_ONLY=true`: model downloads and their Settings panel are disabled, and missing model downloads do not trigger the setup redirect. Install models on the rendering machine. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`). Output media transfers over ComfyUI's API. The web/API machine stores generated media, job history and metadata in `backend/data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its output files on the rendering machine. Keep both services behind a trusted LAN/VPN and firewall; they have no authentication. `-RenderHost` / `--render-host` defaults to `127.0.0.1` and is independent of the UI-only `-ListenAll` / `--listen-all` option. Restart already-running rendering services to change their bind addresses.
+Rendering URLs saved in Studio Settings apply without restarting the API, while generation/prompt preparation are idle. They persist in `backend/data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and override `IMAGINE_COMFY_URL` / `IMAGINE_LLM_URL`. Remove that file while the API is stopped to return to environment defaults. These URLs select connection destinations; the launcher controls local listening addresses and processes. The local panel does not remotely start or stop services on another computer.
 
-Alternatively, open **Settings > Rendering servers** to set the ComfyUI and llama.cpp URLs. Enter full URLs with ports using the rendering computer's IP or hostname, not `0.0.0.0`. Save while generation and prompt preparation are idle; changes apply without restarting the web backend, including to queued jobs that have not started. Unreachable servers can be saved; the existing service indicators report connectivity. URLs are saved on the web/API machine in `backend/data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and take precedence over the environment variables on subsequent starts. Remove that file while the web backend is stopped to return to environment defaults. These settings choose connection destinations; they do not launch services or change their listening addresses.
+To browse Studio from another device, allow network access for the **Studio website**, save, restart the frontend and open `http://<web-computer-IP>:5173`. This is independent of rendering access. An existing `.listen` file supplies the initial website-access default only until launcher settings are saved. The management panel itself always binds to `127.0.0.1` on a dynamically assigned port, with token and same-origin checks, and cannot be shared over the LAN.
 
-To reach the UI from another device (for example over Tailscale), start with `start.bat -ListenAll` or `./start.sh --listen-all`, or create an empty file named `.listen` in the repo root to make it the default (it is git-ignored), then open `http://<host>:5173`. Only the web UI binds to `0.0.0.0`; it proxies `/api` to the backend, and the backend, ComfyUI and llama.cpp stay on `127.0.0.1`. There is no authentication, so use this only on a network you trust.
+The generation services and Studio website have no sign-in protection: expose them only on a trusted LAN/VPN, restrict ports with your firewall, and never forward them directly to the internet.
 Prompt copying also works over HTTP where the browser supports selection-based copying; if it is blocked, select and copy the prompt manually.
 
 ## Configuration
@@ -234,7 +235,7 @@ frontend/src/
   components/       PromptBar, JobCard, FilterMenu, Tile, TagEditor, ...
   hooks/            useJobLive, useClickAway, useDismissed
   lib/              API client, presets, date helpers
-scripts/            Setup and start scripts
+scripts/            Setup, shared Python launcher and its browser control panel
 docs/screenshots/   Images used in this README
 ```
 

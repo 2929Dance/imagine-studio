@@ -1,5 +1,3 @@
 @echo off
-rem Double-click to start everything in this window; close it or press Ctrl+C to stop.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" %*
-echo.
-pause
+rem Open the local service control panel without keeping a terminal window open.
+start "" powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" %*

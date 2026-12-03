@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-# Starts everything in this terminal; Ctrl+C stops it. Pass --daemon to detach, --stop to stop.
+# Open the local service control panel. Closing it leaves services running.
 exec "$(dirname "${BASH_SOURCE[0]}")/scripts/start.sh" "$@"

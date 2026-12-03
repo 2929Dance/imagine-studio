@@ -1,4 +1,4 @@
-# Sourced by start.sh and setup-backends.sh. Makes a Node.js that Vite 8 can run (20.19+ or 22.12+) the active one,
+# Sourced by setup-backends.sh. Makes a Node.js that Vite 8 can run (20.19+ or 22.12+) the active one,
 # using nvm and the repo's .nvmrc when the current Node is too old.
 
 node_ok() {
