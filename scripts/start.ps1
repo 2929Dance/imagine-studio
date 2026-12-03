@@ -12,6 +12,7 @@ param(
     [switch]$Stop
 )
 $ErrorActionPreference = 'Stop'
+if ($Mode -eq 'web') { $env:IMAGINE_WEB_ONLY = 'true' }
 $uiHost = '127.0.0.1'
 $root = Split-Path -Parent $PSScriptRoot
 if ($ListenAll -or (Test-Path (Join-Path $root '.listen'))) { $env:IMAGINE_LISTEN_ALL = '1'; $uiHost = '0.0.0.0' }

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     comfy_url: str = "http://127.0.0.1:8188"
     llm_url: str = "http://127.0.0.1:8080"
+    web_only: bool = False  # model downloads belong on the rendering machine
     data_dir: Path = BACKEND_DIR / "data"
     workflows_dir: Path = BACKEND_DIR / "comfy_workflows"
     models_dir: Path = BACKEND_DIR / "models"

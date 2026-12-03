@@ -221,6 +221,8 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
   const needsToken = missing.some((i) => i.needs_token)
   const failed = missing.some((i) => i.status === 'error')
 
+  if (st?.downloads_enabled === false) return null
+
   return (
     <section className="settings-files">
       <h3>{t('models')}</h3>

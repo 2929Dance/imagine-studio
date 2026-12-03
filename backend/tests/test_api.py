@@ -187,6 +187,19 @@ def test_setup_endpoints_accept_json_body(ctx, monkeypatch):
     assert c.post("/api/setup/download", json={"profile": "bogus"}).status_code == 422
 
 
+def test_web_only_disables_model_downloads(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", web_only=True,
+                        models_manifest=tmp_path / "no-manifest.json")
+    with TestClient(create_app(settings, FakeComfy(), FakeLlm())) as c:
+        status = c.get("/api/setup").json()
+        assert status["downloads_enabled"] is False
+        assert status["ready"] and not status["running"] and status["items"] == []
+        response = c.post("/api/setup/download", json={"profile": "sfw"})
+        assert response.status_code == 409 and "web-only" in response.text
+        assert not settings.models_dir.exists()
+        assert not (settings.data_dir / "setup.json").exists()
+
+
 def test_reel_batches_exclude_seen_and_preserve_filters(ctx):
     c, _, _ = ctx
     db = c.app.state.deps.db

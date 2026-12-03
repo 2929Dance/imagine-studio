@@ -23,6 +23,7 @@ case "$MODE" in
   all|render|web) ;;
   *) echo "unknown mode: $MODE (expected all, render or web)" >&2; exit 2 ;;
 esac
+if [ "$MODE" = web ]; then export IMAGINE_WEB_ONLY=true; fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/node-env.sh"

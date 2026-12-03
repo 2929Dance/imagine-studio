@@ -47,6 +47,7 @@ class SetupStatus(BaseModel):
     running: bool
     ready: bool  # every file of the profile is present
     items: list[ItemStatus]
+    downloads_enabled: bool = True
 
 
 def load_items(manifest: Path) -> list[Item]:
@@ -60,7 +61,7 @@ def load_items(manifest: Path) -> list[Item]:
 class Installer:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self.items = load_items(settings.models_manifest)
+        self.items = [] if settings.web_only else load_items(settings.models_manifest)
         self._transport = transport
         self._state: dict[str, dict] = {}
         self._task: asyncio.Task | None = None
@@ -97,7 +98,8 @@ class Installer:
                 bytes=st.get("bytes", 0), total=st.get("total"), error=None if present else st.get("error"),
                 needs_token=i.civitai and not present and not self._token_for(i),
             ))
-        return SetupStatus(profile=profile, running=self.running, ready=all(x.status == "present" for x in out), items=out)
+        return SetupStatus(profile=profile, running=self.running, ready=all(x.status == "present" for x in out),
+                           items=out, downloads_enabled=not self.settings.web_only)
 
     @property
     def running(self) -> bool:
@@ -107,6 +109,8 @@ class Installer:
         return self._token or os.environ.get("CIVITAI_TOKEN") if item.civitai else os.environ.get("HF_TOKEN")
 
     def start(self, profile: Profile, civitai_token: str | None = None) -> None:
+        if self.settings.web_only:
+            raise RuntimeError("Model downloads are disabled in web-only mode; install models on the rendering machine.")
         if self.running:
             raise RuntimeError("a download is already running")
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)

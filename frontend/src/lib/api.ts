@@ -91,7 +91,7 @@ export interface SetupItem {
   needs_token: boolean
   url: string
 }
-export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[] }
+export interface SetupStatus { profile: SetupProfile; running: boolean; ready: boolean; items: SetupItem[]; downloads_enabled: boolean }
 export interface DeleteResult { count: number; liked_ids: string[] }
 export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
