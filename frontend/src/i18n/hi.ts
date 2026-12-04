@@ -19,6 +19,7 @@ export const hi = {
   renameTagDescription: { other: 'वर्तमान में इस टैग का उपयोग करने वाले {count} आइटम में इसे “{name}” से बदला जाएगा।' },
   mergeTagDescription: { other: 'वर्तमान में इस टैग का उपयोग करने वाले {count} आइटम में इसे “{name}” से बदला जाएगा और टैग मिला दिए जाएँगे।' },
   modelHelp: 'डाउनलोड {path} में सहेजे जाते हैं। मौजूदा फ़ाइलें बनी रहती हैं और रुके हुए डाउनलोड फिर शुरू होते हैं।',
+  profileWebOnly: 'रेंडरिंग कंप्यूटर पर स्थापित मॉडल प्रोफ़ाइल चुनें। यहाँ डाउनलोड बंद रहेंगे।',
   profileSfw: 'मूल Moss Image मॉडल', profileNsfw: 'Moody Moss Mix और अनलॉक किए गए H3 LoRA',
   tokenHelp: 'Civitai API टोकन (केवल मेमोरी में रखा जाता है; आप फ़ाइलें स्वयं भी डाउनलोड कर सकते हैं)', token: 'Civitai API टोकन',
   installed: 'इंस्टॉल है', downloading: 'डाउनलोड हो रहा है', queued: 'कतार में', failed: 'विफल',

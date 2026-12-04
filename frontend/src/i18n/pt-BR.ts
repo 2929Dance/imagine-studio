@@ -19,6 +19,7 @@ export const pt_BR = {
   renameTagDescription: { zero: 'Esta etiqueta será alterada para “{name}” em {count} itens que a utilizam.', one: 'Esta etiqueta será alterada para “{name}” em {count} item que a utiliza.', other: 'Esta etiqueta será alterada para “{name}” em {count} itens que a utilizam.' },
   mergeTagDescription: { zero: 'Esta etiqueta será alterada para “{name}” em {count} itens que a utilizam. As etiquetas serão mescladas.', one: 'Esta etiqueta será alterada para “{name}” em {count} item que a utiliza. As etiquetas serão mescladas.', other: 'Esta etiqueta será alterada para “{name}” em {count} itens que a utilizam. As etiquetas serão mescladas.' },
   modelHelp: 'Os downloads são salvos em {path}. Arquivos existentes são mantidos e downloads interrompidos são retomados.',
+  profileWebOnly: 'Escolha qual perfil de modelo está instalado no computador de renderização. Os downloads continuam desativados aqui.',
   profileSfw: 'O modelo original Moss Image', profileNsfw: 'Moody Moss Mix e os LoRAs H3 desbloqueados',
   tokenHelp: 'Token da API Civitai (mantido apenas na memória; você também pode baixar os arquivos manualmente)', token: 'Token da API Civitai',
   installed: 'Instalado', downloading: 'Baixando', queued: 'Na fila', failed: 'Falhou',

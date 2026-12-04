@@ -19,6 +19,7 @@ from .comfy import ComfyClient, ComfyError
 from .config import Settings
 from .db import Database
 from .events import EventBus
+from .installer import saved_profile
 from .llm import LlmClient
 from .tagging import auto_tag
 from .schemas import REQUEST_VERSION, clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage
@@ -479,7 +480,10 @@ class Worker:
     def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
         req = job.request
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
-        unet = wf.moss_model(self.d.settings.models_dir)  # None keeps the workflow's own default
+        profile = saved_profile(self.d.settings.data_dir / "setup.json")
+        if self.d.settings.web_only and profile is None:
+            profile = "sfw"
+        unet = wf.moss_model(self.d.settings.models_dir, profile, remote=self.d.settings.web_only)
         hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods)
                  if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
         if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>

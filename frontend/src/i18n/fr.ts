@@ -22,6 +22,7 @@ export const fr = {
   renameTagDescription: { one: 'Cette étiquette sera remplacée par « {name} » dans {count} élément qui l’utilise.', other: 'Cette étiquette sera remplacée par « {name} » dans {count} éléments qui l’utilisent.' },
   mergeTagDescription: { one: 'Cette étiquette sera remplacée par « {name} » dans {count} élément qui l’utilise. Les étiquettes seront fusionnées.', other: 'Cette étiquette sera remplacée par « {name} » dans {count} éléments qui l’utilisent. Les étiquettes seront fusionnées.' },
   modelHelp: 'Les fichiers sont téléchargés dans {path}. Les fichiers existants sont conservés et les téléchargements interrompus reprennent.',
+  profileWebOnly: 'Choisissez le profil de modèle installé sur l’ordinateur de rendu. Les téléchargements restent désactivés ici.',
   profileSfw: 'Le modèle Moss Image d’origine', profileNsfw: 'Moody Moss Mix et les LoRA H3 déverrouillés',
   tokenHelp: 'Jeton API Civitai (conservé uniquement en mémoire ; vous pouvez aussi télécharger les fichiers manuellement)', token: 'Jeton API Civitai',
   installed: 'Installé', downloading: 'Téléchargement', queued: 'En attente', failed: 'Échec',

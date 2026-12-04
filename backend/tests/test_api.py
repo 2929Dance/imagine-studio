@@ -195,10 +195,18 @@ def test_web_only_disables_model_downloads(tmp_path):
         status = c.get("/api/setup").json()
         assert status["downloads_enabled"] is False
         assert status["ready"] and not status["running"] and status["items"] == []
+        selected = c.put("/api/setup/profile", json={"profile": "nsfw"}).json()
+        assert selected["profile"] == "nsfw" and selected["downloads_enabled"] is False
+        assert c.get("/api/setup").json()["profile"] == "nsfw"
+        assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
+        assert c.app.state.deps.comfy.graphs[-1][w.M_UNET]["inputs"]["unet_name"] == w.MOSS_MODELS[0]
+        assert c.put("/api/setup/profile", json={"profile": "sfw"}).json()["profile"] == "sfw"
+        assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
+        assert c.app.state.deps.comfy.graphs[-1][w.M_UNET]["inputs"]["unet_name"] == w.MOSS_MODELS[1]
         response = c.post("/api/setup/download", json={"profile": "sfw"})
         assert response.status_code == 409 and "web-only" in response.text
         assert not settings.models_dir.exists()
-        assert not (settings.data_dir / "setup.json").exists()
+        assert json.loads((settings.data_dir / "setup.json").read_text()) == {"profile": "sfw"}
 
 
 def test_render_servers_apply_persist_and_route_requests(tmp_path):

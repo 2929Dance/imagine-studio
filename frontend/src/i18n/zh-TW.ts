@@ -19,6 +19,7 @@ export const zh_TW = {
   renameTagDescription: { other: '將目前使用此標籤的 {count} 個項目中的標籤改為「{name}」。' },
   mergeTagDescription: { other: '將目前使用此標籤的 {count} 個項目中的標籤改為「{name}」，並合併標籤。' },
   modelHelp: '下載的檔案會儲存在 {path}。既有檔案會保留，中斷的下載會繼續。',
+  profileWebOnly: '選擇算繪電腦上已安裝的模型設定。此處仍會停用下載。',
   profileSfw: '原版 Moss Image 模型', profileNsfw: 'Moody Moss Mix 和解除限制的 H3 LoRA',
   tokenHelp: 'Civitai API 權杖（僅保留在記憶體中；也可自行下載檔案）', token: 'Civitai API 權杖',
   installed: '已安裝', downloading: '下載中', queued: '排隊中', failed: '失敗',

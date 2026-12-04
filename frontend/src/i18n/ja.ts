@@ -20,6 +20,7 @@ export const ja = {
   renameTagDescription: { other: '現在タグが付いている{count}件のアイテムのタグを「{name}」に変更します。' },
   mergeTagDescription: { other: '現在タグが付いている{count}件のアイテムのタグを「{name}」に変更し、タグを統合します。' },
   modelHelp: 'ダウンロード先は {path} です。既存のファイルは保持され、中断したダウンロードは再開されます。',
+  profileWebOnly: 'レンダリング用コンピューターにインストール済みのモデルプロファイルを選択します。ここではダウンロードは無効のままです。',
   profileSfw: '標準の Moss Image モデル', profileNsfw: 'Moody Moss Mix と制限解除済みの H3 LoRA',
   tokenHelp: 'Civitai API トークン（メモリ内にのみ保持。手動でファイルをダウンロードすることもできます）', token: 'Civitai API トークン',
   installed: 'インストール済み', downloading: 'ダウンロード中', queued: '待機中', failed: '失敗',

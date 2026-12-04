@@ -28,6 +28,7 @@ export const en = {
     other: 'This changes the tag on {count} currently tagged assets to "{name}". The tags will be merged.',
   },
   modelHelp: 'Downloads go to {path}. Files you already have are kept and interrupted downloads resume.',
+  profileWebOnly: 'Choose which model profile is installed on the rendering computer. Downloads remain disabled here.',
   profileSfw: 'The stock Moss Image model', profileNsfw: 'Moody Moss Mix and the unlocked H3 LoRAs',
   tokenHelp: 'Civitai API token (kept in memory only; or download those files yourself)', token: 'Civitai API token',
   installed: 'Installed', downloading: 'Downloading', queued: 'Queued', failed: 'Failed',

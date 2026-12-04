@@ -50,6 +50,14 @@ class SetupStatus(BaseModel):
     downloads_enabled: bool = True
 
 
+def saved_profile(path: Path) -> Profile | None:
+    try:
+        profile = json.loads(path.read_text(encoding="utf8")).get("profile")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return profile if profile in ("sfw", "nsfw") else None
+
+
 def load_items(manifest: Path) -> list[Item]:
     items = []
     for m in json.loads(manifest.read_text(encoding="utf8")):
@@ -72,12 +80,9 @@ class Installer:
         return self.settings.data_dir / "setup.json"
 
     def profile(self) -> Profile:
-        try:
-            p = json.loads(self._profile_file.read_text(encoding="utf8")).get("profile")
-        except (OSError, ValueError):
-            p = None
-        if p in ("sfw", "nsfw"):
-            return p
+        profile = saved_profile(self._profile_file)
+        if profile:
+            return profile
         # an existing install keeps the profile it was set up with
         return "nsfw" if any((self.settings.models_dir / i.dest).exists() for i in self.items if i.profile == "nsfw") else "sfw"
 
@@ -105,6 +110,13 @@ class Installer:
     def running(self) -> bool:
         return self._task is not None and not self._task.done()
 
+    def select_profile(self, profile: Profile) -> SetupStatus:
+        if self.running:
+            raise RuntimeError("a download is already running")
+        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
+        self._profile_file.write_text(json.dumps({"profile": profile}), encoding="utf8")
+        return self.status(profile)
+
     def _token_for(self, item: Item) -> str | None:
         return self._token or os.environ.get("CIVITAI_TOKEN") if item.civitai else os.environ.get("HF_TOKEN")
 
@@ -113,8 +125,7 @@ class Installer:
             raise RuntimeError("Model downloads are disabled in web-only mode; install models on the rendering machine.")
         if self.running:
             raise RuntimeError("a download is already running")
-        self.settings.data_dir.mkdir(parents=True, exist_ok=True)
-        self._profile_file.write_text(json.dumps({"profile": profile}), encoding="utf8")
+        self.select_profile(profile)
         if civitai_token and civitai_token.strip():
             self._token = civitai_token.strip()
         todo = [i for i in self.items if (not i.profile or i.profile == profile) and not self._path(i).exists()]

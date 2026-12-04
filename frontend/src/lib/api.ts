@@ -120,6 +120,7 @@ export const api = {
   servers: () => req<RenderServers>('/settings/servers'),
   saveServers: (body: RenderServers) => req<RenderServers>('/settings/servers', json('PUT', body)),
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
+  saveSetupProfile: (profile: SetupProfile) => req<SetupStatus>('/setup/profile', json('PUT', { profile })),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),
   cancelSetup: () => req<SetupStatus>('/setup/cancel', json('POST')),
   capabilities: () => req<Capabilities>('/capabilities'),

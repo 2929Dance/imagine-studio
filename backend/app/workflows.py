@@ -90,8 +90,11 @@ def with_refmod_resources(resources: list, names: list[str]) -> list:
     return list(dict.fromkeys([*resources, *additions]))
 
 
-def moss_model(models_dir: Path) -> str | None:
-    for name in MOSS_MODELS:
+def moss_model(models_dir: Path, profile: str | None = None, remote: bool = False) -> str | None:
+    names = [MOSS_MODELS[0] if profile == "nsfw" else MOSS_MODELS[1]] if profile else MOSS_MODELS
+    if remote and profile:
+        return names[0]
+    for name in names:
         if (models_dir / "diffusion_models" / name).exists():
             return name
     return None

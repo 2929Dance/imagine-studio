@@ -46,6 +46,10 @@ class SetupStart(BaseModel):
     civitai_token: str | None = None
 
 
+class SetupProfileSelect(BaseModel):
+    profile: Profile
+
+
 def create_app(settings: Settings | None = None, comfy=None, llm=None, installer: Installer | None = None) -> FastAPI:
     settings = settings or Settings()
     thumbnail_slots = asyncio.Semaphore(3)
@@ -125,6 +129,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     @app.get("/api/setup", response_model=SetupStatus)
     async def setup_status(profile: Profile | None = None):
         return inst.status(profile)
+
+    @app.put("/api/setup/profile", response_model=SetupStatus)
+    async def setup_profile(body: SetupProfileSelect):
+        try:
+            return inst.select_profile(body.profile)
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from e
 
     @app.post("/api/setup/download", response_model=SetupStatus, status_code=202)
     async def setup_download(body: SetupStart):

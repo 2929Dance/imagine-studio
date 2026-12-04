@@ -184,6 +184,11 @@ def test_moss_model_fallback(tmp_path):
     assert w.moss_model(tmp_path) is None
     (d / w.MOSS_MODELS[1]).touch()
     assert w.moss_model(tmp_path) == w.MOSS_MODELS[1]
+    assert w.moss_model(tmp_path, "nsfw", remote=True) == w.MOSS_MODELS[0]
+    assert w.moss_model(tmp_path, "sfw", remote=True) == w.MOSS_MODELS[1]
+    (d / w.MOSS_MODELS[0]).touch()
+    assert w.moss_model(tmp_path, "sfw") == w.MOSS_MODELS[1]
+    assert w.moss_model(tmp_path, "nsfw") == w.MOSS_MODELS[0]
     g = w.build_moss(MOSS, prompt="x", unet=w.MOSS_MODELS[1], **COMMON)
     assert g["18:1"]["inputs"]["unet_name"] == w.MOSS_MODELS[1]
 

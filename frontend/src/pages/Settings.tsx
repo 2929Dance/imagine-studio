@@ -254,7 +254,15 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
     return () => clearInterval(t)
   }, [st?.running, refresh])
 
-  const pick = (p: SetupProfile) => { setProfile(p); refresh(p) }
+  const pick = async (p: SetupProfile) => {
+    setError(null)
+    try {
+      setSt(await api.saveSetupProfile(p))
+      setProfile(p)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
   useEffect(() => {
     const running = !!st?.running
     if (wasRunning.current && !running && present > presentAtStart.current) setRestart(true)
@@ -272,25 +280,23 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
   const needsToken = missing.some((i) => i.needs_token)
   const failed = missing.some((i) => i.status === 'error')
 
-  if (st?.downloads_enabled === false) return null
-
   return (
     <section className="settings-files">
       <h3>{t('models')}</h3>
-      <p className="hint">{t('modelHelp', { path: 'backend/models' })}</p>
+      <p className="hint">{st?.downloads_enabled === false ? t('profileWebOnly') : t('modelHelp', { path: 'backend/models' })}</p>
       <div className="setup-profile">
         {(['sfw', 'nsfw'] as const).map((p) => (
-          <button key={p} className={profile === p ? 'on' : ''} disabled={st?.running} onClick={() => pick(p)}>{p.toUpperCase()}</button>
+          <button key={p} className={profile === p ? 'on' : ''} disabled={!st || st.running} onClick={() => void pick(p)}>{p.toUpperCase()}</button>
         ))}
         <span className="hint">{t(profile === 'nsfw' ? 'profileNsfw' : 'profileSfw')}</span>
       </div>
-      {needsToken && (
+      {st?.downloads_enabled !== false && needsToken && (
         <label className="setup-token">
           <span className="hint">{t('tokenHelp')}</span>
           <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('token')} autoComplete="off" />
         </label>
       )}
-      <ul className="setup-items">
+      {st?.downloads_enabled !== false && <ul className="setup-items">
         {st?.items.map((i) => (
           <li key={i.id} className={`${i.status}${open === i.id ? ' open' : ''}`}>
             <div className="setup-row" role="button" tabIndex={0} title={t('fileLocation')}
@@ -309,12 +315,12 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
             {i.status === 'downloading' && <progress value={i.total ? i.bytes / i.total : undefined} max={1} />}
           </li>
         ))}
-      </ul>
+      </ul>}
       {error && <p className="error">{error}</p>}
       {restart && !st?.running && (
         <p className="setup-restart"><b>{t('restartRequired')}</b> {t('restartHelp')}</p>
       )}
-      <div className="setup-actions">
+      {st?.downloads_enabled !== false && <div className="setup-actions">
         {st?.running
           ? <button onClick={cancel}>{t('cancel')}</button>
           : st?.ready
@@ -323,7 +329,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
                 <button className="primary" disabled={!st || !missing.length} onClick={start}>{t(failed ? 'retryFiles' : 'downloadFiles', { count: missing.length })}</button>
                 <button className="ghost" onClick={onDone}>{t('skip')}</button>
               </>}
-      </div>
+      </div>}
     </section>
   )
 }
