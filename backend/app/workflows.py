@@ -35,7 +35,8 @@ H3_VAES = dict(video="minimax_h3_sol_vae_int8_convrot.safetensors", audio="minim
 # Fizgig's single-frame decoder needs the MT video VAE, not Sol's decoder interface.
 H3_STILL_VAES = {**H3_VAES, "video": "minimax_h3_video_vae_mt_fp16.safetensors"}
 MIO_REFMOD_AIR = "urn:air:minimaxh3:unknown:civitai:3020701@3429772+3325448"
-REFMOD_RESOURCES = {"mio": MIO_REFMOD_AIR}
+RUNA_REFMOD_AIR = "urn:air:minimaxh3:lora:civitai:3073354@3501538+3414203"
+REFMOD_RESOURCES = {"mio": MIO_REFMOD_AIR, "runa": RUNA_REFMOD_AIR}
 # MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",

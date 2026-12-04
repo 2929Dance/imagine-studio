@@ -82,10 +82,12 @@ def test_checkpoint_resources():
     assert md.civitai_resources(w.h3_resources(model="silktie"))[0]["modelVersionId"] == 3493040
     assert w.h3_resources(model="default")[:2] == w.H_MODELS
     resources = w.with_refmod_resources(w.h3_resources(), ["mio_refMod", "runa_refMod", "mio_refMod"])
-    assert resources[-1] == w.MIO_REFMOD_AIR and resources.count(w.MIO_REFMOD_AIR) == 1
+    assert resources[-2:] == [w.MIO_REFMOD_AIR, w.RUNA_REFMOD_AIR]
+    assert resources.count(w.MIO_REFMOD_AIR) == resources.count(w.RUNA_REFMOD_AIR) == 1
     graph = md.compat_graph("mio", seed=1, size=(512, 512), details={}, resources=resources)
     loaders = [node["inputs"]["lora_name"] for node in graph.values() if node["class_type"] == "LoraLoaderModelOnly"]
-    assert loaders == [w.MIO_REFMOD_AIR]
+    assert loaders == [w.MIO_REFMOD_AIR, w.RUNA_REFMOD_AIR]
+    assert md.civitai_resources(resources)[-1]["modelVersionId"] == 3501538
 
 
 def test_h3_sampler_pairs():
