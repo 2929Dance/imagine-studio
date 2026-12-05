@@ -14,10 +14,19 @@ class LauncherEntryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="studio entry ") as tmp:
             root = Path(tmp)
             (root / "scripts").mkdir()
-            for name in ("start.sh", "scripts/start.sh"):
+            for name in ("start.sh", "scripts/start.sh", "scripts/setup_check.py"):
                 destination = root / name
                 shutil.copyfile(ROOT / name, destination)
-                destination.chmod(0o755)
+                if destination.suffix == ".sh":
+                    destination.chmod(0o755)
+            (root / "backend" / ".venv").mkdir(parents=True)
+            (root / "frontend" / "node_modules").mkdir(parents=True)
+            comfy = root / "engines" / "ComfyUI" / ".venv" / "bin"
+            comfy.mkdir(parents=True)
+            (comfy / "python").touch()
+            llama = root / "engines" / "llama.cpp"
+            llama.mkdir(parents=True)
+            (llama / "llama-server").touch()
             (root / "scripts" / "launcher.py").write_text("import json, sys; print(json.dumps(sys.argv[1:]))")
             result = subprocess.run(
                 ["bash", str(root / "start.sh"), "--mode", "render", "--model", "a model.gguf", "--no-browser"],

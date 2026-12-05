@@ -26,6 +26,30 @@ try {
     }
     $launcher = Join-Path $PSScriptRoot 'launcher.py'
     $options = @('run', '--no-project', '--offline', 'python', $launcher)
+    $directAction = $Stop -or $Restart -or $Cancel
+    if (-not $directAction) {
+        $check = @('run', '--no-project', '--offline', 'python', (Join-Path $PSScriptRoot 'setup_check.py'))
+        if ($RenderingOnly) { $check += '--rendering-only' }
+        elseif ($Mode) { $check += @('--mode', $Mode) }
+        $state = @(& uv @check)
+        if ($LASTEXITCODE -eq 0 -and $state.Count -gt 1) {
+            $setupMode, $missing = $state
+            $message = "Setup is incomplete for $setupMode mode: $($missing -join ', '). Start setup now?"
+            $answer = if ($NoBrowser) {
+                (Read-Host "$message [y/N]") -match '^(y|yes)$'
+            } else {
+                $shell = New-Object -ComObject WScript.Shell
+                $shell.Popup($message, 0, 'Imagine Studio Setup', 0x24) -eq 6
+            }
+            if ($answer) {
+                $setup = Join-Path $PSScriptRoot 'setup-backends.ps1'
+                $setupArguments = "-NoProfile -ExecutionPolicy Bypass -File `"$setup`""
+                if ($setupMode -eq 'web') { $setupArguments += ' -WebOnly' }
+                Start-Process powershell.exe -ArgumentList $setupArguments
+                exit 0
+            }
+        }
+    }
     if ($RenderingOnly) { $options += '--rendering-only' }
     if ($Mode) { $options += @('--mode', $Mode) }
     if ($RenderHost) { $options += @('--render-host', $RenderHost) }

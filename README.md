@@ -144,6 +144,8 @@ Both profiles use the MotionTie INT8 checkpoint for H3 images and videos. The se
 
 **Windows:** double-click `start.bat`. **Linux:** open `Imagine Studio.desktop` (your file manager may first ask you to allow launching/trust this file), or run `./start.sh`. Both open the same browser control panel. The panel uses Python's standard library: no Electron, extra GUI packages, Node.js or running Studio API are needed just to manage rendering services. On Windows the entry point uses the Python available through `uv`; on Linux the panel needs Python 3.10+.
 
+The `start.bat` and `./start.sh` entry points check the components required by the selected or saved mode. If setup is incomplete, they ask before running the shared setup command. Stop, Restart and Cancel terminal actions skip this check so they can still be used on a partially installed checkout.
+
 1. Choose **Everything**, **Rendering only**, or **Web only**.
 2. Choose **This computer only** or **Other computers on my network**, separately for rendering services and the website. A specific IPv4 interface is also available.
 3. Choose the prompt-enhancement GGUF model from `backend/models`, then **Save settings**.
