@@ -24,7 +24,7 @@ export const pt_BR = {
   motionSpeed: 'Movimento', motionSpeedHelp: 'Valores negativos deixam o movimento mais lento; positivos o aceleram.',
   modelCredit: 'Modelo / créditos',
   tokenHelp: 'Token da API Civitai (mantido apenas na memória; você também pode baixar os arquivos manualmente)', token: 'Token da API Civitai',
-  installed: 'Instalado', downloading: 'Baixando', queued: 'Na fila', failed: 'Falhou',
+  installed: 'Instalado', onRenderingMachine: 'No computador de renderização', downloading: 'Baixando', queued: 'Na fila', failed: 'Falhou',
   needsToken: 'Requer token Civitai', missing: 'Ausente', fileLocation: 'Mostrar onde obter este arquivo manualmente',
   fileName: 'Nome do arquivo', folder: 'Pasta', restartRequired: 'É necessário reiniciar.',
   restartHelp: 'Pare e reinicie o Imagine Studio para carregar os novos modelos.',

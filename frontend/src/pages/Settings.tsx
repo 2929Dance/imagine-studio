@@ -228,6 +228,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
     : `${new Intl.NumberFormat(locale).format(Math.max(1, Math.round(n / 1e6)))} MB`
   const label = (i: SetupItem) => {
     if (i.status === 'present') return t('installed')
+    if (i.status === 'remote') return t('onRenderingMachine')
     if (i.status === 'downloading') return i.total ? `${new Intl.NumberFormat(locale, { style: 'percent' }).format(Math.floor(i.bytes / i.total * 100) / 100)} · ${gb(i.bytes)} / ${gb(i.total)}` : gb(i.bytes)
     if (i.status === 'queued') return t('queued')
     if (i.status === 'error') return i.error ?? t('failed')
@@ -296,7 +297,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
           <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('token')} autoComplete="off" />
         </label>
       )}
-      {st?.downloads_enabled !== false && <ul className="setup-items">
+      <ul className="setup-items">
         {st?.items.map((i) => (
           <li key={i.id} className={`${i.status}${open === i.id ? ' open' : ''}`}>
             <div className="setup-row" role="button" tabIndex={0} title={t('fileLocation')}
@@ -315,7 +316,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
             {i.status === 'downloading' && <progress value={i.total ? i.bytes / i.total : undefined} max={1} />}
           </li>
         ))}
-      </ul>}
+      </ul>
       {error && <p className="error">{error}</p>}
       {restart && !st?.running && (
         <p className="setup-restart"><b>{t('restartRequired')}</b> {t('restartHelp')}</p>

@@ -27,7 +27,7 @@ export const fr = {
   motionSpeed: 'Mouvement', motionSpeedHelp: 'Les valeurs négatives ralentissent le mouvement ; les positives l’accélèrent.',
   modelCredit: 'Modèle / crédits',
   tokenHelp: 'Jeton API Civitai (conservé uniquement en mémoire ; vous pouvez aussi télécharger les fichiers manuellement)', token: 'Jeton API Civitai',
-  installed: 'Installé', downloading: 'Téléchargement', queued: 'En attente', failed: 'Échec',
+  installed: 'Installé', onRenderingMachine: 'Sur l’ordinateur de rendu', downloading: 'Téléchargement', queued: 'En attente', failed: 'Échec',
   needsToken: 'Jeton Civitai requis', missing: 'Manquant', fileLocation: 'Afficher où obtenir ce fichier manuellement',
   fileName: 'Nom du fichier', folder: 'Dossier', restartRequired: 'Redémarrage nécessaire.',
   restartHelp: 'Arrêtez puis redémarrez Imagine Studio pour charger les nouveaux modèles.',

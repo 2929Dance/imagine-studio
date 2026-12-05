@@ -24,7 +24,7 @@ export const ru = {
   motionSpeed: 'Движение', motionSpeedHelp: 'Отрицательные значения замедляют движение, а положительные ускоряют его.',
   modelCredit: 'Модель / авторство',
   tokenHelp: 'Токен API Civitai (хранится только в памяти; файлы также можно скачать вручную)', token: 'Токен API Civitai',
-  installed: 'Установлено', downloading: 'Загрузка', queued: 'В очереди', failed: 'Ошибка',
+  installed: 'Установлено', onRenderingMachine: 'На компьютере рендеринга', downloading: 'Загрузка', queued: 'В очереди', failed: 'Ошибка',
   needsToken: 'Нужен токен Civitai', missing: 'Отсутствует', fileLocation: 'Показать, где скачать файл вручную',
   fileName: 'Имя файла', folder: 'Папка', restartRequired: 'Требуется перезапуск.',
   restartHelp: 'Остановите и снова запустите Imagine Studio, чтобы загрузить новые модели.',

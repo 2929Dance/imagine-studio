@@ -24,7 +24,7 @@ export const id = {
   motionSpeed: 'Gerakan', motionSpeedHelp: 'Nilai negatif memperlambat gerakan; nilai positif mempercepatnya.',
   modelCredit: 'Model / kredit',
   tokenHelp: 'Token API Civitai (hanya disimpan di memori; Anda juga dapat mengunduh berkas sendiri)', token: 'Token API Civitai',
-  installed: 'Terpasang', downloading: 'Mengunduh', queued: 'Dalam antrean', failed: 'Gagal',
+  installed: 'Terpasang', onRenderingMachine: 'Di komputer rendering', downloading: 'Mengunduh', queued: 'Dalam antrean', failed: 'Gagal',
   needsToken: 'Memerlukan token Civitai', missing: 'Tidak ada', fileLocation: 'Tampilkan tempat memperoleh berkas ini secara manual',
   fileName: 'Nama berkas', folder: 'Folder', restartRequired: 'Perlu dimulai ulang.',
   restartHelp: 'Hentikan dan mulai ulang Imagine Studio agar model baru dimuat.',

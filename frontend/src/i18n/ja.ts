@@ -25,7 +25,7 @@ export const ja = {
   motionSpeed: '動き', motionSpeedHelp: '負の値は動きを遅くし、正の値は速くします。',
   modelCredit: 'モデル / クレジット',
   tokenHelp: 'Civitai API トークン（メモリ内にのみ保持。手動でファイルをダウンロードすることもできます）', token: 'Civitai API トークン',
-  installed: 'インストール済み', downloading: 'ダウンロード中', queued: '待機中', failed: '失敗',
+  installed: 'インストール済み', onRenderingMachine: 'レンダリング用コンピューター上', downloading: 'ダウンロード中', queued: '待機中', failed: '失敗',
   needsToken: 'Civitai トークンが必要', missing: '未インストール', fileLocation: '手動でファイルを入手する方法を表示',
   fileName: 'ファイル名', folder: 'フォルダー', restartRequired: '再起動が必要です。',
   restartHelp: '新しいモデルを読み込むには、Imagine Studio を停止して再起動してください。',

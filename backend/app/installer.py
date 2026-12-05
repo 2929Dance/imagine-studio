@@ -35,7 +35,7 @@ class ItemStatus(BaseModel):
     id: str
     note: str
     profile: str | None
-    status: Literal["present", "missing", "queued", "downloading", "error"]
+    status: Literal["present", "missing", "remote", "queued", "downloading", "error"]
     bytes: int = 0
     total: int | None = None
     error: str | None = None
@@ -46,7 +46,7 @@ class ItemStatus(BaseModel):
 class SetupStatus(BaseModel):
     profile: Profile
     running: bool
-    ready: bool  # every file of the profile is present
+    ready: bool  # every profile file is present, or downloads are disabled
     items: list[ItemStatus]
     downloads_enabled: bool = True
 
@@ -71,7 +71,9 @@ def load_items(manifest: Path) -> list[Item]:
 class Installer:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
-        self.items = [] if settings.web_only else load_items(settings.models_manifest)
+        self.items = load_items(settings.models_manifest) if (
+            not settings.web_only or settings.models_manifest.is_file()
+        ) else []
         self._transport = transport
         self._state: dict[str, dict] = {}
         self._task: asyncio.Task | None = None
@@ -101,11 +103,12 @@ class Installer:
             present = self._path(i).exists()
             out.append(ItemStatus(
                 id=i.dest, note=i.note, profile=i.profile, url=i.credit_url or i.url,
-                status="present" if present else st.get("status", "missing"),
+                status="present" if present else "remote" if self.settings.web_only else st.get("status", "missing"),
                 bytes=st.get("bytes", 0), total=st.get("total"), error=None if present else st.get("error"),
-                needs_token=i.civitai and not present and not self._token_for(i),
+                needs_token=not self.settings.web_only and i.civitai and not present and not self._token_for(i),
             ))
-        return SetupStatus(profile=profile, running=self.running, ready=all(x.status == "present" for x in out),
+        return SetupStatus(profile=profile, running=self.running,
+                           ready=self.settings.web_only or all(x.status == "present" for x in out),
                            items=out, downloads_enabled=not self.settings.web_only)
 
     @property

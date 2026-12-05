@@ -86,7 +86,7 @@ export interface SetupItem {
   id: string
   note: string
   profile: SetupProfile | null
-  status: 'present' | 'missing' | 'queued' | 'downloading' | 'error'
+  status: 'present' | 'missing' | 'remote' | 'queued' | 'downloading' | 'error'
   bytes: number
   total: number | null
   error: string | null

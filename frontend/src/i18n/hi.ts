@@ -24,7 +24,7 @@ export const hi = {
   motionSpeed: 'गति', motionSpeedHelp: 'ऋणात्मक मान गति धीमी करते हैं; धनात्मक मान तेज़ करते हैं।',
   modelCredit: 'मॉडल / श्रेय',
   tokenHelp: 'Civitai API टोकन (केवल मेमोरी में रखा जाता है; आप फ़ाइलें स्वयं भी डाउनलोड कर सकते हैं)', token: 'Civitai API टोकन',
-  installed: 'इंस्टॉल है', downloading: 'डाउनलोड हो रहा है', queued: 'कतार में', failed: 'विफल',
+  installed: 'इंस्टॉल है', onRenderingMachine: 'रेंडरिंग कंप्यूटर पर', downloading: 'डाउनलोड हो रहा है', queued: 'कतार में', failed: 'विफल',
   needsToken: 'Civitai टोकन चाहिए', missing: 'उपलब्ध नहीं', fileLocation: 'इस फ़ाइल को स्वयं प्राप्त करने का तरीका दिखाएँ',
   fileName: 'फ़ाइल का नाम', folder: 'फ़ोल्डर', restartRequired: 'दोबारा शुरू करना ज़रूरी है।',
   restartHelp: 'नए मॉडल लोड करने के लिए Imagine Studio को बंद करके फिर शुरू करें।',

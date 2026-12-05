@@ -24,7 +24,7 @@ export const zh_CN = {
   motionSpeed: '运动', motionSpeedHelp: '负值减慢运动，正值加快运动。',
   modelCredit: '模型 / 署名',
   tokenHelp: 'Civitai API 令牌（仅保存在内存中；也可手动下载文件）', token: 'Civitai API 令牌',
-  installed: '已安装', downloading: '下载中', queued: '排队中', failed: '失败',
+  installed: '已安装', onRenderingMachine: '位于渲染计算机', downloading: '下载中', queued: '排队中', failed: '失败',
   needsToken: '需要 Civitai 令牌', missing: '缺失', fileLocation: '显示手动获取此文件的方法',
   fileName: '文件名', folder: '文件夹', restartRequired: '需要重启。',
   restartHelp: '请停止并重新启动 Imagine Studio，以加载新模型。',

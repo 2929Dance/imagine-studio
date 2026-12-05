@@ -33,7 +33,7 @@ export const en = {
   motionSpeed: 'Motion', motionSpeedHelp: 'Negative values slow motion; positive values make it faster.',
   modelCredit: 'Model / credit',
   tokenHelp: 'Civitai API token (kept in memory only; or download those files yourself)', token: 'Civitai API token',
-  installed: 'Installed', downloading: 'Downloading', queued: 'Queued', failed: 'Failed',
+  installed: 'Installed', onRenderingMachine: 'On rendering machine', downloading: 'Downloading', queued: 'Queued', failed: 'Failed',
   needsToken: 'Needs Civitai token', missing: 'Missing', fileLocation: 'Show where to get this file manually',
   fileName: 'File name', folder: 'Folder', restartRequired: 'Restart required.',
   restartHelp: 'Stop and start Imagine Studio again so the new models are loaded.',

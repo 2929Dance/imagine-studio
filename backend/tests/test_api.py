@@ -197,14 +197,26 @@ def test_setup_endpoints_accept_json_body(ctx, monkeypatch):
 
 
 def test_web_only_disables_model_downloads(tmp_path):
+    manifest = tmp_path / "models.json"
+    manifest.write_text(json.dumps([
+        {"repo": "org/model", "file": "base.safetensors", "dest": "base.safetensors", "note": "Remote model"},
+        {"profile": "nsfw", "repo": "org/model", "file": "optional.safetensors",
+         "dest": "optional.safetensors", "note": "Remote optional model"},
+    ]), encoding="utf8")
     settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", web_only=True,
-                        models_manifest=tmp_path / "no-manifest.json")
+                        models_manifest=manifest)
     with TestClient(create_app(settings, FakeComfy(), FakeLlm())) as c:
         status = c.get("/api/setup").json()
         assert status["downloads_enabled"] is False
-        assert status["ready"] and not status["running"] and status["items"] == []
+        assert status["ready"] and not status["running"]
+        assert status["items"] == [{
+            "id": "base.safetensors", "note": "Remote model", "profile": None, "status": "remote",
+            "bytes": 0, "total": None, "error": None, "needs_token": False,
+            "url": "https://huggingface.co/org/model",
+        }]
         selected = c.put("/api/setup/profile", json={"profile": "nsfw"}).json()
         assert selected["profile"] == "nsfw" and selected["downloads_enabled"] is False
+        assert [item["status"] for item in selected["items"]] == ["remote", "remote"]
         assert c.get("/api/setup").json()["profile"] == "nsfw"
         assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
         assert c.app.state.deps.comfy.graphs[-1][w.M_UNET]["inputs"]["unet_name"] == w.MOSS_MODELS[0]

@@ -24,7 +24,7 @@ export const zh_TW = {
   motionSpeed: '動態', motionSpeedHelp: '負值會減慢動作，正值會加快動作。',
   modelCredit: '模型 / 署名',
   tokenHelp: 'Civitai API 權杖（僅保留在記憶體中；也可自行下載檔案）', token: 'Civitai API 權杖',
-  installed: '已安裝', downloading: '下載中', queued: '排隊中', failed: '失敗',
+  installed: '已安裝', onRenderingMachine: '位於算繪電腦', downloading: '下載中', queued: '排隊中', failed: '失敗',
   needsToken: '需要 Civitai 權杖', missing: '缺少', fileLocation: '顯示手動取得此檔案的方式',
   fileName: '檔案名稱', folder: '資料夾', restartRequired: '需要重新啟動。',
   restartHelp: '請停止並重新啟動 Imagine Studio，以載入新模型。',
