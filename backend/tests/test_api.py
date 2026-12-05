@@ -273,7 +273,7 @@ def test_motion_lora_is_nsfw_only_and_applied_per_video(ctx):
     blocked = c.post("/api/jobs", json=request)
     assert blocked.status_code == 422 and "NSFW" in blocked.text
     assert c.post("/api/jobs", json={"kind": "image", "prompt": "walk", "h3": {"motion_lora": 1}}).status_code == 422
-    assert c.post("/api/jobs", json={"kind": "video", "prompt": "walk", "h3": {"motion_lora": 4.1}}).status_code == 422
+    assert JobCreate(kind="video", prompt="walk", h3={"motion_lora": -8}).h3.motion_lora == -8
 
     settings = c.app.state.deps.settings
     settings.web_only = True

@@ -79,7 +79,7 @@ class H3Params(BaseModel):
     refmods: list[RefmodRef] = Field(default_factory=list, max_length=MAX_REFMODS)
     model: str | None = None  # a key of workflows.H3_MODELS; None = the server default
     sampler: str | None = None  # a key of workflows.H3_SAMPLERS; None = the server default
-    motion_lora: float = Field(0.0, ge=-4, le=4)
+    motion_lora: float = 0.0
 
     @model_validator(mode="after")
     def _unique_refmods(self) -> H3Params:

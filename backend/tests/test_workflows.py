@@ -100,7 +100,7 @@ def test_h3_sampler_pairs():
         assert g["5496"]["inputs"]["sampler_name"] == spec["sampler"] and g["5501"]["inputs"]["scheduler"] == spec["scheduler"]
 
 
-@pytest.mark.parametrize("strength", [-4, -0.3, 1.4, 4])
+@pytest.mark.parametrize("strength", [-8, -0.3, 1.4, 8])
 def test_motion_lora_patch_and_weights(strength):
     g = h3(motion_lora=strength)
     assert g[w.MOTION_LORA] == {

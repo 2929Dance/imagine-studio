@@ -57,6 +57,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
     req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
   const maxRefmods = caps?.max_refmods ?? 8
   const motionLora = caps?.motion_loras.find((item) => item.id === 'pornmaster-fast-motion')
+  const motionWeight = req.h3.motion_lora ?? 0
+  const motionSliderLimit = Math.max(4, Math.ceil(Math.abs(motionWeight)))
   const tooManyRefs = refmods.length > maxRefmods
   const text = mentions ? mentions.prompt : req.prompt.trim()
   const canSubmit = (text.length > 0 || (!isEdit && !(isNewImage && refmods.length))) && !busy && !tooManyRefs
@@ -339,11 +341,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                   onChange={(v) => setParams({ interpolate: v })}
                   options={[1, 2, 3, 4].map((m) => ({ value: m, label: m === 1 ? t('fpsOff', { count: 24 }) : `${number(24 * m)} fps (RIFE ${number(m)}x)` }))} />
                 {caps?.setup_profile === 'nsfw' && motionLora?.available && (
-                  <Menu label={t('motionSpeed')} display={(req.h3.motion_lora ?? 0) === 0 ? t('off') : number(req.h3.motion_lora ?? 0)}
-                    value={req.h3.motion_lora ?? 0} onChange={(v) => setH3({ motion_lora: v })} options={[]}>
+                  <Menu label={t('motionSpeed')} display={motionWeight === 0 ? t('off') : number(motionWeight)}
+                    value={motionWeight} onChange={(v) => setH3({ motion_lora: v })} options={[]}>
                     <label className="strength solo" title={t('motionSpeedHelp')}>
-                      {number(req.h3.motion_lora ?? 0)}
-                      <input type="range" min={-4} max={4} step={0.1} value={req.h3.motion_lora ?? 0}
+                      <input type="number" step={0.1} value={motionWeight} aria-label={t('motionSpeed')}
+                        onChange={(e) => { if (Number.isFinite(e.target.valueAsNumber)) setH3({ motion_lora: e.target.valueAsNumber }) }} />
+                      <input type="range" min={-motionSliderLimit} max={motionSliderLimit} step={0.1} value={motionWeight}
                         onChange={(e) => setH3({ motion_lora: +e.target.value })} />
                     </label>
                   </Menu>
