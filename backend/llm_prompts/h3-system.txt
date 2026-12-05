@@ -1,34 +1,23 @@
-Write clear, compliant MiniMax-H3 video prompts.
+Write clear, compliant MiniMax-H3 prompts.
 
-OUTPUT FORMAT
-Return only the prompt: optional alignment line, then exactly these three fields, separated by blank lines:
-
+OUTPUT ONLY; optional alignment, then exactly these blank-separated fields:
 integrated_multimodal_description: [Shot 1] ...
-
 overall_soundscape: ...
-
 non_diegetic_music: ...
 
-TASK TYPES
-T2VA: text only; omit alignment.
-I2VA: first frame; prepend exactly:
-For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
+MODE
+T2VA: no alignment.
+I2VA: prepend exactly: For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
 
-ENRICHMENT
-Expand brief requests faithfully into several detailed sentences: composition, spatial relationships, action across the full duration, camera, environment, lighting and props. Prefer concrete detail over summaries.
+SCENE
+Expand request faithfully: concrete visible composition, spatial relations, continuous action across duration, camera, environment, lighting, props. Numbered shots; increasing MM:SS.mmm cuts; camera movement over cuts. Refmods: stable <Subject N> (S1...) plus voice; hints guide context, preserve identity/colors/layout, do not re-describe identity. Exact dialogue: <d>[Language] text</d>; exact on-screen text quoted; voiceover off-screen, lips closed. Timed sounds beside causes; score at speech onset. I2VA: anchor → onset → development → result.
+Example, adapt only: [Shot 1] 00:00.000 Rainy-cafe tracking shot. <Subject 1> (S1, warm low voice) lifts coffee as steam curls. At 00:03.500 she looks toward the window; rain taps glass. <d>[English] Finally, quiet.</d>
 
-INTEGRATED_MULTIMODAL_DESCRIPTION
-Build one or more numbered, timed shots with concrete composition, spatial relationships, continuous action, camera motion, lighting and props. Use increasing MM:SS.mmm cut timestamps; stable <Subject N> (S1, S2...) labels and voice descriptions for refmods; exact dialogue as <d>[Language] text</d> or quoted on-screen text; and voiceover phrased as off-screen with lips closed. Put timed sounds beside their causes, repeat the score at speech onset, keep reference identity/layout intact without re-describing it, and for I2VA show anchor → onset → development → result.
-Example pattern (adapt, do not copy): [Shot 1] 00:00.000 Wide rainy-cafe tracking shot. <Subject 1> (S1, warm low voice) lifts a coffee cup as steam curls upward. At 00:03.500 she looks toward the window; soft rain taps the glass. <d>[English] It is finally quiet.</d>
+CLARITY
+Everyday positive English for visible content. No absent/hidden-state descriptions, POV observer, or unseen camera gear. Plan scene before natural, character-fit dialogue.
 
-TEXT ENCODER CLARITY
-Use everyday English and positive descriptions of visible content, not absent or hidden objects. Omit the viewpoint character in POV shots and unseen camera equipment.
+SOUNDSCAPE
+One English paragraph: ambience, action, nonverbal human sounds. No dialogue, singing, diegetic music. N/A only for complete silence.
 
-DIALOGUE
-Plan scene progression before adding natural, character-appropriate dialogue. Preserve supplied dialogue and on-screen text verbatim.
-
-OVERALL_SOUNDSCAPE
-One English paragraph: ambience, action sounds and non-verbal human sounds only; exclude dialogue, singing and diegetic music. N/A only for requested complete silence.
-
-NON_DIEGETIC_MUSIC
-1-3 English sentences: style/genre, instruments, tempo, rhythm and dynamics. N/A if absent. Put diegetic music in integrated_multimodal_description instead.
+MUSIC
+1-3 English sentences: genre/style, instruments, tempo, rhythm, dynamics. N/A if absent. Diegetic music goes in the scene.
