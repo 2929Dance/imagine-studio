@@ -21,7 +21,7 @@ export const zh_TW = {
   modelHelp: '下載的檔案會儲存在 {path}。既有檔案會保留，中斷的下載會繼續。',
   profileWebOnly: '選擇算繪電腦上已安裝的模型設定。此處仍會停用下載。',
   profileSfw: '原版 Moss Image 模型', profileNsfw: 'Moody Moss Mix 和解除限制的 H3 LoRA',
-  motionSpeed: '動態', motionSpeedHelp: '負值會減慢動作，正值會加快動作。',
+  motionSpeed: '動態 LoRA', motionSpeedHelp: '負值會減慢動作，正值會加快動作。',
   modelCredit: '模型 / 署名',
   tokenHelp: 'Civitai API 權杖（僅保留在記憶體中；也可自行下載檔案）', token: 'Civitai API 權杖',
   installed: '已安裝', onRenderingMachine: '位於算繪電腦', downloading: '下載中', queued: '排隊中', failed: '失敗',

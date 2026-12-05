@@ -21,7 +21,7 @@ export const pt_BR = {
   modelHelp: 'Os downloads são salvos em {path}. Arquivos existentes são mantidos e downloads interrompidos são retomados.',
   profileWebOnly: 'Escolha qual perfil de modelo está instalado no computador de renderização. Os downloads continuam desativados aqui.',
   profileSfw: 'O modelo original Moss Image', profileNsfw: 'Moody Moss Mix e os LoRAs H3 desbloqueados',
-  motionSpeed: 'Movimento', motionSpeedHelp: 'Valores negativos deixam o movimento mais lento; positivos o aceleram.',
+  motionSpeed: 'LoRA de movimento', motionSpeedHelp: 'Valores negativos deixam o movimento mais lento; positivos o aceleram.',
   modelCredit: 'Modelo / créditos',
   tokenHelp: 'Token da API Civitai (mantido apenas na memória; você também pode baixar os arquivos manualmente)', token: 'Token da API Civitai',
   installed: 'Instalado', onRenderingMachine: 'No computador de renderização', downloading: 'Baixando', queued: 'Na fila', failed: 'Falhou',

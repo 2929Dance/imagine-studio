@@ -30,7 +30,7 @@ export const en = {
   modelHelp: 'Downloads go to {path}. Files you already have are kept and interrupted downloads resume.',
   profileWebOnly: 'Choose which model profile is installed on the rendering computer. Downloads remain disabled here.',
   profileSfw: 'The stock Moss Image model', profileNsfw: 'Moody Moss Mix and the unlocked H3 LoRAs',
-  motionSpeed: 'Motion', motionSpeedHelp: 'Negative values slow motion; positive values make it faster.',
+  motionSpeed: 'Motion LoRA', motionSpeedHelp: 'Negative values slow motion; positive values make it faster.',
   modelCredit: 'Model / credit',
   tokenHelp: 'Civitai API token (kept in memory only; or download those files yourself)', token: 'Civitai API token',
   installed: 'Installed', onRenderingMachine: 'On rendering machine', downloading: 'Downloading', queued: 'Queued', failed: 'Failed',

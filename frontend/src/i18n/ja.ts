@@ -22,7 +22,7 @@ export const ja = {
   modelHelp: 'ダウンロード先は {path} です。既存のファイルは保持され、中断したダウンロードは再開されます。',
   profileWebOnly: 'レンダリング用コンピューターにインストール済みのモデルプロファイルを選択します。ここではダウンロードは無効のままです。',
   profileSfw: '標準の Moss Image モデル', profileNsfw: 'Moody Moss Mix と制限解除済みの H3 LoRA',
-  motionSpeed: '動き', motionSpeedHelp: '負の値は動きを遅くし、正の値は速くします。',
+  motionSpeed: 'モーションLoRA', motionSpeedHelp: '負の値は動きを遅くし、正の値は速くします。',
   modelCredit: 'モデル / クレジット',
   tokenHelp: 'Civitai API トークン（メモリ内にのみ保持。手動でファイルをダウンロードすることもできます）', token: 'Civitai API トークン',
   installed: 'インストール済み', onRenderingMachine: 'レンダリング用コンピューター上', downloading: 'ダウンロード中', queued: '待機中', failed: '失敗',
