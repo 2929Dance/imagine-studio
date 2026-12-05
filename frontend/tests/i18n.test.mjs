@@ -39,12 +39,14 @@ test('translated asset counts use each language’s word order', async () => {
   const { es } = await load('es')
   const { ja } = await load('ja')
   const { de } = await load('de')
+  const { ko } = await load('ko')
   assert.equal(formatPattern('en', en.assetCount, { count: 0 }), '0 assets')
   assert.equal(formatPattern('es', es.assetCount, { count: 1 }), '1 elemento')
   assert.equal(formatPattern('es', es.assetCount, { count: 2 }), '2 elementos')
   assert.equal(formatPattern('ja', ja.assetCount, { count: 2 }), '2件')
   assert.equal(formatPattern('de', de.assetCount, { count: 1 }), '1 Element')
   assert.equal(formatPattern('de', de.assetCount, { count: 2 }), '2 Elemente')
+  assert.equal(formatPattern('ko', ko.assetCount, { count: 2 }), '2개 항목')
 })
 
 test('new catalogs use locale-specific plural forms and formatting', async () => {

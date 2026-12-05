@@ -5,6 +5,7 @@ import { fr } from './fr'
 import { hi } from './hi'
 import { id } from './id'
 import { ja } from './ja'
+import { ko } from './ko'
 import { pt_BR } from './pt-BR'
 import { ru } from './ru'
 import { zh_CN } from './zh-CN'
@@ -21,6 +22,7 @@ export const languages = {
   hi: { label: 'हिन्दी', messages: hi },
   id: { label: 'Bahasa Indonesia', messages: id },
   ja: { label: '日本語', messages: ja },
+  ko: { label: '한국어', messages: ko },
   'pt-BR': { label: 'Português (Brasil)', messages: pt_BR },
   ru: { label: 'Русский', messages: ru },
   'zh-CN': { label: '简体中文', messages: zh_CN },
