@@ -326,7 +326,7 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
           )}
         </section>
 
-        <aside className="side">
+        <aside className="side" inert={selecting} aria-disabled={selecting}>
           {selJob && <JobCard key={selJob.id} job={selJob} onFinished={() => {}} part="info" caps={caps} />}
           {selected && (
             <>
