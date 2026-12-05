@@ -1,0 +1,48 @@
+import importlib.util
+from pathlib import Path
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("setup_backends", ROOT / "scripts" / "setup_backends.py")
+setup = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(setup)
+
+
+def test_web_only_skips_gpu_and_rendering_setup(tmp_path):
+    with (
+        patch.object(setup, "ENGINES", tmp_path / "engines"),
+        patch.object(setup, "probe_gpu", side_effect=AssertionError("GPU should not be probed")),
+        patch.object(setup, "need"),
+        patch.object(setup, "run") as run,
+        patch.object(setup, "install_apps") as apps,
+        patch.object(setup, "setup_comfy", side_effect=AssertionError("ComfyUI should be skipped")),
+        patch.object(setup, "install_llama", side_effect=AssertionError("llama.cpp should be skipped")),
+    ):
+        assert setup.main(["--web-only", "--verify"]) == 0
+    apps.assert_called_once_with()
+    assert run.call_count == 1
+    assert str(run.call_args.args[0][-1]).endswith("install_demo.py")
+
+
+def test_rendering_preflight_fails_before_setup(tmp_path):
+    with (
+        patch.object(setup, "ENGINES", tmp_path / "engines"),
+        patch.object(setup, "probe_gpu", return_value=""),
+        patch.object(setup, "run") as run,
+    ):
+        assert setup.main(["--skip-comfy", "--skip-app"]) == 1
+    run.assert_not_called()
+
+
+def test_generated_files_excludes_caches_without_touching_tracked_files(tmp_path):
+    repository = tmp_path / "repo"
+    (repository / ".git" / "info").mkdir(parents=True)
+    exclude = repository / ".git" / "info" / "exclude"
+    exclude.write_text("keep-me/\n", encoding="utf8")
+    setup.ensure_excludes(repository)
+    setup.ensure_excludes(repository)
+    lines = exclude.read_text(encoding="utf8").splitlines()
+    assert lines[0] == "keep-me/"
+    assert lines.count("__pycache__/") == 1
+    assert "*.py[cod]" in lines and ".venv/" in lines

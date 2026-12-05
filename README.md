@@ -93,7 +93,7 @@ scripts\setup-backends.ps1
 scripts/setup-backends.sh
 ```
 
-The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; use the Model files settings page or the terminal-only command below.
+The script is idempotent. The PowerShell and shell entry points share their setup logic in [`scripts/setup_backends.py`](scripts/setup_backends.py). It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; use the Model files settings page or the terminal-only command below.
 
 Setup copies the bundled demo gallery (an image, its edit, and a video) from `backend/demo_data` into `backend/data` only when the data directory is absent or completely empty. Any existing entry, including a hidden file, prevents the copy. If `IMAGINE_DATA_DIR` is set, setup uses that directory instead (relative paths are relative to `backend`). Stop the app before running setup. If copying fails, inspect the data directory for a partial copy before retrying.
 

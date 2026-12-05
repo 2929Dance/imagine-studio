@@ -85,7 +85,7 @@ def test_setup_scripts_initialize_configured_data(tmp_path, platform):
     scripts = repo / "scripts"
     scripts.mkdir(parents=True)
     shutil.copytree(SOURCE, repo / "backend" / "demo_data")
-    for name in ("install_demo.py", "setup-backends.ps1", "setup-backends.sh", "node-env.sh"):
+    for name in ("install_demo.py", "setup_backends.py", "setup-backends.ps1", "setup-backends.sh"):
         shutil.copy2(ROOT / "scripts" / name, scripts / name)
 
     env = os.environ.copy()
