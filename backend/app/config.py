@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # Limits imposed by running the LLM next to the video model; raise when the LLM is not resident.
     video_max_megapixels: float = 1.2
-    video_max_duration: float = 20.0
+    video_max_duration: float = 20.0  # duration slider maximum; the request itself is uncapped
     image_model: Literal["moss", "h3still"] = "moss"
     h3_model: Literal["motiontie"] = "motiontie"
     h3_sampler: Literal["default", "lcm_beta57"] = "default"  # default H3 sampler/scheduler pair, see workflows.H3_SAMPLERS

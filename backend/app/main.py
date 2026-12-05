@@ -194,8 +194,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             v = req.video
             if v.megapixels > settings.video_max_megapixels + 1e-6:
                 raise HTTPException(422, f"video megapixels exceed the limit of {settings.video_max_megapixels}")
-            if v.duration > settings.video_max_duration + 1e-6:
-                raise HTTPException(422, f"video duration exceeds the limit of {settings.video_max_duration}s")
         if not req.post_of:
             if req.h3.motion_lora:
                 option = await motion_lora_option(d.comfy)

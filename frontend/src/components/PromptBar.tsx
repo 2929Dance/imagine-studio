@@ -290,7 +290,9 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               onChange={(v) => setParams({ duration: v })} options={[]}>
               <label className="strength solo">
                 {t('seconds', { count: req.video.duration })}
-                <input type="range" min={2} max={Math.max(2, Math.floor(maxDur))} step={1} value={req.video.duration}
+                <input type="number" min={0.1} step={0.1} value={req.video.duration} aria-label={t('length')}
+                  onChange={(e) => { if (Number.isFinite(e.target.valueAsNumber) && e.target.valueAsNumber > 0) setParams({ duration: e.target.valueAsNumber }) }} />
+                <input type="range" min={2} max={Math.max(2, Math.floor(maxDur))} step={1} value={Math.min(req.video.duration, Math.max(2, Math.floor(maxDur)))}
                   onChange={(e) => setParams({ duration: +e.target.value })} />
               </label>
             </Menu>

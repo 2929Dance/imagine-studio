@@ -1304,11 +1304,12 @@ def test_video_post_processing(ctx):
 
 
 def test_video_limits_and_unknown_refmod(ctx):
-    c, *_ = ctx
-    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 30}}).status_code == 422
-    assert c.get("/api/capabilities").json()["video_max_duration"] == 20  # the default limit
-    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 20.5}}).status_code == 422
-    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 20}}).status_code == 202
+    c, _, comfy = ctx
+    long_video = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "video": {"duration": 30.5}})
+    assert long_video.status_code == 202
+    assert wait(c, long_video.json()["id"])["status"] == "done"
+    assert comfy.graphs[-1][w.H_DURATION]["inputs"]["value"] == 30.5
+    assert c.get("/api/capabilities").json()["video_max_duration"] == 20  # slider maximum
     r = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "h3": {"refmods": [{"name": "nope"}]}})
     assert r.status_code == 422
 
