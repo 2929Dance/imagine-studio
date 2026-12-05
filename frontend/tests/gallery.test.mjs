@@ -6,7 +6,7 @@ import { transformWithOxc } from 'vite'
 const source = await readFile(new URL('../src/lib/gallery.ts', import.meta.url), 'utf8')
 const { code, errors } = await transformWithOxc(source, 'gallery.ts')
 assert.deepEqual(errors, [])
-const { pruneDeletedAsset } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+const { pruneDeletedAsset, setCachedRating } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 
 const asset = (id, kind = 'image', children = [], parent = null) =>
   ({ id, kind, children, source_asset_id: parent })
@@ -38,4 +38,11 @@ test('deleting a video reattaches surviving children, including when both videos
     const [root] = ids.reduce(pruneDeletedAsset, cached)
     assert.deepEqual(root.children, [asset('keep', 'video', [], 'root')])
   }
+})
+
+test('rating changes update a cached nested asset without mutating the tree', () => {
+  const cached = [asset('root', 'image', [asset('video', 'video', [], 'root')])]
+  const rated = setCachedRating(cached, 'video', 1)
+  assert.equal(rated[0].children[0].rating, 1)
+  assert.equal(cached[0].children[0].rating, undefined)
 })

@@ -27,6 +27,7 @@ interface Props {
   onJobsChanged: () => void
   onAssetsChanged: () => void | Promise<void>
   onDeleted: (id: string) => void
+  onRated: (id: string, rating: -1 | 0 | 1) => void
   onTagFilter: (tag: string) => void
   onRemixToHome: (r: JobCreate) => void
 }
@@ -36,7 +37,7 @@ type Sel = { type: 'asset' | 'job'; id: string }
 const pendingLabel = (j: Job, locale: Locale) => j.status === 'failed' ? statusLabel(locale, 'failed')
   : j.status === 'done' ? null : `${statusLabel(locale, j.status === 'queued' ? 'queued' : j.stage)}…`
 
-export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onTagFilter, onRemixToHome }: Props) {
+export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChanged, onAssetsChanged, onDeleted, onRated, onTagFilter, onRemixToHome }: Props) {
   const { locale, t } = useI18n()
   const [root, setRoot] = useState<AssetNode | null>(null)
   const [missing, setMissing] = useState(false)
@@ -62,12 +63,15 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   const ratingOf = (a: Asset) => ratings[a.id] ?? a.rating ?? 0
   const rate = async (a: Asset, r: -1 | 1) => {
     const next = ratingOf(a) === r ? 0 : r
+    const previous = ratingOf(a)
     setRatings((m) => ({ ...m, [a.id]: next }))
+    onRated(a.id, next)
     try {
       await api.rate(a.id, next)
       onAssetsChanged()
     } catch (e) {
       setRatings((m) => { const { [a.id]: _, ...rest } = m; return rest })
+      onRated(a.id, previous)
       reportError(e)
     }
   }

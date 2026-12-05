@@ -12,7 +12,7 @@ import { Settings } from './pages/Settings'
 import { useI18n } from './i18n/I18nProvider'
 import { statusLabel } from './i18n/messages'
 import { jobPrompt } from './lib/presets'
-import { pruneDeletedAsset } from './lib/gallery'
+import { pruneDeletedAsset, setCachedRating } from './lib/gallery'
 import { useDismissed } from './hooks/useDismissed'
 import './App.css'
 
@@ -87,6 +87,10 @@ export default function App() {
     setItems((nodes) => pruneDeletedAsset(nodes, id))
     setOlder((nodes) => pruneDeletedAsset(nodes, id))
   }, [jobs, dismiss])
+  const cacheRating = useCallback((id: string, rating: -1 | 0 | 1) => {
+    setItems((nodes) => setCachedRating(nodes, id, rating))
+    setOlder((nodes) => setCachedRating(nodes, id, rating))
+  }, [])
 
   // items that also appear in the first page (e.g. a re-fetched root) are shown once
   const shown = (() => {
@@ -234,7 +238,7 @@ export default function App() {
           </div>
         </div>
       ) : route ? (
-        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder} onTagFilter={filterByTag}
+        <Focus key={`${route}${focusJob ?? ''}`} rootId={route} initialJob={focusJob} tick={tick} caps={caps} jobs={jobs} onBack={() => open(null)} onJobsChanged={refreshJobs} onAssetsChanged={refreshGallery} onDeleted={pruneOlder} onRated={cacheRating} onTagFilter={filterByTag}
           onRemixToHome={(r) => { setReq(r); setError(null); setPromptOpen(true); open(null) }} />
       ) : null}
       {(
