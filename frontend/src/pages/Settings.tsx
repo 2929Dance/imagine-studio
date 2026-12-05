@@ -309,7 +309,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
               <dl className="setup-detail">
                 <dt>{t('fileName')}</dt><dd><code>{i.id.split('/').pop()}</code></dd>
                 <dt>{t('folder')}</dt><dd><code>backend/models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
-                <dt>URL</dt><dd><a href={i.url} target="_blank" rel="noreferrer">{i.url}</a></dd>
+                <dt>{t('modelCredit')}</dt><dd><a href={i.url} target="_blank" rel="noreferrer">{i.url}</a></dd>
               </dl>
             )}
             {i.status === 'downloading' && <progress value={i.total ? i.bytes / i.total : undefined} max={1} />}

@@ -25,6 +25,7 @@ export const fr = {
   profileWebOnly: 'Choisissez le profil de modèle installé sur l’ordinateur de rendu. Les téléchargements restent désactivés ici.',
   profileSfw: 'Le modèle Moss Image d’origine', profileNsfw: 'Moody Moss Mix et les LoRA H3 déverrouillés',
   motionSpeed: 'Mouvement', motionSpeedHelp: 'Les valeurs négatives ralentissent le mouvement ; les positives l’accélèrent.',
+  modelCredit: 'Modèle / crédits',
   tokenHelp: 'Jeton API Civitai (conservé uniquement en mémoire ; vous pouvez aussi télécharger les fichiers manuellement)', token: 'Jeton API Civitai',
   installed: 'Installé', downloading: 'Téléchargement', queued: 'En attente', failed: 'Échec',
   needsToken: 'Jeton Civitai requis', missing: 'Manquant', fileLocation: 'Afficher où obtenir ce fichier manuellement',

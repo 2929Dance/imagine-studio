@@ -22,6 +22,7 @@ export const zh_TW = {
   profileWebOnly: '選擇算繪電腦上已安裝的模型設定。此處仍會停用下載。',
   profileSfw: '原版 Moss Image 模型', profileNsfw: 'Moody Moss Mix 和解除限制的 H3 LoRA',
   motionSpeed: '動態', motionSpeedHelp: '負值會減慢動作，正值會加快動作。',
+  modelCredit: '模型 / 署名',
   tokenHelp: 'Civitai API 權杖（僅保留在記憶體中；也可自行下載檔案）', token: 'Civitai API 權杖',
   installed: '已安裝', downloading: '下載中', queued: '排隊中', failed: '失敗',
   needsToken: '需要 Civitai 權杖', missing: '缺少', fileLocation: '顯示手動取得此檔案的方式',

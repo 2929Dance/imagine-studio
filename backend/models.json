@@ -16,8 +16,8 @@
   { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "runa_refMod.safetensors", "dest": "refmods/runa_refMod.safetensors", "note": "Runa character RefMod" },
   { "repo": "tomedonaku29/Minimax-H3-RefMods-2929Dance", "file": "runa_refMod.png", "dest": "refmods/runa_refMod.png", "note": "Runa character thumbnail" },
 
-  { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3486581?fileId=3394729", "dest": "diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "note": "Moss Image base model, Moody Moss Mix V6.0 (4.9 GB; needs CIVITAI_TOKEN)" },
-  { "profile": "nsfw", "repo": "Sentinel7/h3", "file": "2948513/3408385/PornMaster_MMH3_Fast_motion_slider_V2_blocks30-39.safetensors", "dest": "loras/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors", "note": "PornMaster MMH3 fast motion slider LoRA" },
+  { "profile": "nsfw", "url": "https://civitai.com/api/download/models/3486581?fileId=3394729", "page": "https://civitai.com/models/3007871?modelVersionId=3486581", "dest": "diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "note": "Moss Image base model, Moody Moss Mix V6.0 (4.9 GB; needs CIVITAI_TOKEN)" },
+  { "profile": "nsfw", "repo": "Sentinel7/h3", "file": "2948513/3408385/PornMaster_MMH3_Fast_motion_slider_V2_blocks30-39.safetensors", "page": "https://civitai.red/models/2948513/pornmaster-mmh3-fast-motion-slider?modelVersionId=3408385", "dest": "loras/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors", "note": "PornMaster MMH3 fast motion slider LoRA · Civitai" },
   { "profile": "sfw", "repo": "Comfy-Org/MOSS-Image", "file": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "dest": "diffusion_models/moss_image_sft_int8_convrot.safetensors", "note": "Moss Image base model, stock SFT (5.4 GB)" },
   { "repo": "Comfy-Org/Frame-Interpolation", "file": "frame_interpolation/rife_v4.26.safetensors", "dest": "frame_interpolation/rife_v4.26.safetensors", "note": "RIFE frame interpolation (23 MB)" }
 ]

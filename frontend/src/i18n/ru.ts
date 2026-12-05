@@ -22,6 +22,7 @@ export const ru = {
   profileWebOnly: 'Выберите профиль модели, установленный на компьютере рендеринга. Загрузки здесь останутся отключены.',
   profileSfw: 'Оригинальная модель Moss Image', profileNsfw: 'Moody Moss Mix и разблокированные LoRA для H3',
   motionSpeed: 'Движение', motionSpeedHelp: 'Отрицательные значения замедляют движение, а положительные ускоряют его.',
+  modelCredit: 'Модель / авторство',
   tokenHelp: 'Токен API Civitai (хранится только в памяти; файлы также можно скачать вручную)', token: 'Токен API Civitai',
   installed: 'Установлено', downloading: 'Загрузка', queued: 'В очереди', failed: 'Ошибка',
   needsToken: 'Нужен токен Civitai', missing: 'Отсутствует', fileLocation: 'Показать, где скачать файл вручную',

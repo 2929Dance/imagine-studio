@@ -22,6 +22,7 @@ export const hi = {
   profileWebOnly: 'रेंडरिंग कंप्यूटर पर स्थापित मॉडल प्रोफ़ाइल चुनें। यहाँ डाउनलोड बंद रहेंगे।',
   profileSfw: 'मूल Moss Image मॉडल', profileNsfw: 'Moody Moss Mix और अनलॉक किए गए H3 LoRA',
   motionSpeed: 'गति', motionSpeedHelp: 'ऋणात्मक मान गति धीमी करते हैं; धनात्मक मान तेज़ करते हैं।',
+  modelCredit: 'मॉडल / श्रेय',
   tokenHelp: 'Civitai API टोकन (केवल मेमोरी में रखा जाता है; आप फ़ाइलें स्वयं भी डाउनलोड कर सकते हैं)', token: 'Civitai API टोकन',
   installed: 'इंस्टॉल है', downloading: 'डाउनलोड हो रहा है', queued: 'कतार में', failed: 'विफल',
   needsToken: 'Civitai टोकन चाहिए', missing: 'उपलब्ध नहीं', fileLocation: 'इस फ़ाइल को स्वयं प्राप्त करने का तरीका दिखाएँ',

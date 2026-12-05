@@ -22,6 +22,7 @@ export const pt_BR = {
   profileWebOnly: 'Escolha qual perfil de modelo está instalado no computador de renderização. Os downloads continuam desativados aqui.',
   profileSfw: 'O modelo original Moss Image', profileNsfw: 'Moody Moss Mix e os LoRAs H3 desbloqueados',
   motionSpeed: 'Movimento', motionSpeedHelp: 'Valores negativos deixam o movimento mais lento; positivos o aceleram.',
+  modelCredit: 'Modelo / créditos',
   tokenHelp: 'Token da API Civitai (mantido apenas na memória; você também pode baixar os arquivos manualmente)', token: 'Token da API Civitai',
   installed: 'Instalado', downloading: 'Baixando', queued: 'Na fila', failed: 'Falhou',
   needsToken: 'Requer token Civitai', missing: 'Ausente', fileLocation: 'Mostrar onde obter este arquivo manualmente',

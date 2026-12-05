@@ -22,6 +22,7 @@ export const id = {
   profileWebOnly: 'Pilih profil model yang terpasang pada komputer rendering. Pengunduhan tetap dinonaktifkan di sini.',
   profileSfw: 'Model Moss Image asli', profileNsfw: 'Moody Moss Mix dan LoRA H3 yang tidak dibatasi',
   motionSpeed: 'Gerakan', motionSpeedHelp: 'Nilai negatif memperlambat gerakan; nilai positif mempercepatnya.',
+  modelCredit: 'Model / kredit',
   tokenHelp: 'Token API Civitai (hanya disimpan di memori; Anda juga dapat mengunduh berkas sendiri)', token: 'Token API Civitai',
   installed: 'Terpasang', downloading: 'Mengunduh', queued: 'Dalam antrean', failed: 'Gagal',
   needsToken: 'Memerlukan token Civitai', missing: 'Tidak ada', fileLocation: 'Tampilkan tempat memperoleh berkas ini secara manual',

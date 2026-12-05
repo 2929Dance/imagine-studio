@@ -28,6 +28,7 @@ class Item:
     url: str
     profile: str | None = None
     civitai: bool = False
+    credit_url: str = ""
 
 
 class ItemStatus(BaseModel):
@@ -62,7 +63,8 @@ def load_items(manifest: Path) -> list[Item]:
     items = []
     for m in json.loads(manifest.read_text(encoding="utf8")):
         url = m.get("url") or f"https://huggingface.co/{m['repo']}/resolve/main/{m['file']}"
-        items.append(Item(m["dest"], m.get("note", ""), url, m.get("profile"), "civitai.com" in url))
+        credit_url = m.get("page") or (f"https://huggingface.co/{m['repo']}" if m.get("repo") else url)
+        items.append(Item(m["dest"], m.get("note", ""), url, m.get("profile"), "civitai.com" in url, credit_url))
     return items
 
 
@@ -98,7 +100,7 @@ class Installer:
             st = self._state.get(i.dest, {})
             present = self._path(i).exists()
             out.append(ItemStatus(
-                id=i.dest, note=i.note, profile=i.profile, url=i.url,
+                id=i.dest, note=i.note, profile=i.profile, url=i.credit_url or i.url,
                 status="present" if present else st.get("status", "missing"),
                 bytes=st.get("bytes", 0), total=st.get("total"), error=None if present else st.get("error"),
                 needs_token=i.civitai and not present and not self._token_for(i),

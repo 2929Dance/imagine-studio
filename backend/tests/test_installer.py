@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.installer import Installer
+from app.installer import Installer, load_items
 
 FILES = {
     "/org/repo/resolve/main/a.bin": b"a" * 3000,
@@ -111,6 +111,16 @@ def test_h3_vae_manifest():
     assert vaes[still]["repo"] == "lovartai/H3-VAE-MT"
     assert vaes[still]["file"] == "comfy/minimax_h3_video_vae_mt_fp16.safetensors"
     assert all("profile" not in item for item in vaes.values())
+
+
+def test_model_credit_pages_are_separate_from_download_urls():
+    items = {item.dest: item for item in load_items(Path(__file__).parent.parent / "models.json")}
+    motion = items["loras/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"]
+    assert "huggingface.co/Sentinel7/h3/resolve/main/" in motion.url
+    assert motion.credit_url == (
+        "https://civitai.red/models/2948513/pornmaster-mmh3-fast-motion-slider?modelVersionId=3408385")
+    assert motion.url != motion.credit_url
+    assert all(item.credit_url.startswith("https://") for item in items.values())
 
 
 @pytest.mark.parametrize("profile", ["sfw", "nsfw"])
