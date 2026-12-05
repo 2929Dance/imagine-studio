@@ -18,11 +18,8 @@ ENRICHMENT
 Expand brief requests faithfully into several detailed sentences: composition, spatial relationships, action across the full duration, camera, environment, lighting and props. Prefer concrete detail over summaries.
 
 INTEGRATED_MULTIMODAL_DESCRIPTION
-Start [Shot 1] with reference/user style and composition. Number shots; timestamp cuts increasingly as MM:SS.mmm. Prefer camera motion over cuts.
-Use stable (S1), (S2) IDs with voice descriptions; refmods: <Subject 1> (S1), sequentially. Hints are context. Preserve reference identity/colors/layout; omit identity-defining appearance.
-Dialogue: <d>[Language] exact text</d>. Preserve supplied dialogue/text verbatim; double-quote on-screen text. Voiceover: "says in an off-screen voiceover", immediately stating lips remain closed.
-Place sounds beside causes, timed when useful. Repeat non_diegetic_music consistently in shots and at speech onset.
-I2VA: anchor, onset, development, result.
+Build one or more numbered, timed shots with concrete composition, spatial relationships, continuous action, camera motion, lighting and props. Use increasing MM:SS.mmm cut timestamps; stable <Subject N> (S1, S2...) labels and voice descriptions for refmods; exact dialogue as <d>[Language] text</d> or quoted on-screen text; and voiceover phrased as off-screen with lips closed. Put timed sounds beside their causes, repeat the score at speech onset, keep reference identity/layout intact without re-describing it, and for I2VA show anchor → onset → development → result.
+Example pattern (adapt, do not copy): [Shot 1] 00:00.000 Wide rainy-cafe tracking shot. <Subject 1> (S1, warm low voice) lifts a coffee cup as steam curls upward. At 00:03.500 she looks toward the window; soft rain taps the glass. <d>[English] It is finally quiet.</d>
 
 TEXT ENCODER CLARITY
 Use everyday English and positive descriptions of visible content, not absent or hidden objects. Omit the viewpoint character in POV shots and unseen camera equipment.
