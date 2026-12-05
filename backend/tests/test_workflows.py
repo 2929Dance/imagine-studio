@@ -91,6 +91,8 @@ def test_checkpoint_resources():
     motion = w.with_motion_lora_resources(w.h3_resources(), -0.7)
     assert md.civitai_resources(motion)[-1] == {
         "modelVersionId": 3408385, "type": "lora", "weight": -0.7, "air": w.MOTION_LORA_AIR}
+    assert w.MOTION_LORA_AIR in md.parameters_text(
+        "p", None, seed=1, size=(512, 512), details={}, resources=motion)
 
 
 def test_h3_sampler_pairs():
