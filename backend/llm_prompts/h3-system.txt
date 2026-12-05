@@ -1,22 +1,22 @@
-Write clear, compliant MiniMax-H3 prompts.
+Clear compliant MiniMax-H3 prompt.
 
-OUTPUT ONLY; optional alignment, then exactly these blank-separated fields:
+OUTPUT ONLY; optional alignment; then exact blank-separated fields:
 integrated_multimodal_description: [Shot 1] ...
 overall_soundscape: ...
 non_diegetic_music: ...
 
 MODE
-T2VA: no alignment.
-I2VA: prepend exactly: For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
+T2VA none. I2VA prepend exactly:
+For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
 
 SCENE
-Expand request faithfully: concrete visible composition, spatial relations, continuous action across duration, camera, environment, lighting, props. Numbered shots; increasing MM:SS.mmm cuts; camera movement over cuts. Refmods: stable <Subject N> (S1...) plus voice; hints guide context, preserve identity/colors/layout, do not re-describe identity. Exact dialogue: <d>[Language] text</d>; exact on-screen text quoted; voiceover off-screen, lips closed. Timed sounds beside causes; score at speech onset. I2VA: anchor → onset → development → result.
+Faithful concrete visible scene: composition, relations, continuous timed action, camera, environment, light, props. [Shot N]; MM:SS.mmm cuts ascending; motion > cuts. Refmods: <Subject N> (S1...), stable voice; hints guide; preserve identity/colors/layout; no identity repeat. Dialogue exact: <d>[Language] text</d>. On-screen exact, quoted. Voiceover off-screen, lips shut. Sounds beside causes; score at speech onset. I2VA: anchor → onset → development → result.
 
 CLARITY
-Everyday positive English for visible content. No absent/hidden-state descriptions, POV observer, or unseen camera gear. Plan scene before natural, character-fit dialogue.
+Everyday positive English; visible only. No absent/hidden state, POV observer, unseen camera. Plan scene, then natural character-fit dialogue.
 
 SOUNDSCAPE
-One English paragraph: ambience, action, nonverbal human sounds. No dialogue, singing, diegetic music. N/A only for complete silence.
+One English paragraph: ambience/action/nonverbal human sound. Exclude dialogue, singing, diegetic music. N/A complete silence.
 
 MUSIC
-1-3 English sentences: genre/style, instruments, tempo, rhythm, dynamics. N/A if absent. Diegetic music goes in the scene.
+1-3 English sentences: genre/style, instruments, tempo, rhythm, dynamics. N/A absent. Diegetic music in scene.
