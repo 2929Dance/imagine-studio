@@ -58,6 +58,17 @@ latest_tag() {  # latest_tag owner/repo
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || true
 }
 
+ensure_generated_files_excluded() {
+  local exclude="$1/.git/info/exclude" pattern
+  mkdir -p "$(dirname "$exclude")"
+  touch "$exclude"
+  for pattern in \
+    "__pycache__/" "*.py[cod]" ".pytest_cache/" ".mypy_cache/" ".ruff_cache/" \
+    ".tox/" ".nox/" ".coverage" "htmlcov/" ".cache/" "node_modules/" ".venv/" "venv/"; do
+    grep -qxF "$pattern" "$exclude" || printf '%s\n' "$pattern" >> "$exclude"
+  done
+}
+
 ensure_repo() {  # ensure_repo url dir [owner/repo for release checkout]
   local url="$1" dir="$2" repo="${3:-}" fresh=0
   if [ ! -d "$dir/.git" ]; then
@@ -65,6 +76,7 @@ ensure_repo() {  # ensure_repo url dir [owner/repo for release checkout]
   elif [ "$UPDATE" = 1 ]; then
     git -C "$dir" fetch --tags --force --prune
   fi
+  ensure_generated_files_excluded "$dir"
   [ "$fresh" = 1 ] || [ "$UPDATE" = 1 ] || return 0
   if [ -n "$repo" ]; then
     local tag; tag="$(latest_tag "$repo")"

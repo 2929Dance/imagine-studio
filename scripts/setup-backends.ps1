@@ -81,6 +81,32 @@ function Get-LatestTag($repo) {
     }
 }
 
+function Ensure-GeneratedFilesExcluded {
+    param([string]$Dir)
+    $exclude = Join-Path $Dir '.git\info\exclude'
+    $patterns = @(
+        '__pycache__/'
+        '*.py[cod]'
+        '.pytest_cache/'
+        '.mypy_cache/'
+        '.ruff_cache/'
+        '.tox/'
+        '.nox/'
+        '.coverage'
+        'htmlcov/'
+        '.cache/'
+        'node_modules/'
+        '.venv/'
+        'venv/'
+    )
+    $existing = if (Test-Path $exclude) { @(Get-Content $exclude) } else { @() }
+    $missing = @($patterns | Where-Object { $_ -notin $existing })
+    if ($missing.Count) {
+        $null = New-Item -ItemType Directory -Path (Split-Path $exclude -Parent) -Force
+        Add-Content -Path $exclude -Value $missing
+    }
+}
+
 function Ensure-Repo {
     # Clone if missing. With -Release, check out the latest release tag on first clone or
     # when -Update is set. Otherwise track the default branch, fast-forwarding on -Update.
@@ -92,6 +118,7 @@ function Ensure-Repo {
     } elseif ($Update) {
         Exec git @('fetch', '--tags', '--force', '--prune') -WorkDir $Dir
     }
+    Ensure-GeneratedFilesExcluded $Dir
     if (-not ($fresh -or $Update)) { return }
 
     if ($Release) {
