@@ -1,4 +1,5 @@
 import { en } from './en'
+import { de } from './de'
 import { es } from './es'
 import { fr } from './fr'
 import { hi } from './hi'
@@ -14,6 +15,7 @@ import type { MessageParams } from './types'
 
 export const languages = {
   en: { label: 'English', messages: en },
+  de: { label: 'Deutsch', messages: de },
   es: { label: 'Español', messages: es },
   fr: { label: 'Français', messages: fr },
   hi: { label: 'हिन्दी', messages: hi },
