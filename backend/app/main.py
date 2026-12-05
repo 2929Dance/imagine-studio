@@ -224,6 +224,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
                 raise HTTPException(422, "source_asset_id must reference an existing image or a video with a first frame")
             if req.kind is JobKind.edit and src.kind is not JobKind.image:
                 raise HTTPException(422, "edit jobs need an image source")
+            while src.kind is JobKind.video and src.source_asset_id:
+                parent = await d.db.get_asset(src.source_asset_id)
+                if parent is None:
+                    break
+                src = parent
+            req.source_asset_id = src.id
         job = Job(id=uuid.uuid4().hex[:12], request_version=REQUEST_VERSION, status=JobStatus.queued, request=req, created_at=datetime.now(UTC))
         await d.db.save_job(job)
         payload = {"id": job.id, "status": "queued", "stage": "queued", "progress": 0.0, "error": None}
@@ -551,10 +557,19 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if ref:
             refs = [RefmodRef(name=ref, copies=p.get("ref_copies", 1))]
         prompt = en.prompt_with_mentions(prompt, refs)
+        source_id = m.source_asset_id
+        source = await request.app.state.deps.db.get_asset(source_id) if source_id else None
+        while source is not None and source.kind is JobKind.video and source.source_asset_id:
+            parent = await request.app.state.deps.db.get_asset(source.source_asset_id)
+            if parent is None:
+                break
+            source = parent
+        if source is not None:
+            source_id = source.id
         req = JobCreate(
             kind=JobKind.edit if is_edit and not ref else m.kind, prompt=prompt, enhance=m.enhance_enabled, parent_id=m.id,
             llm_temperature=(m.llm or {}).get("temperature"),
-            source_asset_id=m.source_asset_id,
+            source_asset_id=source_id,
             reuse_enhanced_prompt=m.enhanced_prompt if reuse_prompt else None,
         )
         common = {"aspect_ratio": p.get("aspect_ratio"), "megapixels": p.get("megapixels"), "seed": seed}

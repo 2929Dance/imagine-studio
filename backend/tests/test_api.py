@@ -678,6 +678,31 @@ def test_deleting_a_video_keeps_its_remixes(ctx):
     assert c.get("/api/assets").json() == []
 
 
+def test_video_variation_binds_to_original_image_not_parent_video(ctx):
+    c, _, comfy = ctx
+    image_job = c.post("/api/jobs", json={"kind": "image", "prompt": "portrait"})
+    assert wait(c, image_job.json()["id"])["status"] == "done"
+    image = next(a for a in c.get("/api/assets").json() if a["kind"] == "image")
+    video_job = c.post("/api/jobs", json={
+        "kind": "video", "prompt": "waves", "source_asset_id": image["id"],
+    })
+    assert wait(c, video_job.json()["id"])["status"] == "done"
+    video = next(a for a in c.get("/api/assets").json() if a["kind"] == "video")
+
+    remix = c.post(f"/api/assets/{video['id']}/remix").json()
+    assert remix["source_asset_id"] == image["id"] and remix["parent_id"] == video["id"]
+
+    queued = c.post("/api/jobs", json=remix)
+    assert queued.status_code == 202
+    assert queued.json()["request"]["source_asset_id"] == image["id"]
+    assert c.delete(f"/api/assets/{video['id']}").status_code == 204
+    result = wait(c, queued.json()["id"])
+    assert result["status"] == "done", result
+    newest = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
+    assert newest["source_asset_id"] == image["id"]
+    assert comfy.uploaded[-1] == b"o.png"
+
+
 def _asset(c, **body):
     r = c.post("/api/jobs", json=body)
     assert r.status_code == 202, r.text
