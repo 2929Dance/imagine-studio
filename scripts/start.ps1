@@ -25,11 +25,8 @@ try {
         throw 'uv was not found. Install uv and run setup-backends.ps1 first.'
     }
     $launcher = Join-Path $PSScriptRoot 'launcher.py'
-    if ($RenderingOnly) {
-        if (-not $Mode) { $Mode = 'render' }
-        if (-not $RenderHost) { $RenderHost = '0.0.0.0' }
-    }
     $options = @('run', '--no-project', '--offline', 'python', $launcher)
+    if ($RenderingOnly) { $options += '--rendering-only' }
     if ($Mode) { $options += @('--mode', $Mode) }
     if ($RenderHost) { $options += @('--render-host', $RenderHost) }
     if ($Model) { $options += @('--model', $Model) }

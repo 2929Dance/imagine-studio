@@ -269,7 +269,7 @@ class ControllerTest(unittest.TestCase):
             self.wait_for(info_path.exists, "isolated control panel to start")
             before = json.loads(info_path.read_text())
             repeated = subprocess.run(
-                command + ["--mode", "render", "--render-host", "0.0.0.0"],
+                command + ["--rendering-only"],
                 capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)

@@ -53,7 +53,7 @@ function uv {
                 "--no-browser", "--restart",
             ])
 
-    def test_rendering_shortcut_defaults_allow_explicit_host_override(self):
+    def test_rendering_shortcut_is_forwarded_to_python_for_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
             harness = Path(tmp) / "test.ps1"
             harness.write_text(r"""
@@ -74,8 +74,12 @@ if ($HostOverride) { $options.RenderHost = $HostOverride }
                         check=True, capture_output=True, text=True, timeout=20,
                     )
                     args = json.loads(result.stdout)
-                    self.assertEqual(args[args.index("--mode") + 1], "render")
-                    self.assertEqual(args[args.index("--render-host") + 1], override or "0.0.0.0")
+                    self.assertIn("--rendering-only", args)
+                    if override:
+                        self.assertEqual(args[args.index("--render-host") + 1], override)
+                    else:
+                        self.assertNotIn("--render-host", args)
+                        self.assertNotIn("--mode", args)
 
 
 if __name__ == "__main__":

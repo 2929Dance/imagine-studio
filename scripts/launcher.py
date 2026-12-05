@@ -744,6 +744,8 @@ def main():
                         help="Select a run mode, or scope a terminal action to that group.")
     parser.add_argument("--render-host", "-RenderHost", help="Initial rendering listen address (or choose it in the panel).")
     parser.add_argument("--listen-all", "-ListenAll", action="store_true", help="Initially allow network access to the website.")
+    parser.add_argument("--rendering-only", "-RenderingOnly", action="store_true",
+                        help="Select Rendering only and initially listen on all interfaces unless overridden.")
     parser.add_argument("--model", "-Model", help="Initial GGUF filename.")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--action", choices=("start", "stop", "restart", "cancel"),
@@ -754,6 +756,11 @@ def main():
                              f"{action.capitalize()} services directly; Stop/Restart wait for active work.")
     parser.add_argument("--target", choices=(*NAMES, "selected"), default="selected", help="One service, or the selected mode's group.")
     args = parser.parse_args()
+    if args.rendering_only:
+        if args.mode is None:
+            args.mode = "render"
+        if args.render_host is None:
+            args.render_host = "0.0.0.0"
     manager = Manager()
     manager.state_dir.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=manager.state_dir / "controller.log", level=logging.INFO,
