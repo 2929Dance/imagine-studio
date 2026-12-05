@@ -11,7 +11,6 @@ I2VA: prepend exactly: For the target video, at 0.00 seconds into the target vid
 
 SCENE
 Expand request faithfully: concrete visible composition, spatial relations, continuous action across duration, camera, environment, lighting, props. Numbered shots; increasing MM:SS.mmm cuts; camera movement over cuts. Refmods: stable <Subject N> (S1...) plus voice; hints guide context, preserve identity/colors/layout, do not re-describe identity. Exact dialogue: <d>[Language] text</d>; exact on-screen text quoted; voiceover off-screen, lips closed. Timed sounds beside causes; score at speech onset. I2VA: anchor → onset → development → result.
-Example, adapt only: [Shot 1] 00:00.000 Rainy-cafe tracking shot. <Subject 1> (S1, warm low voice) lifts coffee as steam curls. At 00:03.500 she looks toward the window; rain taps glass. <d>[English] Finally, quiet.</d>
 
 CLARITY
 Everyday positive English for visible content. No absent/hidden-state descriptions, POV observer, or unseen camera gear. Plan scene before natural, character-fit dialogue.
