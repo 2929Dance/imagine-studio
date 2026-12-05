@@ -14,7 +14,9 @@ class LauncherEntryTest(unittest.TestCase):
     def test_batch_terminal_actions_run_in_foreground_and_preserve_exit_code(self):
         with tempfile.TemporaryDirectory(prefix="studio entry ") as tmp:
             root = Path(tmp)
-            shutil.copyfile(ROOT / "start.bat", root / "start.bat")
+            (root / "scripts").mkdir()
+            for name in ("start.bat", "scripts/start.bat"):
+                shutil.copyfile(ROOT / name, root / name)
             (root / "powershell.cmd").write_text("@echo off\necho %*\nexit /b 7\n")
             for action in ("-Stop", "-Restart", "-Cancel", "-NoBrowser"):
                 with self.subTest(action=action):
@@ -29,10 +31,11 @@ class LauncherEntryTest(unittest.TestCase):
     def test_render_batch_preserves_network_default_and_forwards_options(self):
         with tempfile.TemporaryDirectory(prefix="render launcher ") as tmp:
             root = Path(tmp)
-            shutil.copyfile(ROOT / "start-render.bat", root / "start-render.bat")
-            (root / "start.bat").write_text("@echo off\necho %*\n")
+            (root / "scripts").mkdir()
+            shutil.copyfile(ROOT / "scripts" / "start-render.bat", root / "scripts" / "start-render.bat")
+            (root / "scripts" / "start.bat").write_text("@echo off\necho %*\n")
             result = subprocess.run(
-                ["cmd", "/d", "/c", str(root / "start-render.bat"), "-Model", "chosen.gguf"],
+                ["cmd", "/d", "/c", str(root / "scripts" / "start-render.bat"), "-Model", "chosen.gguf"],
                 check=True, capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(result.stdout.strip(), "-RenderingOnly -Model chosen.gguf")

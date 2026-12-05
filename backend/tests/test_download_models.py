@@ -15,7 +15,8 @@ class DownloadModelsWrapperTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "bin").mkdir()
-            shutil.copyfile(ROOT / "download-models.sh", root / "download-models.sh")
+            (root / "scripts").mkdir()
+            shutil.copyfile(ROOT / "scripts" / "download-models.sh", root / "scripts" / "download-models.sh")
             tool = root / "backend" / "tools" / "download_models.py"
             tool.parent.mkdir(parents=True)
             tool.touch()
@@ -24,7 +25,7 @@ class DownloadModelsWrapperTest(unittest.TestCase):
             uv.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$*" > "$CALLS"\n')
             uv.chmod(0o755)
             env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "CALLS": str(calls)}
-            subprocess.run(["bash", str(root / "download-models.sh"), "nsfw"],
+            subprocess.run(["bash", str(root / "scripts" / "download-models.sh"), "nsfw"],
                            check=True, env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(
                 calls.read_text().strip(),

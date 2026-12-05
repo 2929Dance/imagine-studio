@@ -118,11 +118,11 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 On a rendering machine, download the selected profile without starting the frontend:
 
 ```powershell
-.\download-models.bat nsfw
+scripts\download-models.bat nsfw
 ```
 
 ```bash
-./download-models.sh nsfw
+./scripts/download-models.sh nsfw
 ```
 
 Omit `nsfw`/`sfw` to reuse the saved profile. Interrupted files resume on the next run. The command prompts for a Civitai token when needed, or uses `CIVITAI_TOKEN` from the environment.
@@ -157,8 +157,8 @@ Services can also be managed directly from a terminal, without opening a browser
 
 ```powershell
 # Windows
-.\stop.bat -Mode render
-.\restart.bat -Target comfy
+scripts\stop.bat -Mode render
+scripts\restart.bat -Target comfy
 ```
 
 ```bash
@@ -176,9 +176,9 @@ Services can also be managed directly from a terminal, without opening a browser
 | Backend | 8000 |
 | Frontend (dev) | 5173 |
 
-The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with Windows and Linux entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the command-line interface, and `--no-browser` prints panel URLs without opening a browser. Panel links contain an access token; share them only with trusted users who may manage services.
+The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with organized Windows and Linux commands in [`scripts/`](scripts). Only `start.bat` and `start.sh` remain at the repository root as launcher entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the command-line interface, and `--no-browser` prints panel URLs without opening a browser. Panel links contain an access token; share them only with trusted users who may manage services.
 
-The Windows `start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
+The Windows `scripts\start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
 
 ### Separate rendering and web computers
 
