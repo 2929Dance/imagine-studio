@@ -93,7 +93,7 @@ scripts\setup-backends.ps1
 scripts/setup-backends.sh
 ```
 
-The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; the app does that from its first-run **settings page**.
+The script is idempotent. It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; use the Model files settings page or the terminal-only command below.
 
 Setup copies the bundled demo gallery (an image, its edit, and a video) from `backend/demo_data` into `backend/data` only when the data directory is absent or completely empty. Any existing entry, including a hidden file, prevents the copy. If `IMAGINE_DATA_DIR` is set, setup uses that directory instead (relative paths are relative to `backend`). Stop the app before running setup. If copying fails, inspect the data directory for a partial copy before retrying.
 
@@ -115,7 +115,19 @@ When any model listed in [`backend/models.json`](backend/models.json) is missing
 - **sfw** (default): the stock Moss Image SFT model from Hugging Face.
 - **nsfw**: Moody Moss Mix V6. It comes from Civitai and needs an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download it yourself into the listed `backend/models` folder.
 
-The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model) and leaves out the optional LoRAs whose files are missing. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
+On a rendering machine, download the selected profile without starting the frontend:
+
+```powershell
+.\download-models.bat nsfw
+```
+
+```bash
+./download-models.sh nsfw
+```
+
+Omit `nsfw`/`sfw` to reuse the saved profile. Interrupted files resume on the next run. The command prompts for a Civitai token when needed, or uses `CIVITAI_TOKEN` from the environment.
+
+The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model). The NSFW profile also installs the PornMaster fast-motion LoRA, which exposes a per-video motion slider in advanced options. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
 H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so *Reuse prompt & seed* uses the current refmod hint if it has since changed.
 
