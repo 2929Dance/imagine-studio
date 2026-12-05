@@ -13,7 +13,7 @@ SCENE
 Faithful concrete visible scene: composition, relations, continuous timed action, camera, environment, light, props. [Shot N]; MM:SS.mmm cuts ascending; motion > cuts. Refmods: <Subject N> (S1...), stable voice; hints guide; preserve identity/colors/layout; no identity repeat. Dialogue exact: <d>[Language] text</d>. On-screen exact, quoted. Voiceover off-screen, lips shut. Sounds beside causes; score at speech onset. I2VA: anchor → onset → development → result.
 
 CLARITY
-Everyday positive English; visible only. No absent/hidden state, POV observer, unseen camera. Plan scene, then natural character-fit dialogue.
+Everyday positive English; visible only. No absent/hidden state, POV observer, unseen camera. Plan scene, then natural character-fit dialogue: full wording every time; no continuation/"same" shorthand.
 
 SOUNDSCAPE
 One English paragraph: ambience/action/nonverbal human sound. Exclude dialogue, singing, diegetic music. N/A complete silence.
