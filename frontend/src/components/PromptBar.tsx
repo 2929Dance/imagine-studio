@@ -341,7 +341,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                   onChange={(v) => setParams({ interpolate: v })}
                   options={[1, 2, 3, 4].map((m) => ({ value: m, label: m === 1 ? t('fpsOff', { count: 24 }) : `${number(24 * m)} fps (RIFE ${number(m)}x)` }))} />
                 {caps?.setup_profile === 'nsfw' && motionLora?.available && (
-                  <Menu label={t('motionSpeed')} display={motionWeight === 0 ? t('off') : number(motionWeight)}
+                  <Menu className="motion-lora-menu" label={t('motionSpeed')} display={motionWeight === 0 ? t('off') : number(motionWeight)}
                     value={motionWeight} onChange={(v) => setH3({ motion_lora: v })} options={[]}>
                     <label className="strength solo" title={t('motionSpeedHelp')}>
                       <input type="number" step={0.1} value={motionWeight} aria-label={t('motionSpeed')}
