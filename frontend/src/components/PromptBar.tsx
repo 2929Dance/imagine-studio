@@ -343,7 +343,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                     value={req.h3.motion_lora ?? 0} onChange={(v) => setH3({ motion_lora: v })} options={[]}>
                     <label className="strength solo" title={t('motionSpeedHelp')}>
                       {number(req.h3.motion_lora ?? 0)}
-                      <input type="range" min={-2} max={2} step={0.1} value={req.h3.motion_lora ?? 0}
+                      <input type="range" min={-4} max={4} step={0.1} value={req.h3.motion_lora ?? 0}
                         onChange={(e) => setH3({ motion_lora: +e.target.value })} />
                     </label>
                   </Menu>
