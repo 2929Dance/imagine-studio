@@ -28,18 +28,6 @@ class LauncherEntryTest(unittest.TestCase):
                     self.assertIn("-Mode render " + action, result.stdout)
                     self.assertNotIn("-WindowStyle Hidden", result.stdout)
 
-    def test_render_batch_preserves_network_default_and_forwards_options(self):
-        with tempfile.TemporaryDirectory(prefix="render launcher ") as tmp:
-            root = Path(tmp)
-            (root / "scripts").mkdir()
-            shutil.copyfile(ROOT / "scripts" / "start-render.bat", root / "scripts" / "start-render.bat")
-            (root / "scripts" / "start.bat").write_text("@echo off\necho %*\n")
-            result = subprocess.run(
-                ["cmd", "/d", "/c", str(root / "scripts" / "start-render.bat"), "-Model", "chosen.gguf"],
-                check=True, capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(result.stdout.strip(), "-RenderingOnly -Model chosen.gguf")
-
     def test_powershell_entry_forwards_options_to_shared_controller(self):
         with tempfile.TemporaryDirectory(prefix="studio entry ") as tmp:
             root = Path(tmp)

@@ -157,8 +157,8 @@ Services can also be managed directly from a terminal, without opening a browser
 
 ```powershell
 # Windows
-scripts\stop.bat -Mode render
-scripts\restart.bat -Target comfy
+scripts\start.bat -Stop -Mode render
+scripts\start.bat -Restart -Target comfy
 ```
 
 ```bash
@@ -178,7 +178,7 @@ scripts\restart.bat -Target comfy
 
 The launcher is implemented in [`scripts/launcher.py`](scripts/launcher.py), with organized Windows and Linux commands in [`scripts/`](scripts). Only `start.bat` and `start.sh` remain at the repository root as launcher entry points. Optional flags can preselect settings: `start.bat -Mode render -RenderHost 0.0.0.0` or `./start.sh --mode render --render-host 0.0.0.0`; then use the panel's Start button. `--model` / `-Model` and `--listen-all` / `-ListenAll` are also supported. `python scripts/launcher.py --help` explains the command-line interface, and `--no-browser` prints panel URLs without opening a browser. Panel links contain an access token; share them only with trusted users who may manage services.
 
-The Windows `scripts\start-render.bat` shortcut preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
+On Windows, `scripts\start.bat -RenderingOnly` preselects **Rendering only** and **Other computers on my network**. It also forwards options such as `-Model`. The ordinary launcher remembers your last settings.
 
 ### Separate rendering and web computers
 
