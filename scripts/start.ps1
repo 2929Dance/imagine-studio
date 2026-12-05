@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try {
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-        throw 'uv was not found. Install uv and run setup-backends.ps1 first.'
+        throw 'uv was not found. Install uv, then run this launcher again.'
     }
     $launcher = Join-Path $PSScriptRoot 'launcher.py'
     $options = @('run', '--no-project', '--offline', 'python', $launcher)
