@@ -79,11 +79,12 @@ export default function App() {
     } catch { /* keep the button so the user can retry */ } finally { setLoadingMore(false) }
   }, [items, older, hasMore, loadingMore])
 
-  // older pages are not refetched, so a deleted item (and anything derived from it) is dropped by hand
+  // prune all cached pages immediately; the current-page refetch then confirms the optimistic tree
   const pruneOlder = useCallback((id: string) => {
     for (const job of jobs) {
       if (job.renders.some((render) => render.asset_ids.includes(id))) dismiss(job.id)
     }
+    setItems((nodes) => pruneDeletedAsset(nodes, id))
     setOlder((nodes) => pruneDeletedAsset(nodes, id))
   }, [jobs, dismiss])
 
