@@ -79,6 +79,7 @@ class H3Params(BaseModel):
     refmods: list[RefmodRef] = Field(default_factory=list, max_length=MAX_REFMODS)
     model: str | None = None  # a key of workflows.H3_MODELS; None = the server default
     sampler: str | None = None  # a key of workflows.H3_SAMPLERS; None = the server default
+    motion_lora: float = Field(0.0, ge=-2, le=2)
 
     @model_validator(mode="after")
     def _unique_refmods(self) -> H3Params:
@@ -117,6 +118,8 @@ class JobCreate(BaseModel):
                 raise ValueError("a reference character needs a prompt")
             if any(ref.strength != 1 for ref in self.h3.refmods):
                 raise ValueError("image character reference strength must be 1")
+        if self.kind is not JobKind.video and self.h3.motion_lora != 0:
+            raise ValueError("motion_lora is only available for video jobs")
         if self.post_of:
             if self.kind is not JobKind.video or self.variants != 1:
                 raise ValueError("post_of requires a single video job")
@@ -232,6 +235,8 @@ class Capabilities(BaseModel):
     h3_model: str = "motiontie"
     h3_sampler: str = "default"
     image_model: str = "moss"
+    setup_profile: Literal["sfw", "nsfw"] = "sfw"
+    motion_loras: list[ModelOption] = []
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---

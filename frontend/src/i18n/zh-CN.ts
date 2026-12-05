@@ -21,6 +21,7 @@ export const zh_CN = {
   modelHelp: '下载文件保存在 {path}。已有文件会保留，中断的下载会继续。',
   profileWebOnly: '选择渲染计算机上已安装的模型配置。此处仍会禁用下载。',
   profileSfw: '原版 Moss Image 模型', profileNsfw: 'Moody Moss Mix 和解除限制的 H3 LoRA',
+  motionSpeed: '运动', motionSpeedHelp: '负值减慢运动，正值加快运动。',
   tokenHelp: 'Civitai API 令牌（仅保存在内存中；也可手动下载文件）', token: 'Civitai API 令牌',
   installed: '已安装', downloading: '下载中', queued: '排队中', failed: '失败',
   needsToken: '需要 Civitai 令牌', missing: '缺失', fileLocation: '显示手动获取此文件的方法',

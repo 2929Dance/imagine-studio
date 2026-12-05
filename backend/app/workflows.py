@@ -20,6 +20,9 @@ H_REQUIRE_REFMODS = "require_refmods"
 H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
+MOTION_LORA = "motion_lora"
+MOTION_LORA_FILE = "PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"
+MOTION_LORA_AIR = "urn:air:minimaxh3:lora:civitai:2948513@3408385"
 H_UNET = "5509"
 H_VAE_VIDEO, H_VAE_AUDIO = "5489", "5490"
 H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
@@ -40,7 +43,7 @@ REFMOD_RESOURCES = {"mio": MIO_REFMOD_AIR, "runa": RUNA_REFMOD_AIR}
 # MotionTie is turbo-merged and does not use a LoRA stack.
 H3_MODELS = {
     "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
-                      note="A turbo-merged checkpoint that needs no LoRAs. Recommended sampler: lcm / beta57.",
+                      note="A turbo-merged checkpoint that needs no required LoRAs. Recommended sampler: lcm / beta57.",
                       resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]),
 }
 # Resources for assets made with the retired H3 + LoRA stack.
@@ -89,6 +92,10 @@ def with_refmod_resources(resources: list, names: list[str]) -> list:
         if air:
             additions.append(air)
     return list(dict.fromkeys([*resources, *additions]))
+
+
+def with_motion_lora_resources(resources: list, strength: float) -> list:
+    return [*resources, (MOTION_LORA_AIR, strength)] if strength else list(resources)
 
 
 def moss_model(models_dir: Path, profile: str | None = None, remote: bool = False) -> str | None:
@@ -155,6 +162,7 @@ def build_h3(
     steps: int = 8,
     model: str = "motiontie",  # a key of H3_MODELS
     sampler: str = "default",  # a key of H3_SAMPLERS
+    motion_lora: float = 0.0,
 ) -> dict:
     g = copy.deepcopy(wf)
     spec = H3_MODELS[model]
@@ -165,6 +173,11 @@ def build_h3(
     g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
     del g[H_LORA]
     g[H_PREVIEW]["inputs"]["model"] = [H_UNET, 0]
+    if motion_lora:
+        g[MOTION_LORA] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+            "model": [H_UNET, 0], "lora_name": MOTION_LORA_FILE, "strength_model": motion_lora,
+        }}
+        g[H_PREVIEW]["inputs"]["model"] = [MOTION_LORA, 0]
     g[H_SCHEDULER]["inputs"]["steps"] = steps
     g[H_PROMPT]["inputs"]["value"] = prompt
     g[H_DURATION]["inputs"]["value"] = duration

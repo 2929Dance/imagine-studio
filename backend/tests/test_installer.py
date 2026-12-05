@@ -125,7 +125,12 @@ async def test_motiontie_is_installed_for_both_profiles(tmp_path, monkeypatch, p
     assert item["repo"] == "sandpies/cleantie-v2Sing-hybrid"
     assert item["file"] == item["dest"] == f"diffusion_models/{filename}"
     assert "profile" not in item
-    assert not [item for item in manifest if item["dest"].startswith("loras/")]
+    motion_loras = [item for item in manifest if item["dest"].startswith("loras/")]
+    assert len(motion_loras) == 1 and motion_loras[0]["profile"] == "nsfw"
+    assert motion_loras[0]["dest"].endswith("PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors")
+    assert motion_loras[0]["repo"] == "Sentinel7/h3"
+    assert motion_loras[0]["file"] == (
+        "2948513/3408385/PornMaster_MMH3_Fast_motion_slider_V2_blocks30-39.safetensors")
     manifest_path = tmp_path / "models.json"
     manifest_path.write_text(json.dumps(models), encoding="utf8")
     settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", models_manifest=manifest_path)

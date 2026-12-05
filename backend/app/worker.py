@@ -452,6 +452,7 @@ class Worker:
             "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
             "h3_model": src.params.get("h3_model", "default"),
             "h3_sampler": src.params.get("h3_sampler", "default"),
+            "motion_lora": src.params.get("motion_lora", 0),
             "workflow": {"file": "post (RTX VSR + RIFE)"},
         }
         await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
@@ -506,7 +507,7 @@ class Worker:
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
                             include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                            model=info["h3_model"], sampler=info["h3_sampler"])
+                            model=info["h3_model"], sampler=info["h3_sampler"], motion_lora=req.h3.motion_lora)
         wf.assert_valid(g)
         return g
 
@@ -557,10 +558,12 @@ class Worker:
         base_fps = info.get("base_fps", H3_FPS)
         prev_up, prev_ip = info.get("prev", (1, 1))
         names = [x.name for x in req.h3.refmods]
+        motion_lora = info.get("motion_lora", req.h3.motion_lora)
         refmod_tags = [en.refmod_label(n) for n in names]
         auto_tags = await self._auto_tags(r.enhanced_prompt)
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
+        video_resources = wf.with_motion_lora_resources(video_resources, motion_lora)
         video_resources = wf.with_refmod_resources(video_resources, names)
         if is_video:
             source_resources = await source_image_resources(self.d.db, anchor_id, s)
@@ -590,6 +593,7 @@ class Worker:
                     details = md.graph_details(h3_graph or graph or {})  # post-processing changes the file's own graph
                     text = md.parameters_text(r.enhanced_prompt, req.prompt, seed=r.seed, size=size, details=details, extra={
                         "Aspect ratio": v.aspect_ratio, "Megapixels": v.megapixels, "Duration": v.duration,
+                        "Motion LoRA": motion_lora or None,
                         "FPS": base_fps * v.interpolate, "Mode": mode.value,
                         "Upscale": f"RTX VSR x{up:g}" if up > 1 else None,
                         "Frame interpolation": f"RIFE x{ip}" if ip > 1 else None,
@@ -612,6 +616,7 @@ class Worker:
                 params.update(
                     duration=p.duration, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,
                     upscale=prev_up * p.upscale, interpolate=prev_ip * p.interpolate,
+                    motion_lora=motion_lora,
                 )
             if is_video or info.get("h3_still"):
                 params.update(h3_model=h3_model, h3_sampler=info.get("h3_sampler", s.h3_sampler), steps=req.h3.steps,

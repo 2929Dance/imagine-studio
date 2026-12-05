@@ -88,6 +88,9 @@ def test_checkpoint_resources():
     loaders = [node["inputs"]["lora_name"] for node in graph.values() if node["class_type"] == "LoraLoaderModelOnly"]
     assert loaders == [w.MIO_REFMOD_AIR, w.RUNA_REFMOD_AIR]
     assert md.civitai_resources(resources)[-1]["modelVersionId"] == 3501538
+    motion = w.with_motion_lora_resources(w.h3_resources(), -0.7)
+    assert md.civitai_resources(motion)[-1] == {
+        "modelVersionId": 3408385, "type": "lora", "weight": -0.7, "air": w.MOTION_LORA_AIR}
 
 
 def test_h3_sampler_pairs():
@@ -95,6 +98,17 @@ def test_h3_sampler_pairs():
         g = h3(sampler=key)
         w.assert_valid(g)
         assert g["5496"]["inputs"]["sampler_name"] == spec["sampler"] and g["5501"]["inputs"]["scheduler"] == spec["scheduler"]
+
+
+@pytest.mark.parametrize("strength", [-2, -0.3, 1.4, 2])
+def test_motion_lora_patch_and_weights(strength):
+    g = h3(motion_lora=strength)
+    assert g[w.MOTION_LORA] == {
+        "class_type": "LoraLoaderModelOnly",
+        "inputs": {"model": [w.H_UNET, 0], "lora_name": w.MOTION_LORA_FILE, "strength_model": strength},
+    }
+    assert g[w.H_PREVIEW]["inputs"]["model"] == [w.MOTION_LORA, 0]
+    w.assert_valid(g)
     assert H3["5496"]["inputs"]["sampler_name"] == w.H3_SAMPLERS["default"]["sampler"]  # "default" is what the workflow ships with
     assert H3["5501"]["inputs"]["scheduler"] == w.H3_SAMPLERS["default"]["scheduler"]
     assert h3(sampler="lcm_beta57", model="motiontie", steps=10)["5501"]["inputs"]["steps"] == 10  # independent of model and steps

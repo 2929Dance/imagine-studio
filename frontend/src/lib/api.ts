@@ -11,7 +11,7 @@ export interface VideoParams extends Omit<ImageParams, 'model'> {
 }
 export interface H3Params {
   steps: 6 | 8 | 10; refmods: RefmodRef[]
-  model?: string | null; sampler?: string | null
+  model?: string | null; sampler?: string | null; motion_lora?: number
 }
 
 export interface JobCreate {
@@ -77,6 +77,8 @@ export interface Capabilities {
   h3_model: string
   h3_sampler: string
   image_model: 'moss' | 'h3still'
+  setup_profile: SetupProfile
+  motion_loras: ModelOption[]
 }
 
 export type SetupProfile = 'sfw' | 'nsfw'
@@ -171,7 +173,7 @@ export const defaultRequest = (kind: Kind): JobCreate => ({
   enhance: true,
   image: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 2, seed: null },
   video: { aspect_ratio: '2:3 (Portrait Photo)', megapixels: 0.4, duration: 6, upscale: 1, interpolate: 1, seed: null },
-  h3: { steps: 8, refmods: [] },
+  h3: { steps: 8, refmods: [], motion_lora: 0 },
   source_asset_id: null,
   use_source_context: true,
   parent_id: null,

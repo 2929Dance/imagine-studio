@@ -104,6 +104,7 @@ class FakeComfy:
         self.graphs, self.uploads, self.uploaded = [], [], []
         self.delay = 0.0
         self.refmods: list[str] = []
+        self.loras: list[str] = []
 
     async def ok(self):
         return True
@@ -128,6 +129,9 @@ class FakeComfy:
 
     async def refmod_names(self):
         return list(self.refmods)
+
+    async def lora_names(self):
+        return list(self.loras)
 
     async def fetch(self, filename, subfolder="", type_="output"):
         return filename.encode()  # o.png = rendered image, p.png = video poster
@@ -254,6 +258,58 @@ def test_comfy_discovers_refmods_from_object_info(monkeypatch, spec):
     async def run():
         try:
             assert await client.refmod_names() == ["alpha", "nested/beta"]
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
+
+
+def test_motion_lora_is_nsfw_only_and_applied_per_video(ctx):
+    c, _, comfy = ctx
+    option = c.get("/api/capabilities").json()["motion_loras"][0]
+    assert not option["available"] and "NSFW" in option["reason"]
+
+    request = {"kind": "video", "prompt": "walk", "h3": {"motion_lora": 1.2}}
+    blocked = c.post("/api/jobs", json=request)
+    assert blocked.status_code == 422 and "NSFW" in blocked.text
+    assert c.post("/api/jobs", json={"kind": "image", "prompt": "walk", "h3": {"motion_lora": 1}}).status_code == 422
+
+    settings = c.app.state.deps.settings
+    settings.web_only = True
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "setup.json").write_text(json.dumps({"profile": "nsfw"}), encoding="utf8")
+    comfy.loras = [w.MOTION_LORA_FILE]
+    caps = c.get("/api/capabilities").json()
+    assert caps["setup_profile"] == "nsfw" and caps["motion_loras"][0]["available"]
+
+    job = wait(c, c.post("/api/jobs", json=request).json()["id"])
+    assert job["status"] == "done"
+    loader = comfy.graphs[-1][w.MOTION_LORA]
+    assert loader["class_type"] == "LoraLoaderModelOnly"
+    assert loader["inputs"]["lora_name"] == w.MOTION_LORA_FILE and loader["inputs"]["strength_model"] == 1.2
+    assert comfy.graphs[-1][w.H_PREVIEW]["inputs"]["model"] == [w.MOTION_LORA, 0]
+    asset = c.get("/api/assets").json()[0]
+    assert asset["params"]["motion_lora"] == 1.2
+    assert c.post(f"/api/assets/{asset['id']}/remix").json()["h3"]["motion_lora"] == 1.2
+
+
+def test_comfy_discovers_loras(monkeypatch):
+    from app.comfy import ComfyClient
+
+    client = ComfyClient("http://comfy.invalid")
+
+    async def get(path, timeout):
+        return httpx.Response(200, request=httpx.Request("GET", path), json={
+            "LoraLoaderModelOnly": {"input": {"required": {
+                "lora_name": [["speed.safetensors", "nested/other.safetensors"], {}],
+            }}},
+        })
+
+    monkeypatch.setattr(client.http, "get", get)
+
+    async def run():
+        try:
+            assert await client.lora_names() == ["nested/other.safetensors", "speed.safetensors"]
         finally:
             await client.aclose()
 

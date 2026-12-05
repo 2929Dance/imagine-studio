@@ -34,7 +34,7 @@ from .llm import LlmClient
 from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
-    AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, H3Params, ImageParams, Job, JobCreate, JobKind, JobStatus, PostRequest,
+    AssetMeta, AssetNode, Capabilities, DeleteBody, DeleteResult, H3Params, ImageParams, Job, JobCreate, JobKind, JobStatus, ModelOption, PostRequest,
     REQUEST_VERSION, RatingBody, ReelRequest, RefmodInfo, RefmodRef, RenameTagBody, TagBody, TagsBody, clean_tags,
     VideoParams,
 )
@@ -91,6 +91,23 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def refmod_names(comfy) -> list[str]:
         return sorted(set(local_refmod_names()) | set(await comfy.refmod_names()))
 
+    async def motion_lora_option(comfy) -> ModelOption:
+        profile = inst.profile()
+        available = profile == "nsfw" and (
+            (settings.loras_dir / wf.MOTION_LORA_FILE).is_file()
+            or wf.MOTION_LORA_FILE in await comfy.lora_names()
+        )
+        reason = None
+        if profile != "nsfw":
+            reason = "Switch the model profile to NSFW to use the motion slider."
+        elif not available:
+            reason = f"{wf.MOTION_LORA_FILE} is missing from the rendering computer"
+        return ModelOption(
+            id="pornmaster-fast-motion", label="PornMaster fast motion",
+            note="Negative values slow motion; positive values make it faster.",
+            available=available, reason=reason,
+        )
+
     @app.get("/api/settings/servers", response_model=RenderServers)
     async def render_servers():
         return RenderServers(comfy_url=settings.comfy_url, llm_url=settings.llm_url)
@@ -117,6 +134,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def capabilities(request: Request):
         d = deps(request)
         available_refmods = await refmod_names(d.comfy)
+        motion_lora = await motion_lora_option(d.comfy)
         return Capabilities(
             llm_ok=await d.llm.ok(),
             comfy_ok=await d.comfy.ok(),
@@ -129,6 +147,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             image_models=await choices.options(settings, d.comfy, "image_model"),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
+            setup_profile=inst.profile(), motion_loras=[motion_lora],
         )
 
     # ------------------------------------------------------------ model setup
@@ -178,6 +197,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if v.duration > settings.video_max_duration + 1e-6:
                 raise HTTPException(422, f"video duration exceeds the limit of {settings.video_max_duration}s")
         if not req.post_of:
+            if req.h3.motion_lora:
+                option = await motion_lora_option(d.comfy)
+                if not option.available:
+                    raise HTTPException(422, option.reason)
             available_refmods = set(await refmod_names(d.comfy))
             unknown = [r.name for r in req.h3.refmods if r.name not in available_refmods]
             if unknown:
@@ -443,6 +466,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
             source_resources = await source_image_resources(deps(request).db, meta.source_asset_id, settings)
             resources = source_resources + [resource for resource in resources if resource not in source_resources]
+            resources = wf.with_motion_lora_resources(resources, meta.params.get("motion_lora", 0))
         refmod_names = [ref["name"] for ref in meta.params.get("refmods", [])
                         if isinstance(ref, dict) and isinstance(ref.get("name"), str)]
         resources = wf.with_refmod_resources(resources, refmod_names)
@@ -546,7 +570,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             model = settings.h3_model
         sampler = p.get("h3_sampler", "default" if m.kind is JobKind.video else None)
         req.h3 = H3Params(model=model, sampler=sampler,
-                          steps=p.get("steps", 8), refmods=refs)
+                          steps=p.get("steps", 8), refmods=refs, motion_lora=p.get("motion_lora", 0))
         return req
 
     @app.post("/api/assets/{asset_id}/postprocess", response_model=Job, status_code=202)
