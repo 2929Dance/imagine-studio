@@ -163,6 +163,7 @@ def build_h3(
     model: str = "motiontie",  # a key of H3_MODELS
     sampler: str = "default",  # a key of H3_SAMPLERS
     motion_lora: float = 0.0,
+    resolution_multiple: int = 128,
 ) -> dict:
     g = copy.deepcopy(wf)
     spec = H3_MODELS[model]
@@ -181,7 +182,7 @@ def build_h3(
     g[H_SCHEDULER]["inputs"]["steps"] = steps
     g[H_PROMPT]["inputs"]["value"] = prompt
     g[H_DURATION]["inputs"]["value"] = duration
-    g[H_RES]["inputs"].update(aspect_ratio=aspect_ratio, megapixels=megapixels)
+    g[H_RES]["inputs"].update(aspect_ratio=aspect_ratio, megapixels=megapixels, multiple=resolution_multiple)
     g[H_NOISE]["inputs"]["noise_seed"] = seed
     g[H_SAVE_VIDEO]["inputs"]["filename_prefix"] = prefix
     g[H_SAVE_POSTER]["inputs"]["filename_prefix"] = prefix
@@ -240,7 +241,7 @@ def build_h3_still(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megap
     """The H3 graph rendering one frame (Fizgig H3 Still nodes) saved as an image by the node Moss images use (M_SAVE).
     Its conditioning node still makes the video latent, which nothing reads."""
     g = build_h3(wf, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, megapixels=megapixels, duration=1.0, prefix=prefix,
-                 first_frame=None, refmods=refmods, **kw)
+                 first_frame=None, refmods=refmods, resolution_multiple=32, **kw)
     g[H_VAE_VIDEO]["inputs"]["vae_name"] = H3_STILL_VAES["video"]
     for nid in (H_SAVE_VIDEO, H_SAVE_POSTER, "5643", "5596", "5648", "5497"):  # video / poster / audio outputs
         del g[nid]

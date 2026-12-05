@@ -35,6 +35,7 @@ def test_h3_combinations(ff, refmod, include_hint):
     g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod", strength=0.8)] if refmod else None,
            include_refmod_hint=include_hint)
     w.assert_valid(g)
+    assert g[w.H_RES]["inputs"]["multiple"] == 128
     assert ("5640" in g) == bool(ff)
     assert ("first_frame" in g["5645"]["inputs"]) == bool(ff)
     assert ("5646" in g) == refmod
@@ -120,6 +121,7 @@ def test_h3_still_graph():
     g = w.build_h3_still(H3, prompt="p", refmods=[RefmodRef(name="mio_refMod")], include_refmod_hint=True, **COMMON)
     w.assert_valid(g)
     assert g["5504"]["inputs"]["latent_image"] == ["still_latent", 0] and g["still_latent"]["inputs"]["width"] == ["5510:380", 0]
+    assert g[w.H_RES]["inputs"]["multiple"] == 32
     assert g["still_decode"]["inputs"] == {"samples": ["5504", 0], "vae": ["5489", 0]}
     assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_video_vae_mt_fp16.safetensors"
     assert g["9"]["inputs"]["images"] == ["still_decode", 0] and g["9"]["inputs"]["filename_prefix"] == "t/x"

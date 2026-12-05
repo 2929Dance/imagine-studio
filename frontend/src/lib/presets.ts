@@ -2,8 +2,8 @@ import type { Asset, AssetNode, Job } from './api'
 import { formatMessage } from '../i18n/messages'
 import type { Locale, MessageKey } from '../i18n/messages'
 
-// ResolutionSelector computes pixels as megapixels * 1024^2 and snaps to a multiple of 32.
-// At 2:3: 0.4 -> 512x768, 0.8 -> 736x1120.
+// H3 video dimensions snap to 128-pixel boundaries so they align with Sol VAE attention windows.
+// At 2:3: 0.4 -> 512x768, 0.8 -> 768x1152.
 export const VIDEO_RES = [
   { label: '0.4 MP', mp: 0.4 },
   { label: '0.8 MP', mp: 0.8 },

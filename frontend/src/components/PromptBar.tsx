@@ -274,7 +274,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
           display={`${number(preset?.mp ?? params.megapixels)} MP`}
           options={presets.map((p) => ({
             value: p.mp,
-            label: <>{number(p.mp)} MP <small>{dimensions(params.aspect_ratio, p.mp)}</small></>,
+            label: <>{number(p.mp)} MP <small>{dimensions(params.aspect_ratio, p.mp, isVideo ? 128 : 32)}</small></>,
             disabled: tooBig(p.mp),
             title: tooBig(p.mp) ? t('serverLimit', { count: maxMp }) : `${number(p.mp)} MP`,
           }))} />
