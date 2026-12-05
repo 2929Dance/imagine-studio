@@ -64,6 +64,17 @@ class ComfyClient:
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return None
 
+    async def refmod_names(self) -> list[str]:
+        """RefMods discovered by ComfyUI, including subfolders and extra model paths."""
+        try:
+            r = await self.http.get("/object_info/H3RefModLoader", timeout=5)
+            r.raise_for_status()
+            spec = r.json()["H3RefModLoader"]["input"]["required"]["mod"]
+            choices = spec[0] if isinstance(spec[0], list) else spec[1]["options"]
+            return sorted({name for name in choices if isinstance(name, str)})
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+            return []
+
     async def fetch(self, filename: str, subfolder: str = "", type_: str = "output") -> bytes:
         r = await self.http.get("/view", params={"filename": filename, "subfolder": subfolder, "type": type_})
         r.raise_for_status()

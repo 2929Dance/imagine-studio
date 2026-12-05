@@ -103,6 +103,7 @@ class FakeComfy:
     def __init__(self):
         self.graphs, self.uploads, self.uploaded = [], [], []
         self.delay = 0.0
+        self.refmods: list[str] = []
 
     async def ok(self):
         return True
@@ -124,6 +125,9 @@ class FakeComfy:
 
     async def has_node(self, name):
         return None if self.nodes is None else name in self.nodes
+
+    async def refmod_names(self):
+        return list(self.refmods)
 
     async def fetch(self, filename, subfolder="", type_="output"):
         return filename.encode()  # o.png = rendered image, p.png = video poster
@@ -207,6 +211,53 @@ def test_web_only_disables_model_downloads(tmp_path):
         assert response.status_code == 409 and "web-only" in response.text
         assert not settings.models_dir.exists()
         assert json.loads((settings.data_dir / "setup.json").read_text()) == {"profile": "sfw"}
+
+
+def test_refmods_are_discovered_recursively_and_remotely(ctx):
+    c, _, comfy = ctx
+    nested = c.app.state.deps.settings.refmod_dir / "characters" / "extras"
+    nested.mkdir(parents=True)
+    (nested / "local_refMod.safetensors").touch()
+    (nested / "local_refMod.png").touch()
+    comfy.refmods = ["remote_refMod", "group/remote_refMod"]
+
+    refs = c.get("/api/capabilities").json()["refmods"]
+    assert [ref["name"] for ref in refs] == [
+        "characters/extras/local_refMod", "group/remote_refMod", "remote_refMod"]
+    assert [ref["has_thumbnail"] for ref in refs] == [True, False, False]
+    assert c.get("/api/refmods/characters/extras/local_refMod/thumbnail").status_code == 200
+    assert c.get("/api/refmods/../../escape/thumbnail").status_code == 404
+    c.app.state.deps.settings.web_only = True
+    request = {"kind": "image", "prompt": "remote character", "h3": {"refmods": [{"name": "remote_refMod"}]}}
+    assert wait(c, c.post("/api/jobs", json=request).json()["id"])["status"] == "done"
+    stack = json.loads(comfy.graphs[-1][w.H_REFMOD_LOADER]["inputs"]["stack_data"])
+    assert [entry["mod"] for entry in stack if entry["on"]] == ["remote_refMod"]
+
+
+@pytest.mark.parametrize("spec", [
+    [["alpha", "nested/beta"], {}],
+    ["LIST", {"options": ["alpha", "nested/beta"]}],
+])
+def test_comfy_discovers_refmods_from_object_info(monkeypatch, spec):
+    from app.comfy import ComfyClient
+
+    client = ComfyClient("http://comfy.invalid")
+
+    async def get(path, timeout):
+        assert path == "/object_info/H3RefModLoader"
+        return httpx.Response(200, request=httpx.Request("GET", path), json={
+            "H3RefModLoader": {"input": {"required": {"mod": spec}}},
+        })
+
+    monkeypatch.setattr(client.http, "get", get)
+
+    async def run():
+        try:
+            assert await client.refmod_names() == ["alpha", "nested/beta"]
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
 
 
 def test_render_servers_apply_persist_and_route_requests(tmp_path):

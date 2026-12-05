@@ -100,13 +100,15 @@ def prompt_with_mentions(prompt: str, refmods: list[RefmodRef]) -> str:
     return f"{tags} {prompt}".strip() if tags else prompt
 
 
-def refmod_hints(directory: Path, refmods: list[RefmodRef]) -> dict[str, str]:
+def refmod_hints(directory: Path, refmods: list[RefmodRef], *, missing_ok: bool = False) -> dict[str, str]:
     """Read the descriptions used by the ComfyUI refmod loader without loading tensors."""
     hints = {}
     for ref in refmods:
         if ref.strength <= 0:
             continue
         path = directory / f"{ref.name}.safetensors"
+        if missing_ok and not path.is_file():
+            continue
         try:
             with path.open("rb") as f:
                 size = f.read(8)

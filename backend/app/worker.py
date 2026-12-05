@@ -334,7 +334,8 @@ class Worker:
             r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
         elif req.enhance and req.kind is not JobKind.edit:
             request = prompt.strip() or (source_prompt or "")
-            hints = en.refmod_hints(s.refmod_dir, req.h3.refmods) if s.h3_refmod_hints and req.h3.refmods else {}
+            hints = (en.refmod_hints(s.refmod_dir, req.h3.refmods, missing_ok=s.web_only)
+                     if s.h3_refmod_hints and req.h3.refmods else {})
             if is_video:
                 user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt, hints)
                 finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
@@ -484,7 +485,7 @@ class Worker:
         if self.d.settings.web_only and profile is None:
             profile = "sfw"
         unet = wf.moss_model(self.d.settings.models_dir, profile, remote=self.d.settings.web_only)
-        hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods)
+        hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods, missing_ok=self.d.settings.web_only)
                  if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
         if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,

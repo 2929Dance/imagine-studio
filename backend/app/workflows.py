@@ -196,17 +196,19 @@ def build_h3(
             g[H_REQUIRE_REFMODS] = {"class_type": "ImagineRequireRefMods", "inputs": {"mods": [H_REFMOD_LOADER, 0]}}
             g[H_REFMOD_APPLY]["inputs"]["mods"] = [H_REQUIRE_REFMODS, 0]
         if include_refmod_hint:
-            if len(refmods) > 1:
-                if refmod_hints is None:
-                    raise ValueError("multiple refmods require their individual hints")
+            if len(refmods) > 1 and refmod_hints:
                 hint = "\n".join(f"<Subject {i}>: {refmod_hints[r.name]}" for i, r in enumerate(refmods, 1)
                                  if r.name in refmod_hints)
-            else:
+                if not hint:
+                    hint = [H_REFMOD_LOADER, 1]
+            elif len(refmods) == 1:
                 hint = [H_REFMOD_LOADER, 1]
                 g[H_SUBJECT_HINT] = {"class_type": "RegexReplace", "inputs": {
                     "string": hint, "regex_pattern": r"(^|; )identity: ", "replace": r"\1identity: <Subject 1>: ",
                     "case_insensitive": False}}
                 hint = [H_SUBJECT_HINT, 0]
+            else:
+                hint = [H_REFMOD_LOADER, 1]
             g[H_PROMPT_WITH_HINT] = {"class_type": "StringConcatenate", "inputs": {
                 "string_a": hint, "string_b": [H_PROMPT, 0], "delimiter": "\n\n"}}
             g[H_COND]["inputs"]["prompt"] = [H_PROMPT_WITH_HINT, 0]

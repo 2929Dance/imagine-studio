@@ -82,8 +82,14 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     def deps(request: Request) -> Deps:
         return request.app.state.deps
 
-    def refmod_names() -> list[str]:
-        return sorted(p.stem for p in settings.refmod_dir.glob("*.safetensors"))
+    def local_refmod_names() -> list[str]:
+        root = settings.refmod_dir
+        if not root.is_dir():
+            return []
+        return sorted(p.relative_to(root).with_suffix("").as_posix() for p in root.rglob("*.safetensors"))
+
+    async def refmod_names(comfy) -> list[str]:
+        return sorted(set(local_refmod_names()) | set(await comfy.refmod_names()))
 
     @app.get("/api/settings/servers", response_model=RenderServers)
     async def render_servers():
@@ -110,13 +116,15 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     @app.get("/api/capabilities", response_model=Capabilities)
     async def capabilities(request: Request):
         d = deps(request)
+        available_refmods = await refmod_names(d.comfy)
         return Capabilities(
             llm_ok=await d.llm.ok(),
             comfy_ok=await d.comfy.ok(),
             video_max_megapixels=settings.video_max_megapixels,
             video_max_duration=settings.video_max_duration,
             aspect_ratios=settings.aspect_ratios,
-            refmods=[RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").exists()) for n in refmod_names()],
+            refmods=[RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").is_file())
+                     for n in available_refmods],
             h3_models=await choices.options(settings, d.comfy, "h3_model"),
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             image_models=await choices.options(settings, d.comfy, "image_model"),
@@ -150,11 +158,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         await inst.cancel()
         return inst.status()
 
-    @app.get("/api/refmods/{name}/thumbnail")
+    @app.get("/api/refmods/{name:path}/thumbnail")
     async def refmod_thumbnail(name: str):
-        if name not in refmod_names() or not (settings.refmod_dir / f"{name}.png").exists():
+        thumbnail = (settings.refmod_dir / f"{name}.png").resolve()
+        root = settings.refmod_dir.resolve()
+        if not thumbnail.is_relative_to(root) or not thumbnail.is_file():
             raise HTTPException(404, "no such refmod thumbnail")
-        return FileResponse(settings.refmod_dir / f"{name}.png")
+        return FileResponse(thumbnail)
 
     # ------------------------------------------------------------ jobs
     @app.post("/api/jobs", response_model=Job, status_code=202)
@@ -168,7 +178,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if v.duration > settings.video_max_duration + 1e-6:
                 raise HTTPException(422, f"video duration exceeds the limit of {settings.video_max_duration}s")
         if not req.post_of:
-            unknown = [r.name for r in req.h3.refmods if r.name not in refmod_names()]
+            available_refmods = set(await refmod_names(d.comfy))
+            unknown = [r.name for r in req.h3.refmods if r.name not in available_refmods]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
             if req.kind is JobKind.image:

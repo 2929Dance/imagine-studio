@@ -146,13 +146,12 @@ def test_multiple_refmods_keep_order_settings_and_individual_hints(kind):
     assert g["5646"]["inputs"]["mods"] == ["require_refmods", 0]
 
 
-def test_multiple_refmods_skip_disabled_hints_and_require_explicit_hint_mapping():
+def test_multiple_refmods_skip_disabled_hints_and_fall_back_to_loader_hint():
     refs = [RefmodRef(name="runa_refMod", strength=0), RefmodRef(name="mio_refMod")]
     g = h3(refmods=refs, refmod_hints={"mio_refMod": "identity: Mio"})
     assert g["refmod_prompt"]["inputs"]["string_a"] == "<Subject 2>: identity: Mio"
     assert "require_refmods" in g
-    with pytest.raises(ValueError, match="individual hints"):
-        h3(refmods=refs)
+    assert h3(refmods=refs)["refmod_prompt"]["inputs"]["string_a"] == ["5647", 1]
     assert "refmod_prompt" not in h3(refmods=refs, include_refmod_hint=False)
 
 
