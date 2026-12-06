@@ -101,6 +101,18 @@ def test_h3_sampler_pairs():
         assert g["5496"]["inputs"]["sampler_name"] == spec["sampler"] and g["5501"]["inputs"]["scheduler"] == spec["scheduler"]
 
 
+@pytest.mark.parametrize("with_refmod", [False, True])
+def test_h3_text_encoder_eviction_is_optional(with_refmod):
+    refs = [RefmodRef(name="mio_refMod")] if with_refmod else None
+    enabled = h3(refmods=refs)
+    disabled = h3(refmods=refs, evict_text_encoder=False)
+    assert w.H_EVICT in enabled
+    assert w.H_EVICT not in disabled
+    source = enabled[w.H_EVICT]["inputs"]["conditioning"]
+    assert disabled["5500"]["inputs"]["conditioning"] == source
+    w.assert_valid(disabled)
+
+
 @pytest.mark.parametrize("strength", [-8, -0.3, 1.4, 8])
 def test_motion_lora_patch_and_weights(strength):
     g = h3(motion_lora=strength)

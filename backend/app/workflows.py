@@ -162,6 +162,7 @@ def build_h3(
     sampler: str = "default",  # a key of H3_SAMPLERS
     motion_lora: float = 0.0,
     resolution_multiple: int = 128,
+    evict_text_encoder: bool = True,
 ) -> dict:
     g = copy.deepcopy(wf)
     spec = H3_MODELS[model]
@@ -228,6 +229,13 @@ def build_h3(
         g[H_EVICT]["inputs"]["conditioning"] = [H_COND, 0]
         del g[H_REFMOD_APPLY]
         del g[H_REFMOD_LOADER]
+    if not evict_text_encoder:
+        source = g[H_EVICT]["inputs"]["conditioning"]
+        for node in g.values():
+            for key, value in node.get("inputs", {}).items():
+                if value == [H_EVICT, 0]:
+                    node["inputs"][key] = source
+        del g[H_EVICT]
     return g
 
 

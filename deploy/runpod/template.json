@@ -36,6 +36,7 @@
     "env": {
       "IMAGINE_MODEL_PROFILE": "sfw",
       "IMAGINE_AUTODOWNLOAD_MODELS": "true",
+      "IMAGINE_H3_EVICT_TEXT_ENCODER": "true",
       "IMAGINE_LLAMA_GPU_LAYERS": "999",
       "IMAGINE_LLM_KV_OFFLOAD": "true",
       "IMAGINE_LLM_CONTEXT_SIZE": "3072",

@@ -44,6 +44,7 @@ These values accept full HTTP(S) URLs only. Do not use listen addresses such as 
 | `IMAGINE_H3_MODEL` | `motiontie` | Default H3 model key. |
 | `IMAGINE_H3_SAMPLER` | `default` | `default` uses Euler/simple; `lcm_beta57` uses LCM/beta57. |
 | `IMAGINE_H3_REFMOD_HINTS` | `true` | Read RefMod embedded hints and add them to enhancement context. |
+| `IMAGINE_H3_EVICT_TEXT_ENCODER` | `true` | Force-unload the H3 text encoder after conditioning is built. Set `false` on GPUs with enough VRAM to avoid needless reloads. |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature. |
 | `IMAGINE_AUTO_TAG` | `true` | Auto-tag finished assets from the existing local vocabulary. |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | RIFE frame-interpolation model file. |
