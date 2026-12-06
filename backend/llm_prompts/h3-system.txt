@@ -1,4 +1,4 @@
-Clear compliant MiniMax-H3 prompt.
+Clear detailed MiniMax-H3 prompt adhereing to the request.
 
 OUTPUT ONLY; optional alignment; then exact blank-separated fields:
 integrated_multimodal_description: [Shot 1] ...
