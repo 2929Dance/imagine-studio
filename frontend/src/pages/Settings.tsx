@@ -68,8 +68,15 @@ function ServerSettings() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showToken, setShowToken] = useState(false)
+  const [podId, setPodId] = useState('')
+  const [renderLocation, setRenderLocation] = useState<'local' | 'runpod'>('local')
   useEffect(() => {
-    api.servers().then(setServers).catch((e) => setError((e as Error).message))
+    api.servers().then(value => {
+      setServers(value)
+      setRenderLocation(value.comfy_url.includes('.proxy.runpod.net') ? 'runpod' : 'local')
+      const match = value.comfy_url.match(/^https:\/\/([a-z0-9_-]+)-8188\.proxy\.runpod\.net$/i)
+      if (match) setPodId(match[1])
+    }).catch((e) => setError((e as Error).message))
   }, [])
   const save = async () => {
     if (!servers) return
@@ -92,6 +99,30 @@ function ServerSettings() {
       {error && <p className="error" role="alert">{error}</p>}
       {servers ? (
         <form className="settings-servers" onSubmit={(e) => { e.preventDefault(); void save() }}>
+          <label>{t('renderLocation')}
+            <select value={renderLocation} disabled={busy}
+              onChange={(e) => setRenderLocation(e.target.value as 'local' | 'runpod')}>
+              <option value="local">{t('localRendering')}</option>
+              <option value="runpod">{t('runpodRendering')}</option>
+            </select>
+          </label>
+          {renderLocation === 'runpod' && (
+            <label>{t('runpodPodId')}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input value={podId} disabled={busy} pattern="[A-Za-z0-9_-]+"
+                  placeholder="iverf11qnsfbbj"
+                  onChange={(e) => setPodId(e.target.value.trim())} />
+                <button type="button" disabled={busy || !/^[A-Za-z0-9_-]+$/.test(podId)} onClick={() => {
+                  setServers({
+                    ...servers,
+                    comfy_url: `https://${podId}-8188.proxy.runpod.net`,
+                    llm_url: `https://${podId}-8080.proxy.runpod.net`,
+                  })
+                  setSaved(false)
+                }}>{t('useRunpodPod')}</button>
+              </div>
+            </label>
+          )}
           <label>{t('comfyUrl')}
             <input type="url" required value={servers.comfy_url} disabled={busy}
               placeholder="http://192.168.1.50:8188"

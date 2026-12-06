@@ -8,6 +8,7 @@ export const de = {
   serversHelp: 'Gib vollständige URLs für die Render-Server einschließlich Ports ein (normalerweise 8188 und 8080). Wenn ein Reverse-Proxy sie schützt, verwende auf dem Render-Host und hier denselben Bearer-Token. Speichere die Einstellungen nur im Leerlauf.',
   serversSaved: 'Gespeichert und angewendet. Kein Neustart erforderlich. Diese URLs überschreiben die Umgebungsstandards dieses Web-Backends.',
   partial: 'Einige Modellinformationen und Serverfehlermeldungen können auf Englisch erscheinen.',
+  renderLocation: 'Render-Standort', localRendering: 'Lokal / eigene URLs', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod-ID', useRunpodPod: 'Pod-URLs verwenden',
   legalNoticeTitle: 'Verantwortungsvolle Nutzung und Haftungsausschluss',
   legalNotice: 'Halte geltendes Recht sowie Regeln zu Einwilligung, Datenschutz, Alter, Urheberrecht und Plattformen ein. Stelle reale Personen nicht in NSFW- oder schädlichen Situationen dar. Erzeuge keine sexuellen, ausbeuterischen oder nicht einvernehmlichen Inhalte mit Minderjährigen. Verwende nur fiktive Figuren oder Material, zu dessen Nutzung du berechtigt bist.',
   warrantyNotice: 'Software und Ausgaben werden „WIE BESEHEN“ und ohne Gewähr bereitgestellt. Nutzer sind für erzeugte Inhalte und die Bedingungen von Drittanbietern verantwortlich.',

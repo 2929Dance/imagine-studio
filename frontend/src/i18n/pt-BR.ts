@@ -7,6 +7,7 @@ export const pt_BR = {
   serversHelp: 'Informe URLs completas dos servidores de renderização, incluindo portas (geralmente 8188 e 8080). Se forem protegidos por proxy reverso, use o mesmo token bearer no host e aqui. Salve sem geração ativa.',
   serversSaved: 'Salvo e aplicado sem reiniciar. Estas URLs substituem os valores do ambiente neste backend web.',
   language: 'Idioma', partial: 'Algumas informações dos modelos e mensagens de erro do servidor podem aparecer em inglês.',
+  renderLocation: 'Local de renderização', localRendering: 'Local / URLs personalizadas', runpodRendering: 'Runpod', runpodPodId: 'ID do Pod Runpod', useRunpodPod: 'Usar URLs do Pod',
   legalNoticeTitle: 'Uso responsável e aviso',
   legalNotice: 'Cumpra a legislação e as regras de consentimento, privacidade, idade, direitos autorais e das plataformas. Não represente pessoas reais em situações NSFW ou prejudiciais, nem gere conteúdo sexual, exploratório ou não consentido envolvendo menores. Use personagens fictícios ou material autorizado.',
   warrantyNotice: 'O software e os resultados são fornecidos “NO ESTADO EM QUE SE ENCONTRAM”, sem garantia. Usuários são responsáveis pelo conteúdo gerado e pelos termos de terceiros.',

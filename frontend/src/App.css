@@ -77,7 +77,8 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .setup-actions .primary { padding: 7px 22px; }
 .setup-link { flex: none; color: var(--bad); border-color: var(--bad); font-size: 12px; padding: 3px 10px; }
 
-main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); }
+main { flex: 1; overflow-y: auto; --pad: 16px; padding: var(--pad); scrollbar-width: none; }
+main::-webkit-scrollbar { display: none; }
 .queue { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; max-width: 900px; }
 .job { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--panel); }
 .job.failed { border-color: var(--bad); }

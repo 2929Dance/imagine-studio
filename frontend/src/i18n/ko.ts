@@ -8,6 +8,7 @@ export const ko = {
   serversHelp: '렌더링 서버의 전체 URL과 포트를 입력하세요(일반적으로 8188, 8080). 리버스 프록시로 보호되는 경우 호스트와 여기서 같은 Bearer 토큰을 사용하세요. 생성이 실행 중이 아닐 때 저장하세요.',
   serversSaved: '저장하고 적용했습니다. 재시작할 필요가 없습니다. 이 URL은 이 웹 백엔드의 환경 기본값을 덮어씁니다.',
   partial: '일부 모델 정보와 서버 오류 메시지는 영어로 표시될 수 있습니다.',
+  renderLocation: '렌더링 위치', localRendering: '로컬 / 사용자 지정 URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Pod URL 사용',
   legalNoticeTitle: '책임 있는 사용 및 면책 조항',
   legalNotice: '적용 법률과 동의, 개인정보, 연령, 저작권 및 플랫폼 규칙을 준수하세요. 실존 인물을 NSFW 또는 유해한 상황으로 묘사하지 말고, 미성년자가 포함된 성적·착취적·비동의 콘텐츠를 생성하지 마세요. 가상 인물 또는 사용 권한이 있는 소재만 사용하세요.',
   warrantyNotice: '소프트웨어와 생성물은 “있는 그대로” 보증 없이 제공됩니다. 생성 콘텐츠와 제3자 모델·서비스 약관의 책임은 사용자에게 있습니다.',
