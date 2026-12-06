@@ -31,6 +31,7 @@ from .lineage import DeletePlan, plan_delete
 from . import choices
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
+from .remote_logging import RemoteLogHandler
 from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
@@ -62,6 +63,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             saved = RenderServers.model_validate_json(servers_path.read_text(encoding="utf8"))
             settings.comfy_url, settings.llm_url = saved.comfy_url, saved.llm_url
             settings.render_token = saved.render_token
+            settings.forward_logs = saved.forward_logs
+        log_handler = RemoteLogHandler(lambda: (
+            (settings.comfy_url, settings.render_token)
+            if settings.forward_logs and settings.render_token else None
+        ))
+        logging.getLogger().addHandler(log_handler)
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
@@ -78,6 +85,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         await deps.comfy.aclose()
         await deps.llm.aclose()
         await db.close()
+        logging.getLogger().removeHandler(log_handler)
+        log_handler.close()
 
     app = FastAPI(title="Imagine Studio", version="0.1.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
@@ -113,14 +122,16 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
 
     @app.get("/api/settings/servers", response_model=RenderServers)
     async def render_servers():
-        return RenderServers(comfy_url=settings.comfy_url, llm_url=settings.llm_url, render_token=settings.render_token)
+        return RenderServers(comfy_url=settings.comfy_url, llm_url=settings.llm_url,
+                             render_token=settings.render_token, forward_logs=settings.forward_logs)
 
     @app.put("/api/settings/servers", response_model=RenderServers)
     async def save_render_servers(body: RenderServers, request: Request):
         if request.app.state.worker.busy:
             raise HTTPException(409, "Wait for generation and prompt preparation to finish before changing servers")
         token = body.render_token if "render_token" in body.model_fields_set else settings.render_token
-        saved = RenderServers(comfy_url=body.comfy_url, llm_url=body.llm_url, render_token=token)
+        saved = RenderServers(comfy_url=body.comfy_url, llm_url=body.llm_url,
+                              render_token=token, forward_logs=body.forward_logs)
         pending = servers_path.with_suffix(".tmp")
         try:
             pending.write_text(saved.model_dump_json(indent=2), encoding="utf8")
@@ -132,6 +143,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         d.comfy.configure(body.comfy_url, token)
         d.llm.configure(body.llm_url, token)
         settings.comfy_url, settings.llm_url, settings.render_token = body.comfy_url, body.llm_url, token
+        settings.forward_logs = body.forward_logs
         return saved
 
     # ------------------------------------------------------------ capabilities

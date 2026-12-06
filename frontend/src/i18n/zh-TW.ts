@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const zh_TW = {
   servers: '生成伺服器', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  renderToken: '渲染 Bearer 權杖', renderTokenPlaceholder: '受保護渲染伺服器可用的選用 Bearer 權杖', generateToken: '產生', show: '顯示', hide: '隱藏',
+  renderToken: '渲染 Bearer 權杖', renderTokenPlaceholder: '受保護渲染伺服器可用的選用 Bearer 權杖', generateToken: '產生', show: '顯示', hide: '隱藏', forwardLogs: '將後端警告轉送到 Runpod 日誌',
   serversHelp: '輸入渲染伺服器的完整 URL 和連接埠（通常為 8188 和 8080）。若由反向代理保護，請在渲染主機與此處使用相同的 Bearer 權杖。請在生成閒置時儲存。',
   serversSaved: '已儲存並套用，無需重新啟動。這些 URL 將覆蓋此 Web 後端的環境變數預設值。',
   language: '語言', partial: '部分模型資訊和伺服器錯誤訊息可能以英文顯示。',

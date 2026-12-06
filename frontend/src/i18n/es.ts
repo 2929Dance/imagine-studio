@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const es = {
   servers: 'Servidores de generación', comfyUrl: 'URL de ComfyUI', llmUrl: 'URL de llama.cpp',
-  renderToken: 'Token bearer de generación', renderTokenPlaceholder: 'Token bearer opcional para servidores protegidos', generateToken: 'Generar', show: 'Mostrar', hide: 'Ocultar',
+  renderToken: 'Token bearer de generación', renderTokenPlaceholder: 'Token bearer opcional para servidores protegidos', generateToken: 'Generar', show: 'Mostrar', hide: 'Ocultar', forwardLogs: 'Reenviar avisos del backend a los logs de Runpod',
   serversHelp: 'Introduce las URL completas de los servidores de generación, incluidos los puertos (normalmente 8188 y 8080). Si usan un proxy inverso, usa el mismo token bearer en el host y aquí. Guarda cuando no haya generación activa.',
   serversSaved: 'Guardado y aplicado sin reiniciar. Estas URL sustituyen los valores del entorno en este backend web.',
   language: 'Idioma',

@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const zh_CN = {
   servers: '生成服务器', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  renderToken: '渲染 Bearer 令牌', renderTokenPlaceholder: '受保护渲染服务器可选的 Bearer 令牌', generateToken: '生成', show: '显示', hide: '隐藏',
+  renderToken: '渲染 Bearer 令牌', renderTokenPlaceholder: '受保护渲染服务器可选的 Bearer 令牌', generateToken: '生成', show: '显示', hide: '隐藏', forwardLogs: '将后端警告转发到 Runpod 日志',
   serversHelp: '输入渲染服务器的完整 URL 和端口（通常为 8188 和 8080）。如果由反向代理保护，请在渲染主机和此处使用相同的 Bearer 令牌。请在生成空闲时保存。',
   serversSaved: '已保存并应用，无需重启。这些 URL 将覆盖此 Web 后端的环境变量默认值。',
   language: '语言', partial: '部分模型信息和服务器错误消息可能以英语显示。',
