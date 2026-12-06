@@ -57,9 +57,11 @@ Store model weights and engines on the volume. Generated media stays on the loca
 
 ## Network
 
-Generate a token in **Studio Settings > Rendering servers**, then set `IMAGINE_RENDER_TOKEN` to the same value on Runpod. ComfyUI and llama.cpp require `Authorization: Bearer <token>` on ports 8188 and 8080. Use HTTPS or a private route such as Tailscale or SSH forwarding.
+Generate a token in **Studio Settings > Rendering servers**, then set `IMAGINE_RENDER_TOKEN` to the same value on Runpod. ComfyUI and llama.cpp require `Authorization: Bearer <token>` on ports 8188 and 8080.
 
-In the Runpod pod configuration, expose TCP ports `8080` and `8188` and mount `/workspace` as persistent storage. The container requires a token of at least 32 characters. For TLS, mount a certificate and key, then set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`. When TLS is configured, use `https://` URLs locally; otherwise use a private HTTPS/Tailscale or SSH tunnel.
+For Runpod's HTTP Proxy, leave TLS variables unset. Runpod terminates external HTTPS and forwards plain HTTP to the container ports. Configure the local Studio URLs with Runpod's `https://<pod-id>-<port>.proxy.runpod.net` addresses. Proxy requests have Runpod's idle-timeout and body-size limits.
+
+For direct TCP exposure, mount a persistent `/workspace` volume and expose ports `8080` and `8188`. Direct TCP is unencrypted unless the container serves TLS: mount a certificate and key, set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`, and use `https://` URLs locally. Direct TCP avoids HTTP proxy idle-timeout and body-size limits.
 
 ## Environment
 

@@ -34,4 +34,8 @@ The container:
 - keeps the launcher supervisor in the foreground;
 - exposes a Docker health check for both rendering services.
 
-Generate a token in **Studio Settings > Rendering servers**, copy it into `IMAGINE_RENDER_TOKEN`, and configure the same token locally. ComfyUI and llama.cpp require `Authorization: Bearer <token>`. HTTPS and a private network remain recommended.
+Generate a token in **Studio Settings > Rendering servers**, copy it into `IMAGINE_RENDER_TOKEN`, and configure the same token locally. ComfyUI and llama.cpp require `Authorization: Bearer <token>`.
+
+For Runpod's HTTP Proxy, keep `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset. Runpod provides external HTTPS and forwards HTTP to ports 8080/8188 inside the pod. Use `https://<pod-id>-<port>.proxy.runpod.net` locally. The proxy may impose idle-timeout and request-size limits.
+
+For direct TCP exposure, traffic is not encrypted unless the container serves TLS. Set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` and use `https://` URLs to these ports. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
