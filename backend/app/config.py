@@ -13,9 +13,7 @@ ROOT_DIR = BACKEND_DIR.parent
 
 
 def default_storage_dir(name: str) -> Path:
-    root_path = ROOT_DIR / name
-    legacy_path = BACKEND_DIR / name
-    return root_path if root_path.exists() or not legacy_path.exists() else legacy_path
+    return ROOT_DIR / name
 
 
 class RenderServers(BaseModel):
@@ -63,13 +61,6 @@ class Settings(BaseSettings):
         "4:3 (Standard)", "9:16 (Portrait Widescreen)", "16:9 (Widescreen)", "21:9 (Ultrawide)",
     ]
 
-    @field_validator("h3_model", mode="before")
-    @classmethod
-    def migrate_h3_model(cls, value):
-        if value in ("default", "silktie"):
-            logging.getLogger("imagine.config").warning("H3 model %s was removed; using MotionTie", value)
-            return "motiontie"
-        return value
 
     @property
     def media_dir(self) -> Path:

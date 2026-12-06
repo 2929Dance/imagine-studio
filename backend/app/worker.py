@@ -57,7 +57,7 @@ async def source_image_resources(db, anchor_id: str | None, settings: Settings) 
     if asset is None or asset.kind is JobKind.video:
         return []
     if asset.params.get("image_model") == "h3still" or asset.params.get("edit_model") == "h3still":
-        resources = wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", "default"))
+        resources = wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", settings.h3_model))
         names = [ref["name"] for ref in asset.params.get("refmods", []) if isinstance(ref, dict) and isinstance(ref.get("name"), str)]
         return wf.with_refmod_resources(resources, names)
     return list(md.IMAGE_RESOURCES)
@@ -450,8 +450,8 @@ class Worker:
             "attempts": (src.llm or {}).get("attempts", 0), "mode": H3Mode(src.params.get("mode", "T2VA")),
             "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
             "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
-            "h3_model": src.params.get("h3_model", "default"),
-            "h3_sampler": src.params.get("h3_sampler", "default"),
+            "h3_model": src.params.get("h3_model"),
+            "h3_sampler": src.params.get("h3_sampler"),
             "motion_lora": src.params.get("motion_lora", 0),
             "workflow": {"file": "post (RTX VSR + RIFE)"},
         }

@@ -269,9 +269,7 @@ def valid_config(value: dict) -> dict:
 
 
 def storage_dir(root: Path, name: str) -> Path:
-    current = root / name
-    legacy = root / "backend" / name
-    return current if current.exists() or not legacy.exists() else legacy
+    return root / name
 
 
 def detach_launcher(argv: list[str]) -> int:

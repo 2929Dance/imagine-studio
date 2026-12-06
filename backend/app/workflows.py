@@ -75,11 +75,9 @@ def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
 
 
 def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "motiontie") -> list:
-    """Credit the actual checkpoint, including retired models on historical assets."""
-    if model == "default":
-        return H_MODELS + [(air, strength) for _, strength, air in (H_LORAS if loras is None else loras) if air]
-    if model == "silktie":
-        return ["urn:air:minimaxh3:checkpoint:civitai:3061357@3493040+3403197"]
+    """Credit the active MotionTie checkpoint."""
+    if model != "motiontie":
+        raise ValueError(f"unsupported H3 model: {model}")
     return list(H3_MODELS[model]["resources"])
 
 

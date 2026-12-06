@@ -80,8 +80,6 @@ def test_checkpoint_resources():
     from app import metadata as md
 
     assert w.h3_resources() == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]
-    assert md.civitai_resources(w.h3_resources(model="silktie"))[0]["modelVersionId"] == 3493040
-    assert w.h3_resources(model="default")[:2] == w.H_MODELS
     resources = w.with_refmod_resources(w.h3_resources(), ["mio_refMod", "runa_refMod", "mio_refMod"])
     assert resources[-2:] == [w.MIO_REFMOD_AIR, w.RUNA_REFMOD_AIR]
     assert resources.count(w.MIO_REFMOD_AIR) == resources.count(w.RUNA_REFMOD_AIR) == 1

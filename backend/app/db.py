@@ -164,8 +164,8 @@ class Database:
                 raise
 
     async def character_counts(self) -> list[tuple[str, int]]:
-        sql = ("SELECT name, COUNT(*) FROM (SELECT json_extract(data,'$.params.reference_refmod') AS name FROM assets "
-               "UNION ALL SELECT json_extract(j.value,'$.name') FROM assets, json_each(assets.data,'$.params.refmods') j) "
+        sql = ("SELECT name, COUNT(*) FROM (SELECT json_extract(j.value,'$.name') AS name "
+               "FROM assets, json_each(assets.data,'$.params.refmods') j) "
                "WHERE name IS NOT NULL GROUP BY name ORDER BY COUNT(*) DESC, name")
         async with self.conn.execute(sql) as cur:
             return [(r[0], r[1]) for r in await cur.fetchall()]
@@ -196,9 +196,9 @@ class Database:
             sql += " AND COALESCE(json_extract(data,'$.rating'), 0)=?"
             args.append(rating)
         if character:
-            sql += (" AND (json_extract(data,'$.params.reference_refmod')=? OR EXISTS (SELECT 1 FROM json_each(assets.data,'$.params.refmods') "
-                    "WHERE json_extract(value,'$.name')=?))")
-            args += [character, character]
+            sql += (" AND EXISTS (SELECT 1 FROM json_each(assets.data,'$.params.refmods') "
+                    "WHERE json_extract(value,'$.name')=?)")
+            args.append(character)
         if kind == "image":
             sql += " AND kind IN ('image','edit')"
         elif kind:
@@ -219,9 +219,9 @@ class Database:
             sql += " AND EXISTS (SELECT 1 FROM json_each(assets.data,'$.tags') WHERE value=?)"
             args.append(tag)
         if character:
-            sql += (" AND (json_extract(data,'$.params.reference_refmod')=? OR EXISTS (SELECT 1 FROM json_each(assets.data,'$.params.refmods') "
-                    "WHERE json_extract(value,'$.name')=?))")
-            args += [character, character]
+            sql += (" AND EXISTS (SELECT 1 FROM json_each(assets.data,'$.params.refmods') "
+                    "WHERE json_extract(value,'$.name')=?)")
+            args.append(character)
         if rating is not None:
             sql += " AND COALESCE(json_extract(data,'$.rating'), 0)=?"
             args.append(rating)

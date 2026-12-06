@@ -6,8 +6,8 @@ Environment variables are the recommended deployment interface for containers an
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `IMAGINE_DATA_DIR` | `data` | Database, generated media, thumbnails and gallery state. Relative paths are resolved from `backend/` for compatibility. |
-| `IMAGINE_MODELS_DIR` | `models` | Local model, LoRA and RefMod directory. Root `models/` is preferred; legacy `backend/models/` is used only for existing checkouts. |
+| `IMAGINE_DATA_DIR` | `data` | Database, generated media, thumbnails and gallery state. Relative paths are resolved from the repository root. |
+| `IMAGINE_MODELS_DIR` | `models` | Local model, LoRA and RefMod directory. |
 | `IMAGINE_ENGINES_DIR` | `engines` | ComfyUI and llama.cpp install directory. |
 | `IMAGINE_WORKFLOWS_DIR` | `backend/comfy_workflows` | ComfyUI workflow JSON directory. |
 | `IMAGINE_MODELS_MANIFEST` | `backend/models.json` | Model setup manifest. |

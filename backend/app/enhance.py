@@ -126,9 +126,8 @@ def refmod_hints(directory: Path, refmods: list[RefmodRef], *, missing_ok: bool 
             embedded = header.get("__metadata__", {})
             raw = embedded.get("refmod_meta", embedded.get("audio_refmod_meta"))
             if raw is None:
-                meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-            else:
-                meta = json.loads(raw)
+                raise ValueError("missing embedded refmod metadata")
+            meta = json.loads(raw)
             if not isinstance(meta, dict):
                 raise ValueError("invalid refmod metadata")
             members = meta.get("members") if meta.get("kind") == "bundle" else [meta]

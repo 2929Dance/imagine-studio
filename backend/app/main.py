@@ -464,10 +464,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if not src.is_file():
             raise HTTPException(404, "the media file is missing")
         resources: list = list(md.IMAGE_RESOURCES)
-        if meta.kind is JobKind.image and (meta.params.get("image_model") == "h3still" or meta.params.get("edit_model") == "h3still"):
-            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
+        if meta.kind is JobKind.image and (
+            meta.params.get("image_model") == "h3still"
+            or meta.params.get("edit_model") == "h3still"
+        ):
+            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", settings.h3_model))
         if meta.kind is JobKind.video:
-            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", "default"))
+            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", settings.h3_model))
             source_resources = await source_image_resources(deps(request).db, meta.source_asset_id, settings)
             resources = source_resources + [resource for resource in resources if resource not in source_resources]
             resources = wf.with_motion_lora_resources(resources, meta.params.get("motion_lora", 0))
@@ -549,11 +552,20 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         is_edit = p.get("op") == "edit"
         prompt = m.user_prompt
         ref = p.get("reference_refmod")
-        if m.kind is JobKind.image and (is_edit or ref) and p.get("edit_model") != "h3still":
-            raise HTTPException(409, "This asset used a removed MOSS edit/reference model; start a new H3 Still generation instead.")
-        refs = [RefmodRef(**r) for r in p.get("refmods", [])]
-        if ref:
-            refs = [RefmodRef(name=ref, copies=p.get("ref_copies", 1))]
+        edit_model = p.get("edit_model")
+        if ref or (is_edit and edit_model != "h3still") or p.get("hq") is not None or p.get("snapref") is not None:
+            raise HTTPException(409, "This asset has unsupported legacy edit or reference parameters and cannot be remixed.")
+        if m.kind is JobKind.video:
+            if p.get("h3_model") != "motiontie":
+                raise HTTPException(409, "This asset has unknown H3 model metadata and cannot be remixed.")
+        elif p.get("h3_model") is not None and p.get("h3_model") != "motiontie":
+            raise HTTPException(409, "This asset uses an unsupported H3 model and cannot be remixed.")
+        sampler = p.get("h3_sampler")
+        if sampler is not None and sampler not in wf.H3_SAMPLERS:
+            raise HTTPException(409, "This asset uses unsupported sampler metadata and cannot be remixed.")
+        refs = [RefmodRef(**r) for r in p.get("refmods", [])] if isinstance(p.get("refmods", []), list) else None
+        if refs is None:
+            raise HTTPException(409, "This asset has unsupported legacy reference parameters and cannot be remixed.")
         prompt = en.prompt_with_mentions(prompt, refs)
         source_id = m.source_asset_id
         source = await request.app.state.deps.db.get_asset(source_id) if source_id else None
@@ -573,15 +585,17 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         common = {"aspect_ratio": p.get("aspect_ratio"), "megapixels": p.get("megapixels"), "seed": seed}
         common = {k: v for k, v in common.items() if v is not None or k == "seed"}
         if m.kind is JobKind.image:
-            # H3 Still remixes keep their model and refmod settings.
-            req.image = ImageParams(**common, model=p.get("image_model", "h3still" if ref else "moss"))
+            image_model = p.get("image_model")
+            if image_model not in (None, "moss", "h3still"):
+                raise HTTPException(409, "This asset uses an unsupported image model and cannot be remixed.")
+            req.image = ImageParams(**common, model=image_model or "moss")
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0))
         model = p.get("h3_model")
-        if model in (None, "default", "silktie"):
+        if model is None:
             model = settings.h3_model
-        sampler = p.get("h3_sampler", "default" if m.kind is JobKind.video else None)
+        sampler = sampler
         req.h3 = H3Params(model=model, sampler=sampler,
                           steps=p.get("steps", 8), refmods=refs, motion_lora=p.get("motion_lora", 0))
         return req

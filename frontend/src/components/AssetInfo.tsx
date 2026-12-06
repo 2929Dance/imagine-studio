@@ -5,21 +5,16 @@ import { MentionText } from './MentionText'
 import { useI18n } from '../i18n/I18nProvider'
 
 const labelOf = (list: ModelOption[] | undefined, id: string) => list?.find((o) => o.id === id)?.label ?? id
-const h3Label = (caps: Capabilities | null, id: string) =>
-  id === 'default' ? 'MiniMax H3 + LoRAs' : id === 'silktie' ? 'SilkTie' : labelOf(caps?.h3_models, id)
+const h3Label = (caps: Capabilities | null, id: string) => labelOf(caps?.h3_models, id)
 
-/** The models an asset was made with. Videos from before the choice existed used the defaults; plain images have none to show. */
+/** The models an asset was made with. Unsupported legacy metadata is shown as unknown. */
 function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
   const p = a.params
   if (a.kind === 'video') {
-    return [h3Label(caps, p.h3_model ?? 'default'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'default')].join(' · ')
+    return [h3Label(caps, p.h3_model ?? 'unknown'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'unknown')].join(' · ')
   }
   if (p.image_model) {
     return labelOf(caps?.image_models, p.image_model)
-  }
-  if (p.op === 'edit' && p.edit_model) {
-    const label = labelOf(caps?.image_models, p.edit_model)
-    return label
   }
   return null
 }
@@ -28,7 +23,7 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
 export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | null }) {
   const { locale, t } = useI18n()
   const p = a.params
-  const refs = p.refmods ?? (p.reference_refmod ? [{ name: p.reference_refmod }] : [])
+  const refs = p.refmods ?? []
   const typed = promptWithMentions(a.user_prompt, refs)
   const models = modelsUsed(a, caps)
   return (

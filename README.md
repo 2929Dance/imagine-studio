@@ -265,7 +265,7 @@ cd backend;  uv run python tools/smoke.py          # needs ComfyUI and llama.cpp
 cd backend;  uv run python tools/demo.py           # generates the demo gallery used for screenshots
 ```
 
-`data`, `models` and `engines` are git-ignored. Legacy `backend/data` and `backend/models` paths remain supported for existing installs.
+`data`, `models` and `engines` are git-ignored. New installs and this runtime use root `data/` and `models/` directories only.
 
 ## License
 

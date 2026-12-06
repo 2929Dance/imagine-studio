@@ -11,6 +11,7 @@ import pytest
 import httpx
 from fastapi.testclient import TestClient
 from PIL import Image
+from pydantic import ValidationError
 
 from app.config import Settings
 from app.enhance import I2VA_LINE, finalize_h3
@@ -893,20 +894,10 @@ def test_h3_vae_requirements_follow_render_kind(ctx, missing):
 
 
 @pytest.mark.parametrize("old_model", ["default", "silktie"])
-def test_retired_h3_settings_and_remixes(tmp_path, monkeypatch, caplog, old_model):
+def test_retired_h3_settings_are_rejected(tmp_path, monkeypatch, caplog, old_model):
     monkeypatch.setenv("IMAGINE_H3_MODEL", old_model)
-    settings = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
-    assert settings.h3_model == "motiontie"
-    assert f"H3 model {old_model} was removed" in caplog.text
-    with TestClient(create_app(settings, FakeComfy(), FakeLlm())) as client:
-        asset = AssetMeta(
-            id="legacy", kind="video", created_at=datetime.now(timezone.utc), job_id="old",
-            user_prompt="portrait", enhanced_prompt="portrait", enhance_enabled=False, file="old.mp4",
-            params={"h3_model": old_model},
-        )
-        client.portal.call(client.app.state.deps.db.insert_asset, asset)
-        remix = client.post("/api/assets/legacy/remix?reuse_prompt=true")
-        assert remix.status_code == 200 and remix.json()["h3"]["model"] == "motiontie"
+    with pytest.raises(ValidationError):
+        Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
         assert client.get("/api/assets/legacy").json()["params"]["h3_model"] == old_model
 
 
@@ -1134,10 +1125,8 @@ def test_character_reference_models(tmp_path, monkeypatch):
         old_params.pop("image_model")
         legacy = AssetMeta.model_validate({**made, "id": "old-h3-ref", "params": old_params})
         c.portal.call(c.app.state.deps.db.insert_asset, legacy)
-        old_remix = c.post("/api/assets/old-h3-ref/remix?reuse_prompt=true").json()
-        assert old_remix["kind"] == "image" and old_remix["image"]["model"] == "h3still"
-        assert old_remix["h3"]["refmods"][0]["copies"] == 3 and old_remix["image"]["seed"] == made["params"]["seed"]
-        assert old_remix["reuse_enhanced_prompt"] == made["enhanced_prompt"]
+        old_remix = c.post("/api/assets/old-h3-ref/remix?reuse_prompt=true")
+        assert old_remix.status_code == 409
 
         video = {"kind": "video", "prompt": "dancing", "h3": {
             "model": "motiontie", "steps": 6, "refmods": [{"name": "mio_refMod", "strength": 0.7}],
@@ -1154,9 +1143,8 @@ def test_character_reference_models(tmp_path, monkeypatch):
         old_video_params = {k: v for k, v in asset["params"].items() if k not in ("h3_model", "h3_sampler")}
         old_video = AssetMeta.model_validate({**asset, "id": "old-video", "params": old_video_params})
         c.portal.call(c.app.state.deps.db.insert_asset, old_video)
-        old_video_remix = c.post("/api/assets/old-video/remix").json()
-        assert old_video_remix["h3"]["model"] == "motiontie"
-        assert old_video_remix["h3"]["sampler"] == "default"
+        old_video_remix = c.post("/api/assets/old-video/remix")
+        assert old_video_remix.status_code == 409
         post = c.post(f"/api/assets/{asset['id']}/postprocess", json={"upscale": 2, "interpolate": 1})
         assert wait(c, post.json()["id"])["status"] == "done"
         copied = max(c.get("/api/assets").json(), key=lambda a: a["created_at"])
@@ -1519,8 +1507,6 @@ def test_refmod_hint_metadata_formats_and_errors(tmp_path):
     write_refmod(path, {"kind": "video", "description": "standalone", "concept_type": "identity"})
     assert refmod_hints(tmp_path, [ref]) == {"character": "identity: standalone"}
     write_refmod(path)
-    path.with_suffix(".json").write_text(json.dumps({"description": "legacy hint", "concept_type": "identity"}), encoding="utf-8")
-    assert refmod_hints(tmp_path, [ref]) == {"character": "identity: legacy hint"}
     write_refmod(path, {"kind": "video", "description": ""})
     assert refmod_hints(tmp_path, [ref]) == {}
     path.write_bytes(struct.pack("<Q", 100_000_001))
