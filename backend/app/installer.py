@@ -208,7 +208,20 @@ async def download_profile(profile: Profile) -> int:
         return 2
     installer = Installer(settings)
     installer.start(profile, civitai_token=None)
+    last_line = ""
     while installer.running:
+        for item in installer.status(profile).items:
+            if item.status != "downloading":
+                continue
+            if item.total:
+                percent = min(100, item.bytes * 100 / item.total)
+                line = f"Downloading {item.id}: {item.bytes / 1024**3:.2f}/{item.total / 1024**3:.2f} GB ({percent:.0f}%)"
+            else:
+                line = f"Downloading {item.id}: {item.bytes / 1024**3:.2f} GB"
+            if line != last_line:
+                print(line, flush=True)
+                last_line = line
+            break
         await asyncio.sleep(1)
     status = installer.status(profile)
     errors = [item for item in status.items if item.status == "error"]
