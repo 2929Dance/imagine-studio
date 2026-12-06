@@ -667,12 +667,12 @@
         ]
       },
       "widgets_values": [
-        "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
         "minimax",
         "default"
       ],
       "widgets_values_named": {
-        "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "clip_name": "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
         "type": "minimax",
         "device": "default"
       },
@@ -2511,7 +2511,7 @@
         "size": 9791388,
         "url": ""
       },
-      "5488_qwen3vl_32b_minimax_h3_int8_convrot.safetensors": {
+      "5488_qwen3vl_32b_minimax_h3_int4_convrot.safetensors": {
         "hash": "",
         "size": 27141342152,
         "url": ""

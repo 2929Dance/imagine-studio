@@ -187,6 +187,13 @@ def test_model_credit_pages_are_separate_from_download_urls():
     assert all(item.credit_url.startswith("https://") for item in items.values())
 
 
+def test_h3_text_encoder_manifest_uses_int4():
+    manifest = json.loads((Path(__file__).parent.parent / "models.json").read_text(encoding="utf8"))
+    item = next(row for row in manifest if "qwen3vl_32b_minimax_h3" in row["dest"])
+    assert item["repo"] == "Merserk/MiniMax-H3-INT4-ConvRot"
+    assert item["file"] == item["dest"].rsplit("/", 1)[-1] == "qwen3vl_32b_minimax_h3_int4_convrot.safetensors"
+
+
 @pytest.mark.parametrize("profile", ["sfw", "nsfw"])
 async def test_motiontie_is_installed_for_both_profiles(tmp_path, monkeypatch, profile):
     monkeypatch.delenv("HF_TOKEN", raising=False)
