@@ -53,6 +53,8 @@ docker run --gpus all --network=host \
 The container:
 
 - persists models and setup state under `/workspace`;
+- includes ComfyUI, custom-node source, and llama.cpp in a pruned image seed (no `.git` repositories);
+- copies missing engine source into `/workspace/engines` on first boot, then installs Python/CUDA dependencies there once;
 - starts ComfyUI and llama.cpp on loopback-only internal ports;
 - exposes bearer-protected ComfyUI and llama.cpp proxies on 8188 and 8080;
 - requires `IMAGINE_RENDER_TOKEN` to match Studio Settings;
