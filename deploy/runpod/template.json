@@ -26,7 +26,7 @@
     "category": "NVIDIA",
     "allowedCudaVersions": ["13.2"],
     "disk": 50,
-    "ports": ["8188/tcp", "8080/tcp"],
+    "ports": ["8188/http", "8080/http"],
     "mounts": {
       "persistent": {
         "size": 100,
