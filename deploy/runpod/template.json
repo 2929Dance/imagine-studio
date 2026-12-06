@@ -1,0 +1,49 @@
+{
+  "recommendedGpu": {
+    "id": "NVIDIA A40",
+    "memoryGb": 48,
+    "secureCloud": true,
+    "dataCenter": "CA-MTL-1"
+  },
+  "networkVolume": {
+    "name": "imagine-studio-models",
+    "sizeGb": 100,
+    "type": "HIGH_PERFORMANCE",
+    "mountPath": "/workspace"
+  },
+  "podHttpPorts": [8080, 8188],
+  "podSecretEnv": [
+    "IMAGINE_RENDER_TOKEN",
+    "CIVITAI_TOKEN",
+    "HF_TOKEN",
+    "IMAGINE_RENDER_TLS_CERT",
+    "IMAGINE_RENDER_TLS_KEY"
+  ],
+  "createTemplateBody": {
+    "name": "Imagine Studio A40",
+    "image": "ghcr.io/2929dance/imagine-studio-runpod:latest",
+    "category": "NVIDIA",
+    "allowedCudaVersions": ["13.2"],
+    "disk": 50,
+    "env": {
+      "IMAGINE_MODEL_PROFILE": "sfw",
+      "IMAGINE_AUTODOWNLOAD_MODELS": "true",
+      "IMAGINE_LLAMA_GPU_LAYERS": "999",
+      "IMAGINE_LLM_KV_OFFLOAD": "true",
+      "IMAGINE_LLM_CONTEXT_SIZE": "3072",
+      "IMAGINE_LLM_THREADS": "8",
+      "IMAGINE_LLM_BATCH_SIZE": "2048",
+      "IMAGINE_LLM_UBATCH_SIZE": "512",
+      "LLAMA_TAG": "b12359",
+      "LLAMA_CUDA": "13.5",
+      "TORCH_INDEX": "cu130",
+      "IMAGINE_RENDER_TOKEN": "{{ RUNPOD_SECRET_IMAGINE_RENDER_TOKEN }}",
+      "CIVITAI_TOKEN": "{{ RUNPOD_SECRET_CIVITAI_TOKEN }}",
+      "HF_TOKEN": "{{ RUNPOD_SECRET_HF_TOKEN }}"
+    },
+    "public": false,
+    "serverless": false,
+    "startJupyter": false,
+    "startSsh": true
+  }
+}

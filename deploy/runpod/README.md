@@ -22,6 +22,8 @@ ghcr.io/2929dance/imagine-studio-runpod:<tag>
 
 Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. Published packages are public or private according to the repository package visibility settings.
 
+Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach a co-located 100 GB network volume named `imagine-studio-models` at `/workspace` when creating the Pod. See [Runpod A40 template](../../docs/runpod-template.md).
+
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
 
 Build from the repository root:
