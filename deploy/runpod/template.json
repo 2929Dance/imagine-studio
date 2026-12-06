@@ -1,9 +1,10 @@
 {
-  "recommendedGpu": {
-    "id": "NVIDIA A40",
-    "memoryGb": 48,
-    "secureCloud": true,
-    "dataCenter": "CA-MTL-1"
+  "gpuCompatibility": {
+    "allowedCudaVersions": ["13.2"],
+    "incompatibleGpuTypeIds": [],
+    "minCudaVersion": null,
+    "minVramInGb": 24,
+    "recommendedGpuTypeIds": ["NVIDIA A40"]
   },
   "networkVolume": {
     "name": "imagine-studio-models",
