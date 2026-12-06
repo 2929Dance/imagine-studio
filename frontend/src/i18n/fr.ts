@@ -7,6 +7,7 @@ export const fr = {
   serversHelp: 'Saisissez les URL complètes des serveurs de génération, avec leurs ports (généralement 8188 et 8080). Si un proxy inverse les protège, utilisez le même jeton bearer sur le serveur et ici. Enregistrez hors génération.',
   serversSaved: 'Enregistré et appliqué sans redémarrage. Ces URL remplacent les valeurs de l’environnement sur ce backend web.',
   language: 'Langue', partial: 'Certaines informations sur les modèles et les erreurs du serveur peuvent apparaître en anglais.',
+  renderLocation: 'Emplacement de génération', localRendering: 'Local / URL personnalisées', runpodRendering: 'Runpod', runpodPodId: 'ID du Pod Runpod', useRunpodPod: 'Utiliser les URL du Pod',
   legalNoticeTitle: 'Usage responsable et avertissement',
   legalNotice: 'Respectez la loi et les règles de consentement, de vie privée, d’âge, de droits d’auteur et des plateformes. Ne représentez pas de personnes réelles dans des situations NSFW ou nuisibles, ni de contenu sexuel, exploiteur ou non consenti impliquant des mineurs. Utilisez des personnages fictifs ou du contenu autorisé.',
   warrantyNotice: 'Le logiciel et les résultats sont fournis « EN L’ÉTAT », sans garantie. Les utilisateurs sont responsables du contenu généré et des conditions tierces.',

@@ -7,6 +7,7 @@ export const id = {
   serversHelp: 'Masukkan URL lengkap server rendering beserta portnya (biasanya 8188 dan 8080). Jika dilindungi reverse proxy, gunakan token bearer yang sama di host dan di sini. Simpan saat tidak ada generasi aktif.',
   serversSaved: 'Disimpan dan diterapkan tanpa memulai ulang. URL ini menggantikan nilai lingkungan pada backend web ini.',
   language: 'Bahasa', partial: 'Sebagian informasi model dan pesan kesalahan server mungkin ditampilkan dalam bahasa Inggris.',
+  renderLocation: 'Lokasi rendering', localRendering: 'Lokal / URL kustom', runpodRendering: 'Runpod', runpodPodId: 'ID Pod Runpod', useRunpodPod: 'Gunakan URL Pod',
   legalNoticeTitle: 'Penggunaan bertanggung jawab dan sanggahan',
   legalNotice: 'Patuhi hukum serta aturan persetujuan, privasi, usia, hak cipta, dan platform. Jangan menggambarkan orang nyata dalam situasi NSFW atau berbahaya, maupun konten seksual, eksploitatif, atau tanpa persetujuan yang melibatkan anak. Gunakan karakter fiktif atau materi berizin.',
   warrantyNotice: 'Perangkat lunak dan hasil disediakan “APA ADANYA” tanpa jaminan. Pengguna bertanggung jawab atas konten yang dihasilkan dan ketentuan pihak ketiga.',
