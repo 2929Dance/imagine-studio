@@ -4,7 +4,8 @@ import type { Message } from './types'
 export const de = {
   language: 'Sprache',
   servers: 'Render-Server', comfyUrl: 'ComfyUI-URL', llmUrl: 'llama.cpp-URL',
-  serversHelp: 'Gib vollständige, vom Web-Backend erreichbare URLs einschließlich Port ein (normalerweise 8188 und 8080). Verwende die IP des Render-Computers, nicht 0.0.0.0. Speichere die Einstellungen, wenn keine Generierung läuft. Verwende nur vertrauenswürdige Server und Netzwerke.',
+  renderToken: 'Render-Bearer-Token', renderTokenPlaceholder: 'Optionaler Bearer-Token für geschützte Render-Server', generateToken: 'Generieren',
+  serversHelp: 'Gib vollständige URLs für die Render-Server einschließlich Ports ein (normalerweise 8188 und 8080). Wenn ein Reverse-Proxy sie schützt, verwende auf dem Render-Host und hier denselben Bearer-Token. Speichere die Einstellungen nur im Leerlauf.',
   serversSaved: 'Gespeichert und angewendet. Kein Neustart erforderlich. Diese URLs überschreiben die Umgebungsstandards dieses Web-Backends.',
   partial: 'Einige Modellinformationen und Serverfehlermeldungen können auf Englisch erscheinen.',
   settings: 'Einstellungen', settingsSections: 'Einstellungsbereiche', models: 'Modelldateien', tags: 'Tags', back: 'Zurück',

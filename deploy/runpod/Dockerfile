@@ -11,7 +11,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     IMAGINE_COMFY_PORT=8188
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 pciutils \
+    git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 pciutils nginx \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir uv
 
@@ -25,7 +25,7 @@ RUN cd /app/backend && uv sync
 EXPOSE 8080 8188
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3); urllib.request.urlopen('http://127.0.0.1:8188/system_stats',timeout=3)"
+    CMD python -c "import os,urllib.request; h={'Authorization':'Bearer '+os.environ.get('IMAGINE_RENDER_TOKEN','')}; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8080/health',headers=h),timeout=3); urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8188/system_stats',headers=h),timeout=3)"
 
 COPY deploy/runpod/entrypoint.py /entrypoint.py
 ENTRYPOINT ["python", "/entrypoint.py"]

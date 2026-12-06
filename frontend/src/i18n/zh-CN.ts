@@ -3,7 +3,8 @@ import type { Message } from './types'
 
 export const zh_CN = {
   servers: '生成服务器', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  serversHelp: '输入 Web 后端可访问的完整 URL，包括端口（通常为 8188 和 8080）。使用生成电脑的 IP，而非 0.0.0.0。请在生成空闲时保存。仅使用可信的服务器和网络。',
+  renderToken: '渲染 Bearer 令牌', renderTokenPlaceholder: '受保护渲染服务器可选的 Bearer 令牌', generateToken: '生成',
+  serversHelp: '输入渲染服务器的完整 URL 和端口（通常为 8188 和 8080）。如果由反向代理保护，请在渲染主机和此处使用相同的 Bearer 令牌。请在生成空闲时保存。',
   serversSaved: '已保存并应用，无需重启。这些 URL 将覆盖此 Web 后端的环境变量默认值。',
   language: '语言', partial: '部分模型信息和服务器错误消息可能以英语显示。',
   settings: '设置', settingsSections: '设置分类', models: '模型文件', tags: '标签', back: '返回',

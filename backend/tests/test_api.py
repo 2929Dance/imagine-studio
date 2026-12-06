@@ -332,12 +332,16 @@ def test_comfy_discovers_loras(monkeypatch):
 
 def test_render_servers_apply_persist_and_route_requests(tmp_path):
     settings = Settings(data_dir=tmp_path / "data", web_only=True)
-    wanted = {"comfy_url": "http://render-box:8188", "llm_url": "https://llm-box:8080"}
+    wanted = {"comfy_url": "http://render-box:8188", "llm_url": "https://llm-box:8080", "render_token": "abc123"}
     with TestClient(create_app(settings)) as c:
         assert c.get("/api/settings/servers").json() == {
-            "comfy_url": settings.comfy_url, "llm_url": settings.llm_url,
+            "comfy_url": settings.comfy_url, "llm_url": settings.llm_url, "render_token": "",
         }
-        response = c.put("/api/settings/servers", json={k: v + "/" for k, v in wanted.items()})
+        response = c.put("/api/settings/servers", json={
+            "comfy_url": wanted["comfy_url"] + "/",
+            "llm_url": wanted["llm_url"] + "/",
+            "render_token": wanted["render_token"],
+        })
         assert response.status_code == 200, response.text
         assert response.json() == wanted
         assert json.loads((settings.data_dir / "render-servers.json").read_text()) == wanted
@@ -345,11 +349,14 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
         assert d.comfy.base == wanted["comfy_url"]
         assert str(d.comfy.http.base_url).rstrip("/") == wanted["comfy_url"]
         assert str(d.llm.http.base_url).rstrip("/") == wanted["llm_url"]
+        assert d.comfy.http.headers["Authorization"] == "Bearer abc123"
+        assert d.llm.http.headers["Authorization"] == "Bearer abc123"
 
         calls = []
 
         def transport(request):
             calls.append(str(request.url))
+            assert request.headers["Authorization"] == "Bearer abc123"
             return httpx.Response(200, json={})
 
         async def probe():
@@ -357,7 +364,11 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
             for client in (d.comfy, d.llm):
                 base_url = client.http.base_url
                 await client.http.aclose()
-                client.http = httpx.AsyncClient(base_url=base_url, transport=httpx.MockTransport(transport))
+                client.http = httpx.AsyncClient(
+                    base_url=base_url,
+                    headers={"Authorization": "Bearer abc123"},
+                    transport=httpx.MockTransport(transport),
+                )
                 assert await client.ok()
 
         c.portal.call(probe)

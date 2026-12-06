@@ -17,17 +17,23 @@ class ComfyError(RuntimeError):
 
 
 class ComfyClient:
-    def __init__(self, base_url: str = "http://127.0.0.1:8188"):
+    def __init__(self, base_url: str = "http://127.0.0.1:8188", render_token: str = ""):
         self.base = base_url.rstrip("/")
         self.client_id = uuid.uuid4().hex
-        self.http = httpx.AsyncClient(base_url=self.base, timeout=60)
+        headers = {"Authorization": f"Bearer {render_token}"} if render_token else {}
+        self.render_token = render_token
+        self.http = httpx.AsyncClient(base_url=self.base, timeout=60, headers=headers)
 
     async def aclose(self) -> None:
         await self.http.aclose()
 
-    def configure(self, base_url: str) -> None:
+    def configure(self, base_url: str, render_token: str = "") -> None:
         self.base = base_url.rstrip("/")
         self.http.base_url = self.base
+        self.render_token = render_token
+        self.http.headers.pop("Authorization", None)
+        if render_token:
+            self.http.headers["Authorization"] = f"Bearer {render_token}"
 
     async def upload_image(self, name: str, data: bytes, mime: str = "image/png") -> str:
         """Upload into ComfyUI's input folder (also used for videos); returns the name to reference in a graph."""
@@ -94,7 +100,10 @@ class ComfyClient:
     async def run(self, graph: dict, preview_method: str = "auto") -> AsyncIterator[dict]:
         """Yield events: queued / start / node / progress / preview / done. Raises ComfyError on failure."""
         ws_url = self.base.replace("http", "ws", 1) + f"/ws?clientId={self.client_id}"
-        async with websockets.connect(ws_url, max_size=None) as ws:
+        kwargs = {"max_size": None}
+        if self.render_token:
+            kwargs["additional_headers"] = {"Authorization": f"Bearer {self.render_token}"}
+        async with websockets.connect(ws_url, **kwargs) as ws:
             r = await self.http.post(
                 "/prompt",
                 json={"prompt": graph, "client_id": self.client_id, "extra_data": {"preview_method": preview_method}},

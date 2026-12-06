@@ -30,6 +30,7 @@ docker run --gpus all --network=host \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
   -e IMAGINE_LLM_CONTEXT_SIZE=3072 \
   -e IMAGINE_LLM_THREADS=8 \
+  -e IMAGINE_RENDER_TOKEN="<generate-this-in-studio-settings>" \
   imagine-studio-render
 ```
 
@@ -38,7 +39,8 @@ The container:
 1. runs the shared setup engine;
 2. downloads/updates ComfyUI and llama.cpp;
 3. uses `/workspace/models` for weights;
-4. starts llama.cpp on 8080 and ComfyUI on 8188;
+4. starts llama.cpp and ComfyUI on loopback-only internal ports;
+5. exposes bearer-protected proxies on 8080 and 8188;
 5. stays alive as the container/launcher supervisor.
 
 ## Persistent volume
@@ -55,7 +57,7 @@ Store model weights and engines on the volume. Generated media stays on the loca
 
 ## Network
 
-Use Tailscale, an SSH tunnel, or another private route. Do not expose raw llama.cpp/ComfyUI ports to the public internet. Configure full URLs in **Studio Settings > Rendering servers**.
+Generate a token in **Studio Settings > Rendering servers**, then set `IMAGINE_RENDER_TOKEN` to the same value on Runpod. ComfyUI and llama.cpp require `Authorization: Bearer <token>` on ports 8188 and 8080. Use HTTPS or a private route such as Tailscale or SSH forwarding.
 
 ## Environment
 

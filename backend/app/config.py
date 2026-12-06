@@ -19,6 +19,14 @@ def default_storage_dir(name: str) -> Path:
 class RenderServers(BaseModel):
     comfy_url: str
     llm_url: str
+    render_token: str = ""
+
+    @field_validator("render_token")
+    @classmethod
+    def render_token_valid(cls, value: str) -> str:
+        if value and (value.strip() != value or any(ch.isspace() for ch in value)):
+            raise ValueError("Render API token must not contain whitespace")
+        return value
 
     @field_validator("comfy_url", "llm_url")
     @classmethod
@@ -36,6 +44,7 @@ class Settings(BaseSettings):
 
     comfy_url: str = "http://127.0.0.1:8188"
     llm_url: str = "http://127.0.0.1:8080"
+    render_token: str = ""
     web_only: bool = False  # model downloads belong on the rendering machine
     data_dir: Path = default_storage_dir("data")
     workflows_dir: Path = Path(os.environ.get("IMAGINE_WORKFLOWS_DIR", str(BACKEND_DIR / "comfy_workflows")))

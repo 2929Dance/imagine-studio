@@ -3,7 +3,8 @@ import type { Message } from './types'
 
 export const pt_BR = {
   servers: 'Servidores de geração', comfyUrl: 'URL do ComfyUI', llmUrl: 'URL do llama.cpp',
-  serversHelp: 'Informe URLs completas acessíveis pelo backend web, incluindo portas (geralmente 8188 e 8080). Use o IP do computador de geração, não 0.0.0.0. Salve quando não houver geração ativa. Use apenas servidores e redes confiáveis.',
+  renderToken: 'Token bearer de renderização', renderTokenPlaceholder: 'Token bearer opcional para servidores protegidos', generateToken: 'Gerar',
+  serversHelp: 'Informe URLs completas dos servidores de renderização, incluindo portas (geralmente 8188 e 8080). Se forem protegidos por proxy reverso, use o mesmo token bearer no host e aqui. Salve sem geração ativa.',
   serversSaved: 'Salvo e aplicado sem reiniciar. Estas URLs substituem os valores do ambiente neste backend web.',
   language: 'Idioma', partial: 'Algumas informações dos modelos e mensagens de erro do servidor podem aparecer em inglês.',
   settings: 'Configurações', settingsSections: 'Seções de configurações', models: 'Arquivos de modelos', tags: 'Etiquetas', back: 'Voltar',

@@ -20,14 +20,20 @@ def system_prompt(kind: str) -> tuple[str, str]:
 
 
 class LlmClient:
-    def __init__(self, base_url: str = "http://127.0.0.1:8080"):
-        self.http = httpx.AsyncClient(base_url=base_url, timeout=300)
+    def __init__(self, base_url: str = "http://127.0.0.1:8080", render_token: str = ""):
+        headers = {"Authorization": f"Bearer {render_token}"} if render_token else {}
+        self.render_token = render_token
+        self.http = httpx.AsyncClient(base_url=base_url, timeout=300, headers=headers)
 
     async def aclose(self) -> None:
         await self.http.aclose()
 
-    def configure(self, base_url: str) -> None:
+    def configure(self, base_url: str, render_token: str = "") -> None:
         self.http.base_url = base_url
+        self.render_token = render_token
+        self.http.headers.pop("Authorization", None)
+        if render_token:
+            self.http.headers["Authorization"] = f"Bearer {render_token}"
 
     async def ok(self) -> bool:
         try:

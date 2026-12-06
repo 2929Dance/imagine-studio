@@ -4,7 +4,8 @@ import type { Message } from './types'
 export const ko = {
   language: '언어',
   servers: '렌더링 서버', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  serversHelp: '웹 백엔드에서 접근 가능한 전체 URL과 포트를 입력하세요(일반적으로 8188, 8080). 렌더링 컴퓨터의 IP를 사용하고 0.0.0.0은 사용하지 마세요. 생성이 유휴 상태일 때 저장하세요. 신뢰할 수 있는 서버와 네트워크에서만 사용하세요.',
+  renderToken: '렌더링 Bearer 토큰', renderTokenPlaceholder: '보호된 렌더링 서버용 선택적 Bearer 토큰', generateToken: '생성',
+  serversHelp: '렌더링 서버의 전체 URL과 포트를 입력하세요(일반적으로 8188, 8080). 리버스 프록시로 보호되는 경우 호스트와 여기서 같은 Bearer 토큰을 사용하세요. 생성이 실행 중이 아닐 때 저장하세요.',
   serversSaved: '저장하고 적용했습니다. 재시작할 필요가 없습니다. 이 URL은 이 웹 백엔드의 환경 기본값을 덮어씁니다.',
   partial: '일부 모델 정보와 서버 오류 메시지는 영어로 표시될 수 있습니다.',
   settings: '설정', settingsSections: '설정 섹션', models: '모델 파일', tags: '태그', back: '뒤로',

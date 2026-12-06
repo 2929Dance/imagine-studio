@@ -95,6 +95,18 @@ function ServerSettings() {
               placeholder="http://192.168.1.50:8080"
               onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
           </label>
+          <label>{t('renderToken')}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="password" value={servers.render_token} disabled={busy}
+                placeholder={t('renderTokenPlaceholder')}
+                onChange={(e) => { setServers({ ...servers, render_token: e.target.value }); setSaved(false) }} />
+              <button type="button" disabled={busy} onClick={() => {
+                const bytes = crypto.getRandomValues(new Uint8Array(32))
+                setServers({ ...servers, render_token: Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') })
+                setSaved(false)
+              }}>{t('generateToken')}</button>
+            </div>
+          </label>
           <button type="submit" disabled={busy}>{t('save')}</button>
           {saved && <p className="hint" role="status">{t('serversSaved')}</p>}
         </form>

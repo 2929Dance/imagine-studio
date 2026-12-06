@@ -3,7 +3,8 @@ import type { Message } from './types'
 
 export const ja = {
   servers: '生成サーバー', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  serversHelp: 'Webバックエンドから接続できる完全なURLをポート付きで入力してください（通常8188と8080）。0.0.0.0ではなく生成用コンピューターのIPを使ってください。生成停止中に保存してください。信頼できるサーバーとネットワークのみを使用してください。',
+  renderToken: 'レンダリングBearerトークン', renderTokenPlaceholder: '保護されたレンダリングサーバー用の任意のBearerトークン', generateToken: '生成',
+  serversHelp: 'レンダリングサーバーの完全なURLとポート（通常は8188と8080）を入力してください。リバースプロキシで保護されている場合、ホスト側とここで同じBearerトークンを設定します。生成停止中に保存してください。',
   serversSaved: '保存して適用しました。再起動は不要です。このWebバックエンドでは環境変数の既定値より優先されます。',
   language: '言語',
   partial: 'モデルの一部の情報やサーバーのエラーメッセージは英語で表示される場合があります。',
