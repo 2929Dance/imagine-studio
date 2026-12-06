@@ -46,3 +46,22 @@ def test_generated_files_excludes_caches_without_touching_tracked_files(tmp_path
     assert lines[0] == "keep-me/"
     assert lines.count("__pycache__/") == 1
     assert "*.py[cod]" in lines and ".venv/" in lines
+
+
+def test_requirement_installs_are_skipped_when_unchanged(tmp_path):
+    comfy = tmp_path / "ComfyUI"
+    venv = comfy / ".venv"
+    requirements = comfy / "requirements.txt"
+    venv.mkdir(parents=True)
+    requirements.write_text("torch==1\n", encoding="utf8")
+    python = venv / "python"
+    with (
+        patch.object(setup, "COMFY_DIR", comfy),
+        patch.object(setup, "run") as run,
+    ):
+        setup.install_requirements(python, requirements, ".requirements.sha256")
+        setup.install_requirements(python, requirements, ".requirements.sha256")
+        assert run.call_count == 1
+        requirements.write_text("torch==2\n", encoding="utf8")
+        setup.install_requirements(python, requirements, ".requirements.sha256")
+        assert run.call_count == 2
