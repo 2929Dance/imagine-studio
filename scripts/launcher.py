@@ -834,6 +834,17 @@ def main():
     for key in ("mode", "render_host", "model", "llm_gpu_layers", "llm_kv_offload"):
         if (value := getattr(args, key)) is not None:
             config[key] = value
+    if args.llm_gpu_layers is None:
+        env_layers = os.environ.get("IMAGINE_LLM_GPU_LAYERS")
+        if env_layers is not None:
+            try:
+                config["llm_gpu_layers"] = int(env_layers)
+            except ValueError:
+                raise UserError("IMAGINE_LLM_GPU_LAYERS must be a whole number.") from None
+    if args.llm_kv_offload is None:
+        env_kv = os.environ.get("IMAGINE_LLM_KV_OFFLOAD")
+        if env_kv is not None:
+            config["llm_kv_offload"] = env_kv.lower() in ("1", "true", "yes", "on")
     if args.listen_all:
         config["ui_host"] = "0.0.0.0"
     config = valid_config(config)

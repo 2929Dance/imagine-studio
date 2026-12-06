@@ -201,25 +201,10 @@ Prompt copying also works over HTTP where the browser supports selection-based c
 
 ## Configuration
 
-The backend reads environment variables prefixed with `IMAGINE_` (see [`config.py`](backend/app/config.py)):
+The backend and launcher expose a complete environment-variable configuration surface. See:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `IMAGINE_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI address |
-| `IMAGINE_LLM_URL` | `http://127.0.0.1:8080` | llama.cpp address |
-| `IMAGINE_DATA_DIR` | `data` | Database and generated media |
-| `IMAGINE_MODELS_DIR` | `models` | Model, LoRA and RefMod files |
-| `IMAGINE_ENGINES_DIR` | `engines` | ComfyUI/llama.cpp engine installs |
-| `IMAGINE_WORKFLOWS_DIR` | `backend/comfy_workflows` | ComfyUI workflow JSON files |
-| `IMAGINE_MODELS_MANIFEST` | `backend/models.json` | Setup download manifest |
-| `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
-| `IMAGINE_VIDEO_MAX_DURATION` | `20` | Maximum shown by the video-length slider; longer values can be entered directly |
-| `IMAGINE_IMAGE_MODEL` | `moss` | Text-to-image default: `moss` or `h3still` |
-| `IMAGINE_H3_MODEL` | `motiontie` | H3 checkpoint |
-| `IMAGINE_H3_SAMPLER` | `default` | H3 sampler/scheduler for requests that do not choose one: `default` (euler / simple) or `lcm_beta57` |
-| `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature |
-| `IMAGINE_AUTO_TAG` | `true` | Tag new assets from the existing vocabulary |
-| `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | Frame interpolation model |
+- [`docs/configuration.md`](docs/configuration.md) for all `IMAGINE_*`, model, network, backend, LLM runtime and setup variables.
+- [`deploy/runpod/README.md`](deploy/runpod/README.md) for container, volume and port settings.
 
 ## Customising
 

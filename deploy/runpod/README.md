@@ -15,6 +15,8 @@ docker run --gpus all --network=host \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
   -e IMAGINE_LLM_CONTEXT_SIZE=3072 \
   -e IMAGINE_LLM_THREADS=8 \
+  -e IMAGINE_LLM_BATCH_SIZE=2048 \
+  -e IMAGINE_LLM_UBATCH_SIZE=512 \
   -e LLAMA_TAG=b12359 \
   -e LLAMA_CUDA=13.5 \
   imagine-studio-render

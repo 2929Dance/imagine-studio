@@ -1,0 +1,116 @@
+# Configuration
+
+Environment variables are the recommended deployment interface for containers and headless hosts. The backend uses Pydantic `IMAGINE_*` settings; the launcher uses its own network/runtime variables.
+
+## Storage and paths
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_DATA_DIR` | `data` | Database, generated media, thumbnails and gallery state. Relative paths are resolved from `backend/` for compatibility. |
+| `IMAGINE_MODELS_DIR` | `models` | Local model, LoRA and RefMod directory. Root `models/` is preferred; legacy `backend/models/` is used only for existing checkouts. |
+| `IMAGINE_ENGINES_DIR` | `engines` | ComfyUI and llama.cpp install directory. |
+| `IMAGINE_WORKFLOWS_DIR` | `backend/comfy_workflows` | ComfyUI workflow JSON directory. |
+| `IMAGINE_MODELS_MANIFEST` | `backend/models.json` | Model setup manifest. |
+
+For Runpod, use volume-backed absolute paths:
+
+```text
+IMAGINE_ENGINES_DIR=/workspace/engines
+IMAGINE_MODELS_DIR=/workspace/models
+IMAGINE_DATA_DIR=/workspace/data
+IMAGINE_WORKFLOWS_DIR=/app/backend/comfy_workflows
+```
+
+## Rendering connections
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI HTTP/WebSocket base URL. Studio Settings persists an override. |
+| `IMAGINE_LLM_URL` | `http://127.0.0.1:8080` | llama.cpp OpenAI-compatible HTTP base URL. |
+
+These values accept full HTTP(S) URLs only. Do not use listen addresses such as `0.0.0.0`, credentials, query strings or fragments. Environment values are overridden by `data/render-servers.json` after Studio Settings saves.
+
+## Backend generation behavior
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_WEB_ONLY` | `false` | `true` disables model downloads and tells the backend there is no local rendering engine. |
+| `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Default server-side video resolution ceiling; a job still cannot exceed this limit. |
+| `IMAGINE_VIDEO_MAX_DURATION` | `20` | UI slider maximum. Direct API duration input is not capped. |
+| `IMAGINE_IMAGE_MODEL` | `moss` | Default image model: `moss` or `h3still`. |
+| `IMAGINE_H3_MODEL` | `motiontie` | Default H3 model key. |
+| `IMAGINE_H3_SAMPLER` | `default` | `default` uses Euler/simple; `lcm_beta57` uses LCM/beta57. |
+| `IMAGINE_H3_REFMOD_HINTS` | `true` | Read RefMod embedded hints and add them to enhancement context. |
+| `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature. |
+| `IMAGINE_AUTO_TAG` | `true` | Auto-tag finished assets from the existing local vocabulary. |
+| `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | RIFE frame-interpolation model file. |
+
+## llama.cpp runtime
+
+These are launcher/environment settings; the web backend does not launch llama.cpp itself.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_LLAMA_PORT` | `8080` | llama.cpp listen/API port. |
+| `IMAGINE_LLM_GPU_LAYERS` | `999` | Model layers offloaded to GPU. `0` CPU-only, `999` full. |
+| `IMAGINE_LLM_KV_OFFLOAD` | `true` | Keep KV cache on GPU. Set `false`/`0`/`no` to use `--no-kv-offload` and save VRAM. |
+| `IMAGINE_LLM_CONTEXT_SIZE` | `3072` | llama.cpp context size (`-c`). |
+| `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
+| `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |
+| `IMAGINE_LLM_UBATCH_SIZE` | `512` | Physical prompt batch size (`-ub`). |
+
+Example Runpod/Vulkan settings:
+
+```text
+IMAGINE_LLM_GPU_LAYERS=999
+IMAGINE_LLM_KV_OFFLOAD=true
+IMAGINE_LLM_CONTEXT_SIZE=3072
+IMAGINE_LLM_THREADS=8
+IMAGINE_LLM_BATCH_SIZE=2048
+IMAGINE_LLM_UBATCH_SIZE=1024
+```
+
+The model itself is selected from `models/*.gguf` in the launcher, or with `--model`.
+
+## ComfyUI runtime
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_COMFY_PORT` | `8188` | ComfyUI listen/API port. |
+| `IMAGINE_RENDER_HOST` | `127.0.0.1` | Launcher listen address for llama.cpp and ComfyUI. Use `0.0.0.0` for trusted-LAN access. |
+
+## Website/runtime
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGINE_BACKEND_PORT` | `8000` | FastAPI launcher/process port. |
+| `IMAGINE_FRONTEND_PORT` | `5173` | Vite/dev frontend port. |
+| `IMAGINE_LISTEN_ALL` | unset | Set `1` to let Vite accept network hosts. |
+| `IMAGINE_CORS_ORIGINS` | localhost/127.0.0.1 | JSON/Pydantic list of allowed origins for FastAPI. |
+
+## Setup/download
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LLAMA_TAG` | `b12359` | llama.cpp release/tag to install. `latest` is accepted by setup scripts. |
+| `LLAMA_CUDA` | `13.5` | Prebuilt CUDA package flavor. |
+| `TORCH_INDEX` | `cu130` | PyTorch wheel index suffix. |
+| `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. |
+| `HF_TOKEN` | unset | Hugging Face token for gated repositories. |
+
+## Runpod
+
+See [`deploy/runpod/README.md`](../deploy/runpod/README.md). Render-container variables include:
+
+- `IMAGINE_RENDER_HOST`
+- `IMAGINE_LLAMA_PORT`
+- `IMAGINE_COMFY_PORT`
+- `IMAGINE_LLM_GPU_LAYERS`
+- `IMAGINE_LLM_KV_OFFLOAD`
+- `IMAGINE_LLM_CONTEXT_SIZE`
+- `IMAGINE_LLM_THREADS`
+- `IMAGINE_LLM_BATCH_SIZE`
+- `IMAGINE_LLM_UBATCH_SIZE`
+- `LLAMA_TAG`
+- `LLAMA_CUDA`
+- `TORCH_INDEX`
