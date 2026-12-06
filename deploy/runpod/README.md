@@ -46,7 +46,7 @@ docker run --gpus all --network=host \
   -e IMAGINE_LLM_UBATCH_SIZE=512 \
   -e IMAGINE_RENDER_TOKEN="<generate-this-in-studio-settings>" \
   -e LLAMA_TAG=b12359 \
-  -e LLAMA_CUDA=13.5 \
+  -e LLAMA_CUDA=12.8 \
   imagine-studio-render
 ```
 

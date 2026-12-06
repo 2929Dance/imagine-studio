@@ -96,7 +96,7 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 | Variable | Default | Description |
 | --- | --- | --- |
 | `LLAMA_TAG` | `b12359` | llama.cpp release/tag to install. `latest` is accepted by setup scripts. |
-| `LLAMA_CUDA` | `13.5` | Prebuilt CUDA package flavor. |
+| `LLAMA_CUDA` | `13.5` locally, `12.8` in Runpod | Prebuilt CUDA package flavor. Runpod uses 12.8 for compatibility with current CUDA 13.2 hosts. |
 | `TORCH_INDEX` | `cu130` | PyTorch wheel index suffix. |
 | `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. |
 | `HF_TOKEN` | unset | Hugging Face token for gated repositories. |
