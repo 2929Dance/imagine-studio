@@ -105,7 +105,7 @@ export const fr = {
   addedTags: 'Ajout : {names}', noTagMatches: 'Aucune étiquette correspondante', addTagsFirst: 'Ajoutez d’abord des étiquettes pour pouvoir les sélectionner',
   showTagged: 'Afficher les éléments portant l’étiquette {name}', removeNamed: 'Retirer {name}', tagPlaceholder: '+ étiquette',
   autoTag: 'Marquage auto', tagging: 'Marquage…', autoTagHelp: 'Laisser le LLM choisir des étiquettes existantes selon le prompt',
-  tunedModel: '{name} (intensité {strength}, fidélité {fidelity})', metadataSeed: 'graine {value}',
+  metadataSeed: 'graine {value}',
   metadataSeconds: '{value} s {mode}', metadataFps: '{value} fps', metadataUpscale: 'agrandissement ×{value}', metadataRender: 'génération {value} s',
   pendingRunning: { one: '{count} en cours', other: '{count} en cours' }, pendingQueued: { one: '{count} en attente', other: '{count} en attente' },
   aspectWithName: '{ratio} ({name})', aspectSquare: 'Carré', aspectPortraitPhoto: 'Photo verticale', aspectPhoto: 'Photo horizontale',

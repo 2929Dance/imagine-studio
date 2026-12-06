@@ -99,7 +99,7 @@ export const hi = {
   addedTags: '{names} जोड़े गए', noTagMatches: 'कोई मिलते-जुलते टैग नहीं मिले', addTagsFirst: 'चुनने के लिए पहले कुछ टैग जोड़ें',
   showTagged: '{name} टैग वाले सभी आइटम दिखाएँ', removeNamed: '{name} हटाएँ', tagPlaceholder: '+ टैग',
   autoTag: 'ऑटो-टैग', tagging: 'टैग लगाए जा रहे हैं…', autoTagHelp: 'LLM को प्रॉम्प्ट के आधार पर मौजूदा टैग चुनने दें',
-  tunedModel: '{name} (तीव्रता {strength}, निष्ठा {fidelity})', metadataSeed: 'सीड {value}',
+  metadataSeed: 'सीड {value}',
   metadataSeconds: '{value} सेकंड {mode}', metadataFps: '{value} fps', metadataUpscale: '{value} गुना बड़ा', metadataRender: 'जनरेशन {value} सेकंड',
   pendingRunning: { other: '{count} चल रहे हैं' }, pendingQueued: { other: '{count} कतार में हैं' },
   aspectWithName: '{ratio} ({name})', aspectSquare: 'वर्गाकार', aspectPortraitPhoto: 'खड़ी तस्वीर', aspectPhoto: 'आड़ी तस्वीर',

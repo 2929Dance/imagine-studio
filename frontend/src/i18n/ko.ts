@@ -102,7 +102,7 @@ export const ko = {
   addedTags: '{names} 추가됨', noTagMatches: '일치하는 태그 없음', addTagsFirst: '선택 목록이 생기도록 먼저 태그를 추가하세요',
   showTagged: '{name} 태그가 있는 모든 항목 표시', removeNamed: '{name} 제거', tagPlaceholder: '+ 태그',
   autoTag: '자동 태그', tagging: '태그 지정 중…', autoTagHelp: '프롬프트를 기준으로 기존 태그에서 LLM이 선택하도록 합니다',
-  tunedModel: '{name}(강도 {strength}, 충실도 {fidelity})', metadataSeed: '시드 {value}',
+  metadataSeed: '시드 {value}',
   metadataSeconds: '{value}초 {mode}', metadataFps: '{value} fps', metadataUpscale: '{value}배 업스케일', metadataRender: '{value}초 렌더링',
   pendingRunning: { other: '{count}개 실행 중' }, pendingQueued: { other: '{count}개 대기 중' },
   aspectWithName: '{ratio} ({name})', aspectSquare: '정사각형', aspectPortraitPhoto: '세로 사진', aspectPhoto: '사진',

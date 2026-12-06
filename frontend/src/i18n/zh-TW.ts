@@ -98,7 +98,7 @@ export const zh_TW = {
   addedTags: '已新增 {names}', noTagMatches: '沒有符合的標籤', addTagsFirst: '請先新增標籤，之後才能選擇',
   showTagged: '顯示所有帶有 {name} 標籤的項目', removeNamed: '移除 {name}', tagPlaceholder: '+ 標籤',
   autoTag: '自動標記', tagging: '正在標記…', autoTagHelp: '讓 LLM 根據提示詞從現有標籤中選擇',
-  tunedModel: '{name}（強度 {strength}，保真度 {fidelity}）', metadataSeed: '種子 {value}',
+  metadataSeed: '種子 {value}',
   metadataSeconds: '{value} 秒 {mode}', metadataFps: '{value} fps', metadataUpscale: '放大 {value} 倍', metadataRender: '生成耗時 {value} 秒',
   pendingRunning: { other: '{count} 個執行中' }, pendingQueued: { other: '{count} 個排隊中' },
   aspectWithName: '{ratio}（{name}）', aspectSquare: '正方形', aspectPortraitPhoto: '直式照片', aspectPhoto: '橫式照片',

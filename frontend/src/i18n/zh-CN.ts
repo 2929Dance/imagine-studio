@@ -98,7 +98,7 @@ export const zh_CN = {
   addedTags: '已添加 {names}', noTagMatches: '没有匹配的标签', addTagsFirst: '请先添加标签，之后才能选择',
   showTagged: '显示所有带有 {name} 标签的项目', removeNamed: '移除 {name}', tagPlaceholder: '+ 标签',
   autoTag: '自动标注', tagging: '正在标注…', autoTagHelp: '让 LLM 根据提示词从现有标签中选择',
-  tunedModel: '{name}（强度 {strength}，保真度 {fidelity}）', metadataSeed: '种子 {value}',
+  metadataSeed: '种子 {value}',
   metadataSeconds: '{value} 秒 {mode}', metadataFps: '{value} fps', metadataUpscale: '放大 {value} 倍', metadataRender: '生成耗时 {value} 秒',
   pendingRunning: { other: '{count} 个运行中' }, pendingQueued: { other: '{count} 个排队中' },
   aspectWithName: '{ratio}（{name}）', aspectSquare: '正方形', aspectPortraitPhoto: '竖向照片', aspectPhoto: '横向照片',

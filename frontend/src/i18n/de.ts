@@ -117,7 +117,7 @@ export const de = {
   addedTags: 'Hinzugefügt: {names}', noTagMatches: 'Keine passenden Tags', addTagsFirst: 'Füge zuerst Tags hinzu, damit eine Auswahlliste verfügbar ist',
   showTagged: 'Alle Elemente mit Tag {name} anzeigen', removeNamed: '{name} entfernen', tagPlaceholder: '+ Tag',
   autoTag: 'Automatisch taggen', tagging: 'Tags werden gesetzt…', autoTagHelp: 'Das LLM Tags anhand des Prompts aus den vorhandenen Tags wählen lassen',
-  tunedModel: '{name} (Stärke {strength}, Treue {fidelity})', metadataSeed: 'Seed {value}',
+  metadataSeed: 'Seed {value}',
   metadataSeconds: '{value} s {mode}', metadataFps: '{value} fps', metadataUpscale: '{value}× hochskaliert', metadataRender: '{value} s Renderzeit',
   pendingRunning: { one: '{count} läuft', other: '{count} laufen' },
   pendingQueued: { one: '{count} wartet', other: '{count} warten' },

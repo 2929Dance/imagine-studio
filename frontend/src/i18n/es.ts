@@ -117,7 +117,7 @@ export const es = {
   addedTags: 'Se añadieron: {names}', noTagMatches: 'No hay etiquetas coincidentes', addTagsFirst: 'Añade primero algunas etiquetas para poder elegir',
   showTagged: 'Mostrar los elementos con la etiqueta {name}', removeNamed: 'Quitar {name}', tagPlaceholder: '+ etiqueta',
   autoTag: 'Etiquetado automático', tagging: 'Etiquetando…', autoTagHelp: 'Dejar que el LLM elija etiquetas existentes según el prompt',
-  tunedModel: '{name} (intensidad {strength}, fidelidad {fidelity})', metadataSeed: 'semilla {value}',
+  metadataSeed: 'semilla {value}',
   metadataSeconds: '{value} s {mode}', metadataFps: '{value} fps', metadataUpscale: 'ampliación ×{value}', metadataRender: 'generación {value} s',
   pendingRunning: { one: '{count} en curso', other: '{count} en curso' },
   pendingQueued: { one: '{count} en cola', other: '{count} en cola' },

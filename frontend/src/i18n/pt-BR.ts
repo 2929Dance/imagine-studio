@@ -103,7 +103,7 @@ export const pt_BR = {
   addedTags: 'Adicionado: {names}', noTagMatches: 'Nenhuma etiqueta encontrada', addTagsFirst: 'Adicione etiquetas primeiro para poder escolhê-las',
   showTagged: 'Mostrar itens com a etiqueta {name}', removeNamed: 'Remover {name}', tagPlaceholder: '+ etiqueta',
   autoTag: 'Marcação automática', tagging: 'Marcando…', autoTagHelp: 'Deixar o LLM escolher entre as etiquetas existentes com base no prompt',
-  tunedModel: '{name} (intensidade {strength}, fidelidade {fidelity})', metadataSeed: 'seed {value}',
+  metadataSeed: 'seed {value}',
   metadataSeconds: '{value} s {mode}', metadataFps: '{value} fps', metadataUpscale: 'ampliação ×{value}', metadataRender: 'geração {value} s',
   pendingRunning: { one: '{count} em andamento', other: '{count} em andamento' }, pendingQueued: { one: '{count} na fila', other: '{count} na fila' },
   aspectWithName: '{ratio} ({name})', aspectSquare: 'Quadrado', aspectPortraitPhoto: 'Foto vertical', aspectPhoto: 'Foto horizontal',

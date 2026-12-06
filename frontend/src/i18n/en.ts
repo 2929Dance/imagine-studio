@@ -116,7 +116,7 @@ export const en = {
   addedTags: 'Added {names}', noTagMatches: 'No matching tags', addTagsFirst: 'Add some tags first so there is a list to choose from',
   showTagged: 'Show everything tagged {name}', removeNamed: 'Remove {name}', tagPlaceholder: '+ tag',
   autoTag: 'Auto-tag', tagging: 'Tagging…', autoTagHelp: 'Let the LLM pick from the existing tags based on the prompt',
-  tunedModel: '{name} (strength {strength}, fidelity {fidelity})', metadataSeed: 'seed {value}',
+  metadataSeed: 'seed {value}',
   metadataSeconds: '{value}s {mode}', metadataFps: '{value} fps', metadataUpscale: '{value}x upscale', metadataRender: '{value}s render',
   pendingRunning: { one: '{count} running', other: '{count} running' },
   pendingQueued: { one: '{count} queued', other: '{count} queued' },

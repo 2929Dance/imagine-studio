@@ -100,7 +100,7 @@ export const ru = {
   addedTags: 'Добавлено: {names}', noTagMatches: 'Подходящих тегов нет', addTagsFirst: 'Сначала добавьте теги, чтобы их можно было выбрать',
   showTagged: 'Показать элементы с тегом {name}', removeNamed: 'Убрать {name}', tagPlaceholder: '+ тег',
   autoTag: 'Автотеги', tagging: 'Добавление тегов…', autoTagHelp: 'Позволить LLM выбрать существующие теги по промпту',
-  tunedModel: '{name} (сила {strength}, точность {fidelity})', metadataSeed: 'сид {value}',
+  metadataSeed: 'сид {value}',
   metadataSeconds: '{value} с {mode}', metadataFps: '{value} fps', metadataUpscale: 'увеличение ×{value}', metadataRender: 'генерация {value} с',
   pendingRunning: { other: 'Выполняется: {count}' }, pendingQueued: { other: 'В очереди: {count}' },
   aspectWithName: '{ratio} ({name})', aspectSquare: 'Квадрат', aspectPortraitPhoto: 'Вертикальное фото', aspectPhoto: 'Горизонтальное фото',

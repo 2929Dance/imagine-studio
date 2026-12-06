@@ -560,8 +560,8 @@ def test_legacy_moss_assets_remain_viewable_but_cannot_be_remixed(ctx):
     assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "cat"}).json()["id"])["status"] == "done"
     original = c.get("/api/assets").json()[0]
     db = c.app.state.deps.db
-    for i, params in enumerate(({"op": "edit"}, {"op": "edit", "edit_model": "hq"},
-                                {"op": "edit", "edit_model": "snapref", "reference_refmod": "mio_refMod"},
+    for i, params in enumerate(({"op": "edit"}, {"op": "edit", "edit_model": "legacy"},
+                                {"op": "edit", "edit_model": "legacy", "reference_refmod": "mio_refMod"},
                                 {"reference_refmod": "mio_refMod"})):
         asset = AssetMeta.model_validate({**original, "id": f"legacy{i}", "params": params})
         c.portal.call(db.insert_asset, asset)
@@ -586,7 +586,7 @@ def test_legacy_queued_jobs_fail_visibly(ctx):
         await db.conn.commit()
 
     for i, request in enumerate((
-        {"kind": "edit", "prompt": "red", "source_asset_id": "old", "image": {"edit_model": "hq"}},
+        {"kind": "edit", "prompt": "red", "source_asset_id": "old", "image": {"edit_model": "unknown"}},
         {"kind": "image", "prompt": "cat", "reference_refmod": "mio"},
         {"kind": "video", "prompt": "cat", "video": {"steps": 10, "refmods": [{"name": "mio"}]}},
     )):
@@ -981,7 +981,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "a cat"}).json()["id"])
         src = [a for a in c.get("/api/assets").json() if a["kind"] == "image"][0]["id"]
         edit = {"kind": "edit", "prompt": "red", "source_asset_id": src}
-        for lora in ("hq", "charref"):
+        for lora in ("unknown", "removed"):
             assert c.post("/api/jobs", json={**edit, "image": {"edit_model": lora}}).status_code == 422
 
         # H3 Still edits the source itself, as <Picture 1> of the reference conditioning
@@ -1094,9 +1094,9 @@ def test_character_reference_models(tmp_path, monkeypatch):
         ref = {"kind": "image", "prompt": "in a cafe", "h3": {"refmods": [{"name": "mio_refMod"}]}}
         r = c.post("/api/jobs", json=ref)
         assert r.status_code == 422 and "no H3 Still node" in r.text
-        for removed in ("charref", "snapref"):
+        for removed in ("unknown-one", "unknown-two"):
             assert c.post("/api/jobs", json={**ref, "image": {"ref_model": removed}}).status_code == 422
-        assert c.post("/api/jobs", json={**ref, "image": {"ref_strength": 1}}).status_code == 422
+        assert c.post("/api/jobs", json={**ref, "image": {"future_field": 1}}).status_code == 422
         still = {**ref, "h3": {**ref["h3"], "model": "motiontie", "sampler": "default", "steps": 10}}
         r = c.post("/api/jobs", json=still)
         assert r.status_code == 422 and "no H3 Still node" in r.text

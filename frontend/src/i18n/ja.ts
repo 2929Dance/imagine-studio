@@ -102,7 +102,7 @@ export const ja = {
   addedTags: '{names} を追加しました', noTagMatches: '一致するタグがありません', addTagsFirst: '選択できるように、先にタグを追加してください',
   showTagged: '「{name}」のタグが付いたアイテムを表示', removeNamed: '「{name}」を削除', tagPlaceholder: '+ タグ',
   autoTag: '自動タグ付け', tagging: 'タグ付け中…', autoTagHelp: 'プロンプトに基づいて、LLM が既存のタグから選びます',
-  tunedModel: '{name}（強度 {strength}、忠実度 {fidelity}）', metadataSeed: 'シード {value}',
+  metadataSeed: 'シード {value}',
   metadataSeconds: '{value}秒 {mode}', metadataFps: '{value} fps', metadataUpscale: '{value}倍アップスケール', metadataRender: '生成 {value}秒',
   pendingRunning: { other: '実行中 {count}件' },
   pendingQueued: { other: '待機中 {count}件' },

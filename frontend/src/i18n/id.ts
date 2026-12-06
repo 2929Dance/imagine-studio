@@ -98,7 +98,7 @@ export const id = {
   addedTags: 'Ditambahkan: {names}', noTagMatches: 'Tidak ada tag yang cocok', addTagsFirst: 'Tambahkan tag terlebih dahulu agar dapat dipilih',
   showTagged: 'Tampilkan semua item dengan tag {name}', removeNamed: 'Hapus {name}', tagPlaceholder: '+ tag',
   autoTag: 'Tag otomatis', tagging: 'Menambahkan tag…', autoTagHelp: 'Biarkan LLM memilih dari tag yang ada berdasarkan prompt',
-  tunedModel: '{name} (kekuatan {strength}, fidelitas {fidelity})', metadataSeed: 'seed {value}',
+  metadataSeed: 'seed {value}',
   metadataSeconds: '{value} dtk {mode}', metadataFps: '{value} fps', metadataUpscale: 'perbesar {value}x', metadataRender: 'generasi {value} dtk',
   pendingRunning: { other: '{count} berjalan' }, pendingQueued: { other: '{count} dalam antrean' },
   aspectWithName: '{ratio} ({name})', aspectSquare: 'Persegi', aspectPortraitPhoto: 'Foto vertikal', aspectPhoto: 'Foto horizontal',
