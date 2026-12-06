@@ -1,0 +1,30 @@
+import importlib.util
+from pathlib import Path
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("runpod_entrypoint", ROOT / "deploy" / "runpod" / "entrypoint.py")
+entrypoint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(entrypoint)
+
+
+def test_stream_engine_logs_prefixes_new_lines(tmp_path, capsys):
+    log = tmp_path / "comfy.err.log"
+    log.write_text("first\nsecond\n", encoding="utf8")
+
+    class Stop:
+        def __init__(self):
+            self.calls = 0
+
+        def is_set(self):
+            self.calls += 1
+            return self.calls > 2
+
+        def wait(self, timeout):
+            pass
+
+    with patch.object(entrypoint, "ENGINE_LOG_FILES", {"comfy-err": log}):
+        entrypoint.stream_engine_logs(Stop())
+
+    assert "[comfy-err] first" in capsys.readouterr().out
