@@ -279,6 +279,16 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(restored.config["llm_gpu_layers"], 999)
         self.assertTrue(restored.config["llm_kv_offload"])
 
+    def test_llama_uses_configured_models_directory(self):
+        configured = self.root / "volume-models"
+        manager = launcher.Manager(self.root)
+        with (
+            patch.dict(os.environ, {"IMAGINE_MODELS_DIR": str(configured)}),
+            patch("pathlib.Path.is_file", return_value=True),
+        ):
+            command, _, _ = manager.command("llama")
+        self.assertEqual(Path(command[command.index("-m") + 1]).parent, configured)
+
     def test_daemon_spawn_detaches_and_adds_no_browser(self):
         process = mock.Mock(pid=1234)
         with patch.object(launcher.subprocess, "Popen", return_value=process) as popen, \
