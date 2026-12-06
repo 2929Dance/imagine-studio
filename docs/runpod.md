@@ -51,27 +51,26 @@ The container:
 
 1. runs the shared setup engine;
 2. downloads/updates ComfyUI and llama.cpp;
-3. uses `/runpod-volume/models` for weights and `/workspace/engines` for mutable engines;
+3. uses `/workspace/models` for weights and `/opt/imagine-engines` for mutable engines;
 4. starts llama.cpp and ComfyUI on loopback-only internal ports;
 5. exposes bearer-protected proxies on 8080 and 8188;
 6. stays alive as the container/launcher supervisor.
 
 ## Storage
 
-Mount a global volume at `/runpod-volume`. It should contain:
+Keep the Runpod network/global volume mounted at its default `/workspace`. It should contain:
 
 ```text
-/runpod-volume/models/
+/workspace/models/
 ```
 
 The Pod container disk owns mutable runtime state:
 
 ```text
-/workspace/engines/
 /workspace/data/
 ```
 
-Store model weights on the global volume. Engines and Python packages stay on the Pod disk so package extraction and compilation use a normal writable filesystem. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
+Store model weights and data on the global volume. Engines and Python packages stay at `/opt/imagine-engines` on the Pod disk so package extraction and compilation use a normal writable filesystem. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
 
 ## Network
 

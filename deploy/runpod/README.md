@@ -5,7 +5,7 @@
 This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.
 
 1. Build and push the image.
-2. Start a Runpod Pod with this image and mount a global volume at `/runpod-volume`.
+2. Start a Runpod Pod with this image and keep the Runpod network/global volume mounted at `/workspace`.
 3. Expose HTTP ports `8080` and `8188`.
 4. Generate a 64-character token in **Studio Settings > Rendering servers**.
 5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
@@ -22,7 +22,7 @@ ghcr.io/2929dance/imagine-studio-runpod:<tag>
 
 Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. Published packages are public or private according to the repository package visibility settings.
 
-Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach a global volume at `/runpod-volume` when creating the Pod. Model weights are stored at `/runpod-volume/models`; engines stay on the Pod container disk. See [Runpod A40 template](../../docs/runpod-template.md).
+Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach the network/global volume at `/workspace`. Model weights are stored at `/workspace/models`; engines and Python/CUDA packages stay at `/opt/imagine-engines` on the Pod container disk. See [Runpod A40 template](../../docs/runpod-template.md).
 
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
 
@@ -54,7 +54,7 @@ The container:
 
 - persists models and setup state under `/workspace`;
 - includes ComfyUI, custom-node source, and llama.cpp in a pruned image seed (no `.git` repositories);
-- copies missing engine source into `/workspace/engines` on first boot, then installs Python/CUDA dependencies there once;
+- runs baked engine source at `/opt/imagine-engines` and installs Python/CUDA dependencies there once;
 - starts ComfyUI and llama.cpp on loopback-only internal ports;
 - exposes bearer-protected ComfyUI and llama.cpp proxies on 8188 and 8080;
 - requires `IMAGINE_RENDER_TOKEN` to match Studio Settings;
