@@ -85,3 +85,12 @@ def test_llama_release_copies_cuda_runtime_libraries_from_separate_archive(tmp_p
     assert all((target / name).is_file() for name in (
         "libcudart.so.13", "libcublas.so.13", "libcublasLt.so.13",
     ))
+
+
+def test_baked_repository_skips_clone_and_git_update(tmp_path):
+    repository = tmp_path / "ComfyUI"
+    repository.mkdir()
+    (repository / ".imagine-baked").touch()
+    with patch.object(setup, "run") as run:
+        setup.ensure_repo("https://example.invalid/repo.git", repository, None, update=True)
+    run.assert_not_called()

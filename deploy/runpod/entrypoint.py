@@ -3,12 +3,26 @@
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path("/app")
+BAKED_ENGINES = Path("/opt/imagine-engines")
+
+
+def seed_engines() -> None:
+    target = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/workspace/engines"))
+    if not BAKED_ENGINES.is_dir():
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    for source in BAKED_ENGINES.iterdir():
+        destination = target / source.name
+        if not destination.exists():
+            print(f"Seeding {source.name} from the container image.", flush=True)
+            shutil.copytree(source, destination)
 
 
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
@@ -17,6 +31,7 @@ def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
 
 def main() -> int:
     os.environ["UV_LINK_MODE"] = "copy"
+    seed_engines()
     token = os.environ.get("IMAGINE_RENDER_TOKEN", "").strip()
     if not token:
         print("IMAGINE_RENDER_TOKEN is required. Generate a token in Studio Settings and paste it into Runpod.", file=sys.stderr)

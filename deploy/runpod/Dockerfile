@@ -2,6 +2,7 @@ FROM python:3.12-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     UV_LINK_MODE=copy \
+    UV_CACHE_DIR=/tmp/uv-cache \
     IMAGINE_MODE=render \
     IMAGINE_ENGINES_DIR=/workspace/engines \
     IMAGINE_MODELS_DIR=/workspace/models \
@@ -23,6 +24,15 @@ COPY . /app
 RUN mkdir -p /workspace/engines /workspace/models /workspace/data
 
 RUN cd /app/backend && uv sync
+
+RUN IMAGINE_ENGINES_DIR=/opt/imagine-engines \
+    IMAGINE_MODELS_DIR=/workspace/models \
+    python /app/scripts/setup_backends.py \
+      --skip-app --skip-demo --skip-gpu-check \
+      --skip-python-deps \
+      --llama-tag b12359 --llama-cuda 12.8 --torch-index cu130 \
+    && python -c "from pathlib import Path; import shutil; root=Path('/opt/imagine-engines'); repos=[root/'ComfyUI', *(root/'ComfyUI'/'custom_nodes').iterdir()]; [shutil.rmtree(p) for p in sorted(root.rglob('.git'), reverse=True)]; [p.joinpath('.imagine-baked').touch() for p in repos if p.is_dir()]; [shutil.rmtree(p) for p in sorted(root.rglob('__pycache__'), reverse=True)]; [p.unlink() for p in root.rglob('*.pyc')]" \
+    && rm -rf /tmp/uv-cache /root/.cache/uv /root/.cache/pip
 
 EXPOSE 8080 8188
 

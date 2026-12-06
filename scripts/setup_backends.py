@@ -92,14 +92,17 @@ def ensure_excludes(directory: Path) -> None:
 
 
 def ensure_repo(url: str, directory: Path, release_repo: str | None, update: bool) -> None:
-    fresh = not (directory / ".git").is_dir()
+    baked = (directory / ".imagine-baked").is_file()
+    fresh = not (directory / ".git").is_dir() and not baked
     if fresh:
         info(f"cloning {url}")
         run(["git", "clone", url, directory])
-    elif update:
+    elif update and not baked:
         run(["git", "fetch", "--tags", "--force", "--prune"], cwd=directory)
+    elif update:
+        info(f"{directory.name} is image-baked; skipping git update")
     ensure_excludes(directory)
-    if not fresh and not update:
+    if (not fresh and not update) or baked:
         return
     if release_repo:
         tag = latest_tag(release_repo)
@@ -201,29 +204,32 @@ def install_requirements(python: Path, requirements: Path, stamp_name: str) -> N
 def setup_comfy(args: argparse.Namespace) -> None:
     step("ComfyUI")
     ensure_repo("https://github.com/comfyanonymous/ComfyUI", COMFY_DIR, "comfyanonymous/ComfyUI", args.update)
-    python = comfy_python()
-    if not python.is_file():
-        info("creating venv (Python 3.12)")
-        run(["uv", "venv", COMFY_DIR / ".venv", "--python", "3.12"])
-    torch_ready = run(
-        [python, "-c", "import torch,sys;sys.exit(0 if torch.cuda.is_available() else 1)"],
-        check=False,
-    ).returncode == 0
-    if not torch_ready:
-        info(f"installing PyTorch ({args.torch_index})")
-        run(["uv", "pip", "install", "--python", python, "torch", "torchvision", "torchaudio",
-             "--index-url", f"https://download.pytorch.org/whl/{args.torch_index}"])
+    if args.skip_python_deps:
+        python = None
     else:
-        info("PyTorch with CUDA already installed")
-    info("installing ComfyUI requirements")
-    install_requirements(python, COMFY_DIR / "requirements.txt", ".comfyui-requirements.sha256")
+        python = comfy_python()
+        if not python.is_file():
+            info("creating venv (Python 3.12)")
+            run(["uv", "venv", COMFY_DIR / ".venv", "--python", "3.12"])
+        torch_ready = run(
+            [python, "-c", "import torch,sys;sys.exit(0 if torch.cuda.is_available() else 1)"],
+            check=False,
+        ).returncode == 0
+        if not torch_ready:
+            info(f"installing PyTorch ({args.torch_index})")
+            run(["uv", "pip", "install", "--python", python, "torch", "torchvision", "torchaudio",
+                 "--index-url", f"https://download.pytorch.org/whl/{args.torch_index}"])
+        else:
+            info("PyTorch with CUDA already installed")
+        info("installing ComfyUI requirements")
+        install_requirements(python, COMFY_DIR / "requirements.txt", ".comfyui-requirements.sha256")
     step("Custom nodes")
     for name, url in CUSTOM_NODES.items():
         info(name)
         directory = COMFY_DIR / "custom_nodes" / name
         ensure_repo(url, directory, None, args.update)
         requirements = directory / "requirements.txt"
-        if requirements.is_file():
+        if requirements.is_file() and python is not None:
             install_requirements(python, requirements, f".{name}-requirements.sha256")
     step("Model paths")
     write_model_paths()
@@ -365,6 +371,9 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--skip-comfy", action="store_true")
     result.add_argument("--skip-llama", action="store_true")
     result.add_argument("--skip-app", action="store_true")
+    result.add_argument("--skip-demo", action="store_true")
+    result.add_argument("--skip-gpu-check", action="store_true")
+    result.add_argument("--skip-python-deps", action="store_true")
     result.add_argument("--llama-tag", default="b12359")
     result.add_argument("--llama-cuda", default="13.5")
     result.add_argument("--torch-index", default="cu130")
@@ -378,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         args.skip_comfy = args.skip_llama = True
     try:
         step("Checking prerequisites")
-        if not args.skip_comfy or not args.skip_llama:
+        if (not args.skip_comfy or not args.skip_llama) and not args.skip_gpu_check:
             gpu = probe_gpu()
             if not gpu:
                 raise RuntimeError(
@@ -394,8 +403,9 @@ def main(argv: list[str] | None = None) -> int:
         ENGINES.mkdir(parents=True, exist_ok=True)
         info("ok")
 
-        step("Demo gallery")
-        run([sys.executable, ROOT / "scripts" / "install_demo.py"])
+        if not args.skip_demo:
+            step("Demo gallery")
+            run([sys.executable, ROOT / "scripts" / "install_demo.py"])
         if not args.skip_comfy:
             setup_comfy(args)
         if not args.skip_llama:
