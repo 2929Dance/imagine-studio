@@ -63,6 +63,35 @@ async def test_download_profile_cli_returns_ready_status(tmp_path, monkeypatch):
     assert await download_profile("sfw") == 0
 
 
+async def test_download_profile_reports_filename_and_progress(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("IMAGINE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("IMAGINE_MODELS_DIR", str(tmp_path / "models"))
+    states = iter([
+        type("Item", (), {"id": "models/large.safetensors", "status": "downloading", "bytes": 512, "total": 1024, "error": None})(),
+        type("Item", (), {"id": "models/large.safetensors", "status": "present", "bytes": 1024, "total": 1024, "error": None})(),
+        type("Item", (), {"id": "models/large.safetensors", "status": "present", "bytes": 1024, "total": 1024, "error": None})(),
+    ])
+
+    class FakeInstaller:
+        running = True
+
+        def __init__(self, settings):
+            pass
+
+        def start(self, profile, civitai_token=None):
+            pass
+
+        def status(self, profile=None):
+            item = next(states)
+            self.running = item.status != "present"
+            return type("Status", (), {"items": [item]})()
+
+    monkeypatch.setattr("app.installer.Installer", FakeInstaller)
+    assert await download_profile("sfw") == 0
+    output = capsys.readouterr().out
+    assert "models/large.safetensors" in output and "50%" in output and "ready" in output
+
+
 async def test_profiles_and_resume(tmp_path, monkeypatch):
     monkeypatch.delenv("CIVITAI_TOKEN", raising=False)
     seen = []
