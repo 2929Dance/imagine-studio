@@ -1,53 +1,83 @@
-# Runpod A40 template
+# Imagine Studio Runpod Render Pod
 
-Create the Pod template from [`deploy/runpod/template.json`](../deploy/runpod/template.json), then create or attach a 100 GB high-performance network volume named `imagine-studio-models` in `CA-MTL-1`.
+A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services on an A40 GPU.
 
-## Pod settings
+## Description
 
-- GPU: `NVIDIA A40`
-- GPU recommendation: A40 (48 GB, recommended for this workload; live catalog quote: $0.59/hour)
-- Data center: `CA-MTL-1`
-- Container disk: 50 GB
-- Network volume mount: `/workspace`
-- Image: `ghcr.io/2929dance/imagine-studio-runpod:latest`
-- Expose HTTP ports `8080` and `8188` when creating the Pod
+This template runs the GPU rendering side of Imagine Studio while the web interface, FastAPI backend, SQLite database, and generated gallery remain on the user's local computer. It pulls the published `ghcr.io/2929dance/imagine-studio-runpod` image, installs missing engines, downloads the selected model profile into persistent storage, and protects the ComfyUI and llama.cpp HTTP endpoints with a shared bearer token.
 
-Set `IMAGINE_RENDER_TOKEN` to the same bearer token configured in Studio. Set `CIVITAI_TOKEN` for NSFW model downloads.
+The recommended configuration uses one NVIDIA A40, CUDA 13.2, a 50 GB container disk, and a 100 GB high-performance network volume mounted at `/workspace`. Expose container HTTP ports `8080` and `8188` through Runpod's HTTP Proxy. The template definition is kept in [`deploy/runpod/template.json`](../deploy/runpod/template.json).
 
-## Environment variables
+## Getting Started
+
+### Dependencies
+
+* A Runpod account with access to Secure Cloud.
+* An A40 in a data center that supports network volumes, such as `CA-MTL-1`.
+* A 100 GB or larger persistent network volume mounted at `/workspace`.
+* A published image:
+
+```text
+ghcr.io/2929dance/imagine-studio-runpod:latest
+```
+
+* Three Runpod Secrets when the template's default secret references are used:
+  * `IMAGINE_RENDER_TOKEN`: a strong token shared with the local Studio web backend.
+  * `CIVITAI_TOKEN`: required for the NSFW model profile.
+  * `HF_TOKEN`: optional for gated Hugging Face downloads.
+* Local Imagine Studio running in Web-only mode.
+
+### Using the template
+
+1. Create a private Runpod template from [`deploy/runpod/template.json`](../deploy/runpod/template.json).
+2. Create or select a 100 GB high-performance network volume in the same data center as the A40.
+3. Create an A40 Pod from the template and mount the volume at `/workspace`.
+4. Expose HTTP ports `8080` and `8188`.
+5. Set the required Runpod Secrets and any desired environment overrides.
+6. Start the Pod and wait for engine setup and model downloads to finish.
+7. In local Studio, open **Settings > Rendering servers** and enter the Pod proxy URLs:
+
+```text
+https://<pod-id>-8080.proxy.runpod.net
+https://<pod-id>-8188.proxy.runpod.net
+```
 
 Template defaults:
 
-| Variable | Default |
-| --- | --- |
-| `IMAGINE_MODEL_PROFILE` | `sfw` |
-| `IMAGINE_AUTODOWNLOAD_MODELS` | `true` |
-| `IMAGINE_LLAMA_GPU_LAYERS` | `999` |
-| `IMAGINE_LLM_KV_OFFLOAD` | `true` |
-| `IMAGINE_LLM_CONTEXT_SIZE` | `3072` |
-| `IMAGINE_LLM_THREADS` | `8` |
-| `IMAGINE_LLM_BATCH_SIZE` | `2048` |
-| `IMAGINE_LLM_UBATCH_SIZE` | `512` |
-| `LLAMA_TAG` | `b12359` |
-| `LLAMA_CUDA` | `13.5` |
-| `TORCH_INDEX` | `cu130` |
+```text
+IMAGINE_MODEL_PROFILE=sfw
+IMAGINE_AUTODOWNLOAD_MODELS=true
+IMAGINE_LLAMA_GPU_LAYERS=999
+IMAGINE_LLM_KV_OFFLOAD=true
+IMAGINE_LLM_CONTEXT_SIZE=3072
+IMAGINE_LLM_THREADS=8
+IMAGINE_LLM_BATCH_SIZE=2048
+IMAGINE_LLM_UBATCH_SIZE=512
+LLAMA_TAG=b12359
+LLAMA_CUDA=13.5
+TORCH_INDEX=cu130
+```
 
-Set per-Pod or Runpod Secret:
+Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
 
-| Variable | Use |
-| --- | --- |
-| `IMAGINE_RENDER_TOKEN` | Required; bearer token shared with Studio |
-| `CIVITAI_TOKEN` | Required for `IMAGINE_MODEL_PROFILE=nsfw` |
-| `HF_TOKEN` | Optional for gated Hugging Face repositories |
-| `IMAGINE_RENDER_TLS_CERT` | Optional PEM certificate path for direct-TCP TLS only |
-| `IMAGINE_RENDER_TLS_KEY` | Optional PEM private-key path for direct-TCP TLS only |
+## Help
 
-Secret values are not stored in the template. Set them per Pod or configure Runpod Secrets and reference them from Pod environment variables.
+* If the container rejects startup, verify that `IMAGINE_RENDER_TOKEN` exists and is at least 32 characters.
+* If NSFW profile downloads fail, verify that `CIVITAI_TOKEN` is set and valid.
+* If a gated Hugging Face download fails, configure `HF_TOKEN`.
+* If ComfyUI or llama.cpp is unreachable, confirm that HTTP ports `8080` and `8188` were exposed during Pod creation and that the same bearer token is saved in Studio.
+* Runpod's HTTP Proxy has a request idle-timeout and request-size limits. Use direct TCP with container TLS if that affects long-running traffic.
+* Configure ports on Pod creation rather than relying on stored template port entries if the Runpod template editor reports `port label is required`.
 
-The template exposes these defaults:
+The container writes engine and model state under `/workspace`, so a mounted network volume preserves downloads across Pod restarts and replacements.
 
-- `IMAGINE_RENDER_TOKEN={{ RUNPOD_SECRET_IMAGINE_RENDER_TOKEN }}`
-- `CIVITAI_TOKEN={{ RUNPOD_SECRET_CIVITAI_TOKEN }}`
-- `HF_TOKEN={{ RUNPOD_SECRET_HF_TOKEN }}`
+## Authors
 
-Create the corresponding Runpod secrets before starting a Pod. The account currently has none. The render token is required for startup; Civitai and Hugging Face tokens are required only for their respective gated downloads. Because the template references all three secret names, create them before deployment and use empty values for optional tokens when your selected profile does not need them.
+2929Dance
+
+[@2929Dance](https://github.com/2929Dance)
+
+## Version History
+
+* 0.1
+    * Initial A40 Runpod render template

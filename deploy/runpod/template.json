@@ -1,9 +1,10 @@
 {
-  "recommendedGpu": {
-    "id": "NVIDIA A40",
-    "memoryGb": 48,
-    "secureCloud": true,
-    "dataCenter": "CA-MTL-1"
+  "gpuCompatibility": {
+    "allowedCudaVersions": ["13.2"],
+    "incompatibleGpuTypeIds": [],
+    "minCudaVersion": null,
+    "minVramInGb": 24,
+    "recommendedGpuTypeIds": ["NVIDIA A40"]
   },
   "networkVolume": {
     "name": "imagine-studio-models",
@@ -25,6 +26,13 @@
     "category": "NVIDIA",
     "allowedCudaVersions": ["13.2"],
     "disk": 50,
+    "ports": ["8188/tcp", "8080/tcp"],
+    "mounts": {
+      "persistent": {
+        "size": 100,
+        "path": "/workspace"
+      }
+    },
     "env": {
       "IMAGINE_MODEL_PROFILE": "sfw",
       "IMAGINE_AUTODOWNLOAD_MODELS": "true",
@@ -41,7 +49,7 @@
       "CIVITAI_TOKEN": "{{ RUNPOD_SECRET_CIVITAI_TOKEN }}",
       "HF_TOKEN": "{{ RUNPOD_SECRET_HF_TOKEN }}"
     },
-    "public": false,
+    "public": true,
     "serverless": false,
     "startJupyter": false,
     "startSsh": true
