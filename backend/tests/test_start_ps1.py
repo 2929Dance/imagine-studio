@@ -18,7 +18,7 @@ class LauncherEntryTest(unittest.TestCase):
             for name in ("start.bat", "scripts/start.bat"):
                 shutil.copyfile(ROOT / name, root / name)
             (root / "powershell.cmd").write_text("@echo off\necho %*\nexit /b 7\n")
-            for action in ("-Stop", "-Restart", "-Cancel", "-NoBrowser"):
+            for action in ("-Start", "-Stop", "-Restart", "-Cancel", "-NoBrowser"):
                 with self.subTest(action=action):
                     result = subprocess.run(
                         ["cmd", "/d", "/c", str(root / "start.bat"), "-Mode", "render", action],

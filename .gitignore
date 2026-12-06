@@ -1,6 +1,8 @@
 # Large downloads and local state
 /engines/
 /development/
+/models/
+/data/
 /backend/models/
 /backend/data/
 /data/

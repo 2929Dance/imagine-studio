@@ -1,5 +1,6 @@
 @echo off
 for %%A in (%*) do (
+    if /I "%%~A"=="-Start" goto terminal
     if /I "%%~A"=="-Stop" goto terminal
     if /I "%%~A"=="-Restart" goto terminal
     if /I "%%~A"=="-Cancel" goto terminal

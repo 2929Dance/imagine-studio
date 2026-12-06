@@ -284,7 +284,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
   return (
     <section className="settings-files">
       <h3>{t('models')}</h3>
-      <p className="hint">{st?.downloads_enabled === false ? t('profileWebOnly') : t('modelHelp', { path: 'backend/models' })}</p>
+      <p className="hint">{st?.downloads_enabled === false ? t('profileWebOnly') : t('modelHelp', { path: 'models' })}</p>
       <div className="setup-profile">
         {(['sfw', 'nsfw'] as const).map((p) => (
           <button key={p} className={profile === p ? 'on' : ''} disabled={!st || st.running} onClick={() => void pick(p)}>{p.toUpperCase()}</button>
@@ -309,7 +309,7 @@ function ModelFiles({ onDone }: { onDone: () => void }) {
             {open === i.id && (
               <dl className="setup-detail">
                 <dt>{t('fileName')}</dt><dd><code>{i.id.split('/').pop()}</code></dd>
-                <dt>{t('folder')}</dt><dd><code>backend/models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
+                <dt>{t('folder')}</dt><dd><code>models/{i.id.includes('/') ? i.id.slice(0, i.id.lastIndexOf('/')) : ''}</code></dd>
                 <dt>{t('modelCredit')}</dt><dd><a href={i.url} target="_blank" rel="noreferrer">{i.url}</a></dd>
               </dl>
             )}

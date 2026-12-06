@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent / "backend"
+ROOT = BACKEND.parent
 
 
 def install_demo(source: Path, destination: Path) -> bool:
@@ -29,7 +30,7 @@ def install_demo(source: Path, destination: Path) -> bool:
 
 
 def main() -> None:
-    destination = Path(os.environ.get("IMAGINE_DATA_DIR", str(BACKEND / "data")))
+    destination = Path(os.environ.get("IMAGINE_DATA_DIR", str(ROOT / "data")))
     if not destination.is_absolute():
         destination = BACKEND / destination
     try:

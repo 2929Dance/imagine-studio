@@ -12,6 +12,7 @@ import threading
 import time
 import types
 import unittest
+from unittest import mock
 from unittest.mock import patch
 
 
@@ -277,6 +278,17 @@ class ControllerTest(unittest.TestCase):
         restored = launcher.Manager(self.root)
         self.assertEqual(restored.config["llm_gpu_layers"], 999)
         self.assertTrue(restored.config["llm_kv_offload"])
+
+    def test_daemon_spawn_detaches_and_adds_no_browser(self):
+        process = mock.Mock(pid=1234)
+        with patch.object(launcher.subprocess, "Popen", return_value=process) as popen, \
+             patch.object(Path, "open", mock.mock_open()):
+            pid = launcher.detach_launcher(["--daemon", "--mode", "render"])
+        self.assertEqual(pid, 1234)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[1], launcher.__file__)
+        self.assertNotIn("--daemon", command)
+        self.assertEqual(command[-1], "--no-browser")
 
     def test_reopening_uses_one_controller_and_applies_shortcut_selection(self):
         scripts = self.root / "scripts"

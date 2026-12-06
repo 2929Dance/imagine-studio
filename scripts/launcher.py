@@ -255,12 +255,33 @@ def valid_config(value: dict) -> dict:
             raise UserError("Use an IPv4 listen address, such as 127.0.0.1 or 0.0.0.0.") from None
     model = value["model"]
     if not isinstance(model, str) or not model.lower().endswith(".gguf") or "/" in model or "\\" in model:
-        raise UserError("Choose a GGUF filename from backend/models, not a path.")
+        raise UserError("Choose a GGUF filename from models/, not a path.")
     if isinstance(value["llm_gpu_layers"], bool) or not isinstance(value["llm_gpu_layers"], int) or not 0 <= value["llm_gpu_layers"] <= 999:
         raise UserError("LLM GPU layers must be a whole number from 0 to 999.")
     if not isinstance(value["llm_kv_offload"], bool):
         raise UserError("Choose where to keep the LLM KV cache.")
     return {key: value[key] for key in keys}
+
+
+def storage_dir(root: Path, name: str) -> Path:
+    current = root / name
+    legacy = root / "backend" / name
+    return current if current.exists() or not legacy.exists() else legacy
+
+
+def detach_launcher(argv: list[str]) -> int:
+    child_args = [arg for arg in argv if arg not in ("--daemon", "-Daemon")]
+    if "--no-browser" not in child_args:
+        child_args.append("--no-browser")
+    log_dir = ROOT / "engines" / "launcher"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    with (log_dir / "daemon.log").open("ab") as stream:
+        kwargs = {"stdin": subprocess.DEVNULL, "stdout": stream, "stderr": subprocess.STDOUT, "cwd": ROOT}
+        if os.name == "nt":
+            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        else:
+            kwargs["start_new_session"] = True
+        return subprocess.Popen([sys.executable, __file__, *child_args], **kwargs).pid
 
 
 class Manager:
@@ -323,7 +344,8 @@ class Manager:
         env["UV_LINK_MODE"] = "copy"
         env["PYTHONUTF8"] = "1"
         if name == "llama":
-            model = root / "backend" / "models" / config["model"]
+            models_dir = storage_dir(root, "models")
+            model = models_dir / config["model"]
             if not model.is_file():
                 raise UserError(f"LLM model not found: {model}. Download it first or choose another GGUF.")
             command = [str(root / "engines" / "llama.cpp" / ("llama-server.exe" if windows else "llama-server")),
@@ -748,6 +770,8 @@ def main():
     parser = argparse.ArgumentParser(description="Open Imagine Studio's service control panel. "
                                      "Choose services and network access in the browser; no command flags needed.")
     parser.add_argument("--no-browser", action="store_true", help="Print panel URLs without opening a browser.")
+    parser.add_argument("--daemon", "-Daemon", action="store_true",
+                        help="Detach the launcher and leave it running in the background.")
     parser.add_argument("--mode", "-Mode", choices=("all", "render", "web"),
                         help="Select a run mode, or scope a terminal action to that group.")
     parser.add_argument("--render-host", "-RenderHost", help="Initial rendering listen address (or choose it in the panel).")
@@ -771,6 +795,13 @@ def main():
                              f"{action.capitalize()} services directly; Stop/Restart wait for active work.")
     parser.add_argument("--target", choices=(*NAMES, "selected"), default="selected", help="One service, or the selected mode's group.")
     args = parser.parse_args()
+    if args.daemon and args.action:
+        raise UserError("--daemon cannot be combined with a terminal action.")
+    if args.daemon:
+        pid = detach_launcher(sys.argv[1:])
+        print(f"Imagine Studio launcher detached with PID {pid}. See {ROOT / 'engines' / 'launcher' / 'daemon.log'}.",
+              flush=True)
+        return
     if args.rendering_only:
         if args.mode is None:
             args.mode = "render"

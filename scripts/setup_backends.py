@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ENGINES = ROOT / "engines"
 COMFY_DIR = ENGINES / "ComfyUI"
 LLAMA_DIR = ENGINES / "llama.cpp"
-MODELS_DIR = ROOT / "backend" / "models"
+MODELS_DIR = ROOT / "models"
+if not MODELS_DIR.exists() and (ROOT / "backend" / "models").exists():
+    MODELS_DIR = ROOT / "backend" / "models"
 WORKFLOW_DIR = ROOT / "backend" / "comfy_workflows"
 CUSTOM_NODES = {
     "ComfyUI-KJNodes": "https://github.com/kijai/ComfyUI-KJNodes",

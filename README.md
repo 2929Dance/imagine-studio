@@ -9,14 +9,14 @@ A local, single-user image and video generation studio. Type a rough idea and an
 - **Rough prompt in, detailed prompt out.** A local LLM rewrites every image and video prompt using the system prompts in [`backend/llm_prompts`](backend/llm_prompts). Each image in a batch gets its own rewrite, so outcomes vary while staying predictable. Enhancement can be switched off, and "Variation" controls how far the rewrite may wander.
 - **Images** with Moss Image (quality) or H3 Still (fast), with up to two independently prompted variants.
 - **Videos** with MiniMax-H3: image-to-video (I2VA) or text-to-video (T2VA), up to 10 s. The first frame is wired in automatically, and the image-loading node is bypassed for text-only jobs.
-- **Reference characters.** Select or type `@name` for up to eight characters from `backend/models/refmods` in one H3 image, edit, or video.
+- **Reference characters.** Select or type `@name` for up to eight characters from `models/refmods` in one H3 image, edit, or video.
 - **Edit mode.** Describe a change to an existing image ("make it snow instead of rain") with H3 Still and keep going from the result.
 - **Live progress.** Jobs stream stage, progress and sampler previews over SSE; a header chip tracks the running job from any page.
 - **Single FIFO queue.** One task runs at a time. ComfyUI's dynamic unloading swaps Moss, H3 and the LLM in and out of VRAM.
 - **Post-processing.** RTX VSR upscale and RIFE frame interpolation on any video.
 - **Reuse recipes.** Every asset stores its full recipe (prompt, enhanced prompt, seed, size, LoRAs, refmods). *New variation* loads it with a new seed and, when enhancement is enabled, a fresh prompt; *Reuse prompt & seed* loads the saved enhanced prompt and seed. Both let you review settings before generating.
 - **Tags, ratings, reel.** Auto-tagging from a growing vocabulary, like/dislike ratings, filters, stacked or flat gallery, bulk select and delete, and a full-screen swipeable reel. Bulk deletion asks for an additional confirmation when liked items, including derived items, would be deleted. The reel shuffles matching videos without repeats until each has appeared, then starts another cycle.
-- **Gallery thumbnails.** Small previews are generated on first view and cached in `backend/data/gallery_thumbnails`; originals and video posters remain unchanged.
+- **Gallery thumbnails.** Small previews are generated on first view and cached in `data/gallery_thumbnails`; originals and video posters remain unchanged.
 - **Portable metadata.** Recipes are embedded in downloaded PNG and MP4 files, including [Civitai](https://civitai.com) resource hashes so uploads link the models automatically.
 - **Responsive UI** that works down to phone widths. On narrow or short screens, use **Show generation panel** to reveal the prompt controls. On phones, tap a reel video to show or hide its controls and thumbnails.
 - **Languages:** English, Spanish, French, Hindi, Indonesian, Japanese, Brazilian Portuguese, Russian, Simplified Chinese and Traditional Chinese (listed by locale code). Change the language in Settings; the choice is saved in this browser.
@@ -67,7 +67,7 @@ To add a language, create a catalog in `frontend/src/i18n` using `en.ts` as the 
                                                                              └─────────┘
 ```
 
-- **Backend** ([`backend/app`](backend/app)): FastAPI + SQLite (aiosqlite). A single worker pulls jobs off a FIFO queue, asks the LLM to enhance the prompt ([`enhance.py`](backend/app/enhance.py)), fills in the ComfyUI workflow ([`workflows.py`](backend/app/workflows.py)), submits it, and relays progress and previews from ComfyUI's WebSocket to the browser ([`comfy.py`](backend/app/comfy.py), [`events.py`](backend/app/events.py)). Results land in `backend/data` as files plus rows in `imagine.db`.
+- **Backend** ([`backend/app`](backend/app)): FastAPI + SQLite (aiosqlite). A single worker pulls jobs off a FIFO queue, asks the LLM to enhance the prompt ([`enhance.py`](backend/app/enhance.py)), fills in the ComfyUI workflow ([`workflows.py`](backend/app/workflows.py)), submits it, and relays progress and previews from ComfyUI's WebSocket to the browser ([`comfy.py`](backend/app/comfy.py), [`events.py`](backend/app/events.py)). Results land in `data` as files plus rows in `imagine.db`.
 - **ComfyUI** runs the workflows in [`backend/comfy_workflows`](backend/comfy_workflows) (API format for execution, UI format kept for editing). A small custom node in [`comfy_nodes/imagine_studio`](comfy_nodes/imagine_studio) evicts the text encoder between stages to save VRAM and adds the `beta57` scheduler.
 - **llama.cpp** serves the prompt-enhancer model (default `gemma-4-31B-it-UD-IQ2_M`, 3072-token context, 2800-token output cap). Input, chat formatting and output share the context limit, so long inputs leave less room for output.
 - **Frontend** ([`frontend/src`](frontend/src)): React 19, Vite, TypeScript, hash-based routes.
@@ -95,7 +95,7 @@ scripts/setup-backends.sh
 
 The script is idempotent. The PowerShell and shell entry points share their setup logic in [`scripts/setup_backends.py`](scripts/setup_backends.py). It clones ComfyUI and the required custom nodes (including Fizgig H3 Still for single-frame H3 images), installs a prebuilt llama.cpp and creates the virtual environments. On Linux it also installs frontend dependencies without rewriting the lockfile. It does not download models; use the Model files settings page or the terminal-only command below.
 
-Setup copies the bundled demo gallery (an image, its edit, and a video) from `backend/demo_data` into `backend/data` only when the data directory is absent or completely empty. Any existing entry, including a hidden file, prevents the copy. If `IMAGINE_DATA_DIR` is set, setup uses that directory instead (relative paths are relative to `backend`). Stop the app before running setup. If copying fails, inspect the data directory for a partial copy before retrying.
+Setup copies the bundled demo gallery (an image, its edit, and a video) from `backend/demo_data` into `data` only when the data directory is absent or completely empty. Any existing entry, including a hidden file, prevents the copy. If `IMAGINE_DATA_DIR` is set, setup uses that directory instead (relative paths are relative to `backend` for compatibility). Stop the app before running setup. If copying fails, inspect the data directory for a partial copy before retrying.
 
 Useful flags: `-Update` (pull latest), `-Verify` (check only), `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda`, `-TorchIndex`.
 
@@ -110,10 +110,10 @@ cd ..\frontend; npm install
 
 ## Models
 
-When any model listed in [`backend/models.json`](backend/models.json) is missing, the app opens the settings page (also at `#/settings`, or the ⚙ button in the header). Its **Model files** section downloads the files into `backend/models` with progress, resumes interrupted downloads and skips files you already have. Pick a content profile first:
+When any model listed in [`backend/models.json`](backend/models.json) is missing, the app opens the settings page (also at `#/settings`, or the ⚙ button in the header). Its **Model files** section downloads the files into `models` with progress, resumes interrupted downloads and skips files you already have. Pick a content profile first:
 
 - **sfw** (default): the stock Moss Image SFT model from Hugging Face.
-- **nsfw**: Moody Moss Mix V6. It comes from Civitai and needs an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download it yourself into the listed `backend/models` folder.
+- **nsfw**: Moody Moss Mix V6. It comes from Civitai and needs an API token. Paste it on the page (it is kept in memory only) or set `CIVITAI_TOKEN`, or download it yourself into the listed `models` folder.
 
 On a rendering machine, download the selected profile without starting the frontend:
 
@@ -127,7 +127,7 @@ scripts\download-models.bat nsfw
 
 Omit `nsfw`/`sfw` to reuse the saved profile. Interrupted files resume on the next run. The command prompts for a Civitai token when needed, or uses `CIVITAI_TOKEN` from the environment.
 
-The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model). The NSFW profile also installs the PornMaster fast-motion LoRA, which exposes a per-video motion slider in advanced options. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `backend/models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
+The backend adapts to what is installed: it uses Moody Moss Mix when present (else the stock model). The NSFW profile also installs the PornMaster fast-motion LoRA, which exposes a per-video motion slider in advanced options. Both profiles include the [Mio and Runa RefMods and thumbnails](https://huggingface.co/tomedonaku29/Minimax-H3-RefMods-2929Dance). To add your own, put `<name>.safetensors` in `models/refmods`; a matching `<name>.png` is optional and used only as an icon. Set `HF_TOKEN` for gated Hugging Face repos.
 
 H3 uses each refmod's embedded hint as context when enhancing a character-image or video prompt and prepends it at render time, associating hints with `<Subject 1>`, `<Subject 2>`, and so on in selection order. To disable both, start the backend with `IMAGINE_H3_REFMOD_HINTS=false`. The saved prompt does not include the render-time hint, so *Reuse prompt & seed* uses the current refmod hint if it has since changed.
 
@@ -148,12 +148,12 @@ The `start.bat` and `./start.sh` entry points check the components required by t
 
 1. Choose **Everything**, **Rendering only**, or **Web only**.
 2. Choose **This computer only** or **Other computers on my network**, separately for rendering services and the website. A specific IPv4 interface is also available.
-3. Choose the prompt-enhancement GGUF model from `backend/models`. **LLM GPU layers** controls model-weight VRAM (`0` uses CPU only, `999` uses all available layers); turn off **Keep LLM KV cache on GPU** to move the context cache into system RAM, then **Save settings**.
+3. Choose the prompt-enhancement GGUF model from `models`. **LLM GPU layers** controls model-weight VRAM (`0` uses CPU only, `999` uses all available layers); turn off **Keep LLM KV cache on GPU** to move the context cache into system RAM, then **Save settings**.
 4. Click **Start selected group**. Service cards show Starting / Loading / Ready, with individual **Start**, **Stop**, **Restart** and **Logs** controls. **Open Studio** opens the website.
 
 Settings are remembered on this computer in `engines/launcher/settings.json`. Saving does not interrupt services; cards say **Settings changed** until restarted. Service logs are in `engines/logs`; controller diagnostics are in `engines/launcher/controller.log`. Missing models/dependencies and occupied ports are reported in the panel, not silently skipped.
 
-Closing the browser tab or the controller leaves services running. Open the launcher again to reconnect; only one controller runs per checkout, and process ownership survives a controller restart. It tracks process creation identities, not just PIDs or port numbers. It never stops a process it did not start. Stop/Restart wait for the Studio API's queued/running jobs, ComfyUI's queue and llama.cpp's active slots where applicable; **Cancel pending action** cancels the wait. If a running service cannot be queried, it is not assumed idle: the action waits and explains why. A partial failed/canceled action leaves services already started or stopped as they are.
+Closing the browser tab or the controller leaves services running. Open the launcher again to reconnect; only one controller runs per checkout, and process ownership survives a controller restart. To detach immediately, use `./start.sh --daemon` or `start.bat -Daemon`; output goes to `engines/launcher/daemon.log`. Without the flag, `start.sh` stays attached in the terminal. The launcher tracks process creation identities, not just PIDs or port numbers. It never stops a process it did not start. Stop/Restart wait for the Studio API's queued/running jobs, ComfyUI's queue and llama.cpp's active slots where applicable; **Cancel pending action** cancels the wait. If a running service cannot be queried, it is not assumed idle: the action waits and explains why. A partial failed/canceled action leaves services already started or stopped as they are.
 
 Services can also be managed directly from a terminal, without opening a browser:
 
@@ -188,9 +188,9 @@ On the rendering computer, install rendering dependencies, open the launcher, ch
 
 On the web computer, run `scripts/setup-backends.sh --web-only` (Linux) or `scripts\setup-backends.ps1 -WebOnly` (Windows). Open the launcher, choose **Web only**, save and start. In Studio, open **Settings > Rendering servers** and enter full URLs such as `http://192.168.1.50:8188` and `http://192.168.1.50:8080`, using the rendering computer's actual IP, not `0.0.0.0`.
 
-Web-only mode sets `IMAGINE_WEB_ONLY=true`: model downloads and their Settings panel are disabled, and missing model downloads do not trigger the setup redirect. Install models on the rendering computer. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`). Output media transfers over ComfyUI's API. The web/API computer stores media, job history and metadata in `backend/data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its own output files.
+Web-only mode sets `IMAGINE_WEB_ONLY=true`: model downloads and their Settings panel are disabled, and missing model downloads do not trigger the setup redirect. Install models on the rendering computer. The web backend still checks local model filenames and reads RefMod metadata: provide a matching models folder (or shared mount via `IMAGINE_MODELS_DIR`). Output media transfers over ComfyUI's API. The web/API computer stores media, job history and metadata in `data` (override with `IMAGINE_DATA_DIR`); ComfyUI also retains its own output files.
 
-Rendering URLs saved in Studio Settings apply without restarting the API, while generation/prompt preparation are idle. They persist in `backend/data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and override `IMAGINE_COMFY_URL` / `IMAGINE_LLM_URL`. Remove that file while the API is stopped to return to environment defaults. These URLs select connection destinations; the launcher manages processes on the computer where it runs. To manage that computer remotely, open one of its control panel network links.
+Rendering URLs saved in Studio Settings apply without restarting the API, while generation/prompt preparation are idle. They persist in `data/render-servers.json` (under `IMAGINE_DATA_DIR` if overridden) and override `IMAGINE_COMFY_URL` / `IMAGINE_LLM_URL`. Remove that file while the API is stopped to return to environment defaults. These URLs select connection destinations; the launcher manages processes on the computer where it runs. To manage that computer remotely, open one of its control panel network links.
 
 To browse Studio from another device, allow network access for the **Studio website**, save, restart the frontend and open `http://<web-computer-IP>:5173`. This is independent of rendering access. An existing `.listen` file supplies the initial website-access default only until launcher settings are saved.
 
@@ -207,7 +207,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | --- | --- | --- |
 | `IMAGINE_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI address |
 | `IMAGINE_LLM_URL` | `http://127.0.0.1:8080` | llama.cpp address |
-| `IMAGINE_DATA_DIR` | `backend/data` | Database and generated media |
+| `IMAGINE_DATA_DIR` | `data` | Database and generated media |
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `20` | Maximum shown by the video-length slider; longer values can be entered directly |
 | `IMAGINE_IMAGE_MODEL` | `moss` | Text-to-image default: `moss` or `h3still` |
@@ -221,7 +221,7 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 
 - **Prompt style.** Edit [`image-system.txt`](backend/llm_prompts/image-system.txt), [`h3-system.txt`](backend/llm_prompts/h3-system.txt) and [`tag-system.txt`](backend/llm_prompts/tag-system.txt). The IQ2 quant struggles with long contexts, so keep them compact.
 - **Workflows.** Replace the JSON in `backend/comfy_workflows` with your own exports; the backend patches inputs by node ID (the constants at the top of [`workflows.py`](backend/app/workflows.py)), so update those if your node IDs differ.
-- **Characters.** Drop a refmod and its icon into `backend/models/refmods`; it shows up in the `@` picker.
+- **Characters.** Drop a refmod and its icon into `models/refmods`; it shows up in the `@` picker.
 
 ## API
 
@@ -276,8 +276,7 @@ cd backend;  uv run python tools/smoke.py          # needs ComfyUI and llama.cpp
 cd backend;  uv run python tools/demo.py           # generates the demo gallery used for screenshots
 ```
 
-`backend/data`, `backend/models` and `engines` are git-ignored.
-If updating a checkout that previously tracked `backend/data`, back up that directory before pulling: Git may remove tracked files during the update. Restore the backup afterward to keep your gallery and jobs.
+`data`, `models` and `engines` are git-ignored. Legacy `backend/data` and `backend/models` paths remain supported for existing installs.
 
 ## License
 

@@ -13,7 +13,9 @@ param(
     [string]$Model,
     [switch]$ListenAll,
     [switch]$NoBrowser,
+    [switch]$Daemon,
     [switch]$RenderingOnly,
+    [switch]$Start,
     [switch]$Stop,
     [switch]$Restart,
     [switch]$Cancel,
@@ -26,7 +28,7 @@ try {
     }
     $launcher = Join-Path $PSScriptRoot 'launcher.py'
     $options = @('run', '--no-project', '--offline', 'python', $launcher)
-    $directAction = $Stop -or $Restart -or $Cancel
+    $directAction = $Start -or $Stop -or $Restart -or $Cancel
     if (-not $directAction) {
         $check = @('run', '--no-project', '--offline', 'python', (Join-Path $PSScriptRoot 'setup_check.py'))
         if ($RenderingOnly) { $check += '--rendering-only' }
@@ -56,6 +58,8 @@ try {
     if ($Model) { $options += @('--model', $Model) }
     if ($ListenAll) { $options += '--listen-all' }
     if ($NoBrowser) { $options += '--no-browser' }
+    if ($Daemon) { $options += '--daemon' }
+    if ($Start) { $options += '--start' }
     if ($Stop) { $options += '--stop' }
     if ($Restart) { $options += '--restart' }
     if ($Cancel) { $options += '--cancel' }

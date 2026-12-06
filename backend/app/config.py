@@ -8,6 +8,13 @@ from pydantic import BaseModel, HttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).parent.parent
+ROOT_DIR = BACKEND_DIR.parent
+
+
+def default_storage_dir(name: str) -> Path:
+    root_path = ROOT_DIR / name
+    legacy_path = BACKEND_DIR / name
+    return root_path if root_path.exists() or not legacy_path.exists() else legacy_path
 
 
 class RenderServers(BaseModel):
@@ -31,9 +38,9 @@ class Settings(BaseSettings):
     comfy_url: str = "http://127.0.0.1:8188"
     llm_url: str = "http://127.0.0.1:8080"
     web_only: bool = False  # model downloads belong on the rendering machine
-    data_dir: Path = BACKEND_DIR / "data"
+    data_dir: Path = default_storage_dir("data")
     workflows_dir: Path = BACKEND_DIR / "comfy_workflows"
-    models_dir: Path = BACKEND_DIR / "models"
+    models_dir: Path = default_storage_dir("models")
     models_manifest: Path = BACKEND_DIR / "models.json"  # what the settings page downloads
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
