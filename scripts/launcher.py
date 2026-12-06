@@ -269,6 +269,8 @@ def valid_config(value: dict) -> dict:
 
 
 def storage_dir(root: Path, name: str) -> Path:
+    if configured := os.environ.get(f"IMAGINE_{name.upper()}_DIR"):
+        return Path(configured)
     return root / name
 
 
