@@ -20,7 +20,6 @@ class RenderServers(BaseModel):
     comfy_url: str
     llm_url: str
     render_token: str = ""
-    forward_logs: bool = False
 
     @field_validator("render_token")
     @classmethod
@@ -48,7 +47,6 @@ class Settings(BaseSettings):
     comfy_url: str = "http://127.0.0.1:8188"
     llm_url: str = "http://127.0.0.1:8080"
     render_token: str = ""
-    forward_logs: bool = False
     web_only: bool = False  # model downloads belong on the rendering machine
     data_dir: Path = default_storage_dir("data")
     workflows_dir: Path = Path(os.environ.get("IMAGINE_WORKFLOWS_DIR", str(BACKEND_DIR / "comfy_workflows")))

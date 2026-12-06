@@ -14,7 +14,6 @@ Environment variables are the recommended deployment interface for containers an
 | `IMAGINE_RENDER_TOKEN` | unset | Bearer token protecting Runpod llama.cpp and ComfyUI proxy ports. Required on the Runpod render container; use at least 32 characters. |
 | `IMAGINE_RENDER_TLS_CERT` | unset | Optional PEM certificate file for HTTPS when exposing Runpod ports directly over TCP. Do not set it when using Runpod's TLS-terminating HTTP Proxy. |
 | `IMAGINE_RENDER_TLS_KEY` | unset | Optional PEM private-key file for direct TCP TLS; set together with `IMAGINE_RENDER_TLS_CERT`. |
-| `IMAGINE_FORWARD_LOGS` | `false` | Forward web-backend warning/error records to the Runpod Pod log receiver. |
 
 For Runpod, use volume-backed absolute paths:
 

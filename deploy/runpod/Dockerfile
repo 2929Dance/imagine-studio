@@ -26,7 +26,7 @@ RUN mkdir -p /workspace/engines /workspace/models /workspace/data
 RUN cd /app/backend && uv sync
 
 RUN IMAGINE_ENGINES_DIR=/opt/imagine-engines \
-    IMAGINE_MODELS_DIR=/workspace/models \
+    IMAGINE_MODELS_DIR=/runpod-volume/models \
     python /app/scripts/setup_backends.py \
       --skip-app --skip-demo --skip-gpu-check \
       --skip-python-deps \

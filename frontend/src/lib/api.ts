@@ -97,7 +97,7 @@ export interface SetupStatus { profile: SetupProfile; running: boolean; ready: b
 export interface DeleteResult { count: number; liked_ids: string[] }
 export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
-export interface RenderServers { comfy_url: string; llm_url: string; render_token: string; forward_logs: boolean }
+export interface RenderServers { comfy_url: string; llm_url: string; render_token: string }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)

@@ -4,7 +4,7 @@ import type { Message } from './types'
 export const de = {
   language: 'Sprache',
   servers: 'Render-Server', comfyUrl: 'ComfyUI-URL', llmUrl: 'llama.cpp-URL',
-  renderToken: 'Render-Bearer-Token', renderTokenPlaceholder: 'Optionaler Bearer-Token für geschützte Render-Server', generateToken: 'Generieren', show: 'Anzeigen', hide: 'Verbergen', forwardLogs: 'Backend-Warnungen an Runpod-Logs weiterleiten',
+  renderToken: 'Render-Bearer-Token', renderTokenPlaceholder: 'Optionaler Bearer-Token für geschützte Render-Server', generateToken: 'Generieren', show: 'Anzeigen', hide: 'Verbergen',
   serversHelp: 'Gib vollständige URLs für die Render-Server einschließlich Ports ein (normalerweise 8188 und 8080). Wenn ein Reverse-Proxy sie schützt, verwende auf dem Render-Host und hier denselben Bearer-Token. Speichere die Einstellungen nur im Leerlauf.',
   serversSaved: 'Gespeichert und angewendet. Kein Neustart erforderlich. Diese URLs überschreiben die Umgebungsstandards dieses Web-Backends.',
   partial: 'Einige Modellinformationen und Serverfehlermeldungen können auf Englisch erscheinen.',
