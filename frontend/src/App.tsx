@@ -247,13 +247,15 @@ export default function App() {
             const top = e.currentTarget.scrollTop
             if (onGallery) { galleryScroll.current = top; setShowTop(top > 400) }
           }}>
-            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onDeleted={pruneOlder} onReelQuery={setReelQuery} />
             {showTop && (
               <div className="to-top">
                 <button type="button" title={t('backToTop')} aria-label={t('backToTop')}
-                  onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0 }) }}><ArrowUp aria-hidden="true" /></button>
+                  onClick={() => { galleryScroll.current = 0; mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                  <ArrowUp aria-hidden="true" /> {t('backToTop')}
+                </button>
               </div>
             )}
+            <Gallery items={shown} jobs={jobs} pct={pct} onOpenJob={goToJob} tagRequest={tagRequest} tagChange={tagChange} onOpen={(a) => open(a.id)} hasMore={hasMore} loading={loadingMore} onMore={loadMore} onChanged={refreshGallery} onDeleted={pruneOlder} onReelQuery={setReelQuery} />
           </main>
           <PromptPanel open={promptOpen} onToggle={() => setPromptOpen((v) => !v)}>
             <PromptBar req={req} setReq={setReq} caps={caps} source={null} kinds={['image', 'video']}
