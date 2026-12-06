@@ -5,7 +5,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     UV_CACHE_DIR=/tmp/uv-cache \
     IMAGINE_MODE=render \
     IMAGINE_ENGINES_DIR=/workspace/engines \
-    IMAGINE_MODELS_DIR=/workspace/models \
     IMAGINE_DATA_DIR=/workspace/data \
     IMAGINE_WORKFLOWS_DIR=/app/backend/comfy_workflows \
     IMAGINE_LLAMA_PORT=8080 \
@@ -26,7 +25,7 @@ RUN mkdir -p /workspace/engines /workspace/models /workspace/data
 RUN cd /app/backend && uv sync
 
 RUN IMAGINE_ENGINES_DIR=/opt/imagine-engines \
-    IMAGINE_MODELS_DIR=/workspace/models \
+    IMAGINE_MODELS_DIR=/runpod-volume/models \
     python /app/scripts/setup_backends.py \
       --skip-app --skip-demo --skip-gpu-check \
       --skip-python-deps \

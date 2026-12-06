@@ -6,11 +6,10 @@
     "minVramInGb": 24,
     "recommendedGpuTypeIds": ["NVIDIA A40"]
   },
-  "networkVolume": {
+  "globalVolume": {
     "name": "imagine-studio-models",
-    "sizeGb": 100,
-    "type": "HIGH_PERFORMANCE",
-    "mountPath": "/workspace"
+    "mountPath": "/runpod-volume",
+    "modelsPath": "/runpod-volume/models"
   },
   "podHttpPorts": [8080, 8188],
   "podSecretEnv": [
@@ -27,13 +26,8 @@
     "allowedCudaVersions": ["13.2"],
     "disk": 50,
     "ports": ["8188/http", "8080/http"],
-    "mounts": {
-      "persistent": {
-        "size": 100,
-        "path": "/workspace"
-      }
-    },
     "env": {
+      "IMAGINE_MODELS_DIR": "/runpod-volume/models",
       "IMAGINE_MODEL_PROFILE": "sfw",
       "IMAGINE_AUTODOWNLOAD_MODELS": "true",
       "IMAGINE_H3_EVICT_TEXT_ENCODER": "true",

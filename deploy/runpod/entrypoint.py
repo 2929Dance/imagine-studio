@@ -13,6 +13,18 @@ ROOT = Path("/app")
 BAKED_ENGINES = Path("/opt/imagine-engines")
 
 
+def configure_storage_paths() -> None:
+    configured_models = os.environ.get("IMAGINE_MODELS_DIR")
+    global_root = Path("/runpod-volume")
+    if configured_models:
+        return
+    if global_root.is_dir():
+        os.environ["IMAGINE_MODELS_DIR"] = str(global_root / "models")
+    else:
+        print("WARNING: /runpod-volume is not mounted; using /workspace/models for this Pod.", flush=True)
+        os.environ["IMAGINE_MODELS_DIR"] = "/workspace/models"
+
+
 def seed_engines() -> None:
     target = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/workspace/engines"))
     if not BAKED_ENGINES.is_dir():
@@ -50,6 +62,7 @@ def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
 
 def main() -> int:
     os.environ["UV_LINK_MODE"] = "copy"
+    configure_storage_paths()
     seed_engines()
     token = os.environ.get("IMAGINE_RENDER_TOKEN", "").strip()
     if not token:

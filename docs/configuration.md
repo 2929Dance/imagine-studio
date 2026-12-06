@@ -19,7 +19,7 @@ For Runpod, use volume-backed absolute paths:
 
 ```text
 IMAGINE_ENGINES_DIR=/workspace/engines
-IMAGINE_MODELS_DIR=/workspace/models
+IMAGINE_MODELS_DIR=/runpod-volume/models
 IMAGINE_DATA_DIR=/workspace/data
 IMAGINE_WORKFLOWS_DIR=/app/backend/comfy_workflows
 ```

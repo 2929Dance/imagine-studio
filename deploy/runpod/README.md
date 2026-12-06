@@ -5,7 +5,7 @@
 This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.
 
 1. Build and push the image.
-2. Start a Runpod Pod with this image and mount `/workspace` to persistent storage.
+2. Start a Runpod Pod with this image and mount a global volume at `/runpod-volume`.
 3. Expose HTTP ports `8080` and `8188`.
 4. Generate a 64-character token in **Studio Settings > Rendering servers**.
 5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
@@ -22,7 +22,7 @@ ghcr.io/2929dance/imagine-studio-runpod:<tag>
 
 Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. Published packages are public or private according to the repository package visibility settings.
 
-Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach a co-located 100 GB network volume named `imagine-studio-models` at `/workspace` when creating the Pod. See [Runpod A40 template](../../docs/runpod-template.md).
+Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach a global volume at `/runpod-volume` when creating the Pod. Model weights are stored at `/runpod-volume/models`; engines stay on the Pod container disk. See [Runpod A40 template](../../docs/runpod-template.md).
 
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
 
