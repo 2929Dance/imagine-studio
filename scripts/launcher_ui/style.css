@@ -16,6 +16,10 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 label { display: grid; gap: 8px; font-size: 14px; }
 select, input { width: 100%; min-width: 0; font: inherit; color: inherit; padding: 11px 12px; border: 1px solid #414a60; border-radius: 8px; background: #10141d; }
 label + label { margin-top: 12px; }
+.checkbox-field { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; column-gap: 10px; row-gap: 0; padding-top: 2px; }
+.checkbox-field input { width: 18px; height: 18px; margin: 1px 0 0; padding: 0; accent-color: #adb9ff; }
+.checkbox-field .hint { display: block; margin-top: 5px; }
+.columns .checkbox-field { margin-top: 0; }
 button, .button { display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid transparent; border-radius: 8px; padding: 10px 15px; color: #10172a; background: #adb9ff; cursor: pointer; white-space: nowrap; }
 .secondary { background: #242b3c; color: #e2e8ff; border-color: #414b65; }
 button:hover, .button:hover { filter: brightness(1.12); }

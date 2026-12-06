@@ -63,9 +63,9 @@
               <input id="llm-gpu-layers" type="number" min="0" max="999" step="1" required>
               <span class="hint">999 = all layers; 0 = CPU-only model weights.</span>
             </label>
-            <label><input id="llm-kv-offload" type="checkbox"> Keep LLM KV cache on GPU
+            <label class="checkbox-field"><input id="llm-kv-offload" type="checkbox"> <span>Keep LLM KV cache on GPU
               <span class="hint">Turn off to keep the cache in system RAM and save VRAM.</span>
-            </label>
+            </span></label>
           </div>
           <p class="hint">GGUF files are in backend/models. GPU-layer/KV changes apply when llama.cpp restarts. Rendering-only mode does not need Node.js or the Studio API.</p>
           <div class="actions"><button id="save" type="submit">Save settings</button><span id="save-result" class="hint" role="status"></span></div>
