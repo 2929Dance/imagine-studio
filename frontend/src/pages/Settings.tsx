@@ -97,11 +97,6 @@ function ServerSettings() {
               placeholder="http://192.168.1.50:8080"
               onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
           </label>
-          <label className="checkbox">
-            <input type="checkbox" checked={servers.forward_logs} disabled={busy}
-              onChange={(e) => { setServers({ ...servers, forward_logs: e.target.checked }); setSaved(false) }} />
-            {t('forwardLogs')}
-          </label>
           <label>{t('renderToken')}
             <div style={{ display: 'flex', gap: 8 }}>
               <input type={showToken ? 'text' : 'password'} value={servers.render_token} disabled={busy}

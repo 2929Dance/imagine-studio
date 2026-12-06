@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const ja = {
   servers: '生成サーバー', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  renderToken: 'レンダリングBearerトークン', renderTokenPlaceholder: '保護されたレンダリングサーバー用の任意のBearerトークン', generateToken: '生成', show: '表示', hide: '非表示', forwardLogs: 'バックエンド警告をRunpodログへ転送',
+  renderToken: 'レンダリングBearerトークン', renderTokenPlaceholder: '保護されたレンダリングサーバー用の任意のBearerトークン', generateToken: '生成', show: '表示', hide: '非表示',
   serversHelp: 'レンダリングサーバーの完全なURLとポート（通常は8188と8080）を入力してください。リバースプロキシで保護されている場合、ホスト側とここで同じBearerトークンを設定します。生成停止中に保存してください。',
   serversSaved: '保存して適用しました。再起動は不要です。このWebバックエンドでは環境変数の既定値より優先されます。',
   language: '言語',

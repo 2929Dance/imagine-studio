@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const id = {
   servers: 'Server generasi', comfyUrl: 'URL ComfyUI', llmUrl: 'URL llama.cpp',
-  renderToken: 'Token bearer rendering', renderTokenPlaceholder: 'Token bearer opsional untuk server rendering terlindungi', generateToken: 'Buat', show: 'Tampilkan', hide: 'Sembunyikan', forwardLogs: 'Teruskan peringatan backend ke log Runpod',
+  renderToken: 'Token bearer rendering', renderTokenPlaceholder: 'Token bearer opsional untuk server rendering terlindungi', generateToken: 'Buat', show: 'Tampilkan', hide: 'Sembunyikan',
   serversHelp: 'Masukkan URL lengkap server rendering beserta portnya (biasanya 8188 dan 8080). Jika dilindungi reverse proxy, gunakan token bearer yang sama di host dan di sini. Simpan saat tidak ada generasi aktif.',
   serversSaved: 'Disimpan dan diterapkan tanpa memulai ulang. URL ini menggantikan nilai lingkungan pada backend web ini.',
   language: 'Bahasa', partial: 'Sebagian informasi model dan pesan kesalahan server mungkin ditampilkan dalam bahasa Inggris.',

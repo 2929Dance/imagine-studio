@@ -6,36 +6,9 @@ import os
 import signal
 import subprocess
 import sys
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path("/app")
-
-
-class BackendLogHandler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        if self.path != "/_imagine/backend-log":
-            self.send_error(404)
-            return
-        length = int(self.headers.get("content-length", "0") or 0)
-        if length <= 0 or length > 64_000:
-            self.send_error(413)
-            return
-        text = self.rfile.read(length).decode("utf8", errors="replace").rstrip()
-        if text:
-            print(f"[web-backend] {text}", flush=True)
-        self.send_response(204)
-        self.end_headers()
-
-    def log_message(self, format, *args):
-        pass
-
-
-def start_log_receiver() -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer(("127.0.0.1", 19090), BackendLogHandler)
-    threading.Thread(target=server.serve_forever, name="backend-log-receiver", daemon=True).start()
-    return server
 
 
 def configure_storage_paths() -> None:
@@ -132,7 +105,6 @@ def main() -> int:
         command.append("--no-llm-kv-offload")
 
     proxy = subprocess.Popen(["nginx", "-c", str(nginx_conf), "-g", "daemon off;"], cwd=ROOT)
-    log_receiver = start_log_receiver()
     process = subprocess.Popen([str(arg) for arg in command], cwd=ROOT)
 
     def stop(signum, frame):
@@ -142,8 +114,6 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     code = process.wait()
-    log_receiver.shutdown()
-    log_receiver.server_close()
     proxy.terminate()
     try:
         proxy.wait(timeout=10)
