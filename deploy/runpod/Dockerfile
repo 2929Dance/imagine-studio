@@ -13,7 +13,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     IMAGINE_AUTODOWNLOAD_MODELS=true
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 pciutils nginx \
+    git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 libgomp1 pciutils nginx \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir uv
 
