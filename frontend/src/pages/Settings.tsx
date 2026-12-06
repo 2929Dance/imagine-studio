@@ -26,6 +26,11 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
         </select>
       </label>
       <p className="hint">{t('partial')}</p>
+      <section className="settings-notice" aria-label={t('legalNoticeTitle')}>
+        <h3>{t('legalNoticeTitle')}</h3>
+        <p>{t('legalNotice')}</p>
+        <p>{t('warrantyNotice')}</p>
+      </section>
       <div className="seg settings-tabs" role="tablist" aria-label={t('settingsSections')}>
         {tabs.map((item, index) => (
           <button key={item.id} ref={(el) => { tabRefs.current[index] = el }} type="button" role="tab"
