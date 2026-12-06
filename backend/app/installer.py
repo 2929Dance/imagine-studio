@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import argparse
+import errno
 import json
 import logging
 import os
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -183,7 +185,7 @@ class Installer:
                 if total.isdigit() and int(total) != have:
                     part.unlink(missing_ok=True)  # stale or corrupt: start over on the next run
                     raise RuntimeError("the partial download did not match the file; run it again")
-                part.replace(dest)
+                self._publish(part, dest)
                 return
             r.raise_for_status()
             resumed = r.status_code == 206
@@ -197,7 +199,20 @@ class Installer:
                     st["bytes"] += len(chunk)
         if st.get("total") and st["bytes"] < st["total"]:
             raise RuntimeError("download was cut short; run it again to resume")
-        part.replace(dest)
+        self._publish(part, dest)
+
+    @staticmethod
+    def _publish(part: Path, dest: Path) -> None:
+        try:
+            part.replace(dest)
+        except PermissionError:
+            shutil.copyfile(part, dest)
+            part.unlink()
+        except OSError as exc:
+            if exc.errno not in (errno.EPERM, errno.EXDEV, errno.EOPNOTSUPP):
+                raise
+            shutil.copyfile(part, dest)
+            part.unlink()
 
 
 async def download_profile(profile: Profile) -> int:

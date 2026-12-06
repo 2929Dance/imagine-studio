@@ -139,6 +139,19 @@ async def test_finished_part_is_kept_but_an_oversized_one_restarts(tmp_path, mon
     assert dest.read_bytes() == FILES["/org/repo/resolve/main/a.bin"]
 
 
+def test_publish_falls_back_to_copy_on_restricted_volume(tmp_path, monkeypatch):
+    part = tmp_path / "model.part"
+    dest = tmp_path / "model.gguf"
+    part.write_bytes(b"model")
+
+    def deny_metadata(path, target):
+        raise PermissionError()
+
+    monkeypatch.setattr(Path, "replace", deny_metadata)
+    Installer._publish(part, dest)
+    assert dest.read_bytes() == b"model" and not part.exists()
+
+
 async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
     monkeypatch.delenv("CIVITAI_TOKEN", raising=False)
     seen = []

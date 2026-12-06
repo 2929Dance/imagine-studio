@@ -7,7 +7,7 @@ Local computer
   frontend + FastAPI + SQLite + data/media
 
 Runpod GPU pod
-  ComfyUI + llama.cpp + network volume with models
+  ComfyUI + llama.cpp + global volume with model weights
 ```
 
 The web/backend computer stays local and owns the gallery. The GPU pod is disposable after the queue drains.
@@ -51,22 +51,27 @@ The container:
 
 1. runs the shared setup engine;
 2. downloads/updates ComfyUI and llama.cpp;
-3. uses `/workspace/models` for weights;
+3. uses `/runpod-volume/models` for weights and `/workspace/engines` for mutable engines;
 4. starts llama.cpp and ComfyUI on loopback-only internal ports;
 5. exposes bearer-protected proxies on 8080 and 8188;
 6. stays alive as the container/launcher supervisor.
 
-## Persistent volume
+## Storage
 
-Mount a persistent volume at `/workspace`. It should contain:
+Mount a global volume at `/runpod-volume`. It should contain:
 
 ```text
-/workspace/models/
+/runpod-volume/models/
+```
+
+The Pod container disk owns mutable runtime state:
+
+```text
 /workspace/engines/
 /workspace/data/
 ```
 
-Store model weights and engines on the volume. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
+Store model weights on the global volume. Engines and Python packages stay on the Pod disk so package extraction and compilation use a normal writable filesystem. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
 
 ## Network
 
