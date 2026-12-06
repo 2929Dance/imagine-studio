@@ -93,6 +93,16 @@ See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume an
 - [Development](docs/development.md)
 - [License and notices](docs/license.md)
 
+## Responsible use
+
+Imagine Studio can generate and edit NSFW images and video. You are responsible for how you use it and must comply with the laws, consent, privacy, age, copyright, trademark and platform rules that apply where you live and where you use or publish generated content.
+
+Do not use this tool to depict real persons in NSFW or otherwise harmful situations, including through prompts, RefMods, source images or edited media. Do not generate sexual content involving minors, non-consensual or exploitative content, or content that impersonates or harms another person. Use only fictional characters or material you are authorized to use.
+
+## Disclaimer
+
+THE SOFTWARE AND ANY GENERATED OUTPUT ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. The project authors are not responsible for generated content, third-party models or services, legal compliance, loss of data, or damages resulting from use of the software.
+
 ## License
 
 The application code is MIT licensed. See [License and notices](docs/license.md) for third-party software and model license guidance.
