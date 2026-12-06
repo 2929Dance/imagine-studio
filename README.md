@@ -208,6 +208,10 @@ The backend reads environment variables prefixed with `IMAGINE_` (see [`config.p
 | `IMAGINE_COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI address |
 | `IMAGINE_LLM_URL` | `http://127.0.0.1:8080` | llama.cpp address |
 | `IMAGINE_DATA_DIR` | `data` | Database and generated media |
+| `IMAGINE_MODELS_DIR` | `models` | Model, LoRA and RefMod files |
+| `IMAGINE_ENGINES_DIR` | `engines` | ComfyUI/llama.cpp engine installs |
+| `IMAGINE_WORKFLOWS_DIR` | `backend/comfy_workflows` | ComfyUI workflow JSON files |
+| `IMAGINE_MODELS_MANIFEST` | `backend/models.json` | Setup download manifest |
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Upper limit for video size |
 | `IMAGINE_VIDEO_MAX_DURATION` | `20` | Maximum shown by the video-length slider; longer values can be entered directly |
 | `IMAGINE_IMAGE_MODEL` | `moss` | Text-to-image default: `moss` or `h3still` |

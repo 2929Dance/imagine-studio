@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -39,9 +40,10 @@ class Settings(BaseSettings):
     llm_url: str = "http://127.0.0.1:8080"
     web_only: bool = False  # model downloads belong on the rendering machine
     data_dir: Path = default_storage_dir("data")
-    workflows_dir: Path = BACKEND_DIR / "comfy_workflows"
+    workflows_dir: Path = Path(os.environ.get("IMAGINE_WORKFLOWS_DIR", str(BACKEND_DIR / "comfy_workflows")))
     models_dir: Path = default_storage_dir("models")
-    models_manifest: Path = BACKEND_DIR / "models.json"  # what the settings page downloads
+    models_manifest: Path = Path(os.environ.get("IMAGINE_MODELS_MANIFEST", str(BACKEND_DIR / "models.json")))  # what the settings page downloads
+    engines_dir: Path = ROOT_DIR / "engines"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Limits imposed by running the LLM next to the video model; raise when the LLM is not resident.

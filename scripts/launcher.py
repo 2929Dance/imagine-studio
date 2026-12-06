@@ -26,7 +26,12 @@ import webbrowser
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = "gemma-4-31B-it-UD-IQ2_M.gguf"
 NAMES = ("llama", "comfy", "backend", "frontend")
-PORTS = dict(zip(NAMES, (8080, 8188, 8000, 5173)))
+PORTS = dict(zip(NAMES, (
+    int(os.environ.get("IMAGINE_LLAMA_PORT", "8080")),
+    int(os.environ.get("IMAGINE_COMFY_PORT", "8188")),
+    int(os.environ.get("IMAGINE_BACKEND_PORT", "8000")),
+    int(os.environ.get("IMAGINE_FRONTEND_PORT", "5173")),
+)))
 LABELS = dict(zip(NAMES, ("llama.cpp", "ComfyUI", "Studio API", "Studio website")))
 HEALTH = dict(zip(NAMES, ("/health", "/system_stats", "/api/jobs?limit=1", "/")))
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id").read_text().strip() if sys.platform == "linux" else None
@@ -339,18 +344,23 @@ class Manager:
 
     def command(self, name):
         root, config = self.root, self.config
+        engines_dir = Path(os.environ.get("IMAGINE_ENGINES_DIR", str(root / "engines")))
+        models_dir = storage_dir(root, "models")
+        context_size = int(os.environ.get("IMAGINE_LLM_CONTEXT_SIZE", "3072"))
+        threads = int(os.environ.get("IMAGINE_LLM_THREADS", "8"))
+        batch_size = int(os.environ.get("IMAGINE_LLM_BATCH_SIZE", "2048"))
+        ubatch_size = int(os.environ.get("IMAGINE_LLM_UBATCH_SIZE", "512"))
         windows = os.name == "nt"
         env = os.environ.copy()
         env["UV_LINK_MODE"] = "copy"
         env["PYTHONUTF8"] = "1"
         if name == "llama":
-            models_dir = storage_dir(root, "models")
             model = models_dir / config["model"]
             if not model.is_file():
                 raise UserError(f"LLM model not found: {model}. Download it first or choose another GGUF.")
-            command = [str(root / "engines" / "llama.cpp" / ("llama-server.exe" if windows else "llama-server")),
-                       "-m", str(model), "-ngl", str(config["llm_gpu_layers"]), "-fa", "on", "-c", "3072", "-np", "1",
-                       "-b", "2048", "-ub", "512", "-ctk", "q8_0", "-ctv", "q8_0", "-t", "8", "-tb", "16",
+            command = [str(engines_dir / "llama.cpp" / ("llama-server.exe" if windows else "llama-server")),
+                       "-m", str(model), "-ngl", str(config["llm_gpu_layers"]), "-fa", "on", "-c", str(context_size), "-np", "1",
+                       "-b", str(batch_size), "-ub", str(ubatch_size), "-ctk", "q8_0", "-ctv", "q8_0", "-t", str(threads), "-tb", str(threads),
                        "--jinja", "--reasoning", "off", "--temp", "1.0", "--top-k", "64", "--top-p", "0.95",
                        "--min-p", "0", "--repeat-penalty", "1.0", "-n", "2800", "--no-context-shift",
                        "--slots", "--host", config["render_host"], "--port", str(PORTS[name])]
@@ -358,7 +368,7 @@ class Manager:
                 command.append("--no-kv-offload")
             directory = root
         elif name == "comfy":
-            directory = root / "engines" / "ComfyUI"
+            directory = engines_dir / "ComfyUI"
             python = directory / ".venv" / ("Scripts/python.exe" if windows else "bin/python")
             command = [str(python), "-X", "utf8", "main.py", "--port", str(PORTS[name]),
                        "--listen", config["render_host"], "--disable-auto-launch", "--preview-method", "auto"]
@@ -554,7 +564,8 @@ class Manager:
             elif service["previous"]:
                 service["state"] = "exited"
         addresses = local_addresses()
-        models = sorted(p.name for p in (self.root / "backend" / "models").glob("*.gguf"))
+        models_dir = storage_dir(self.root, "models")
+        models = sorted(p.name for p in models_dir.glob("*.gguf"))
         return {"config": configs, "services": services, "operation": operation, "addresses": addresses,
                 "models": models, "root": str(self.root),
                 "panel_urls": self.panel.urls(addresses) if self.panel else []}
@@ -772,6 +783,8 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="Print panel URLs without opening a browser.")
     parser.add_argument("--daemon", "-Daemon", action="store_true",
                         help="Detach the launcher and leave it running in the background.")
+    parser.add_argument("--headless", action="store_true",
+                        help="Keep a rendering supervisor running in the foreground without opening a browser.")
     parser.add_argument("--mode", "-Mode", choices=("all", "render", "web"),
                         help="Select a run mode, or scope a terminal action to that group.")
     parser.add_argument("--render-host", "-RenderHost", help="Initial rendering listen address (or choose it in the panel).")
@@ -795,8 +808,14 @@ def main():
                              f"{action.capitalize()} services directly; Stop/Restart wait for active work.")
     parser.add_argument("--target", choices=(*NAMES, "selected"), default="selected", help="One service, or the selected mode's group.")
     args = parser.parse_args()
-    if args.daemon and args.action:
-        raise UserError("--daemon cannot be combined with a terminal action.")
+    if args.headless:
+        args.mode = "render"
+        args.render_host = args.render_host or "0.0.0.0"
+        args.no_browser = True
+    if (args.daemon or args.headless) and args.action:
+        raise UserError("--daemon/--headless cannot be combined with a terminal action.")
+    if args.headless and args.daemon:
+        raise UserError("Choose --headless or --daemon, not both.")
     if args.daemon:
         pid = detach_launcher(sys.argv[1:])
         print(f"Imagine Studio launcher detached with PID {pid}. See {ROOT / 'engines' / 'launcher' / 'daemon.log'}.",
@@ -871,7 +890,9 @@ def main():
         for remote_url in server.urls(manager.status()["addresses"])[1:]:
             print(f"Network control panel: {remote_url}", flush=True)
         print("Closing this controller leaves managed services running. Reopen the launcher to manage them.", flush=True)
-        if not args.no_browser:
+        if args.headless:
+            manager.action("start", "selected", "render")
+        if not args.no_browser and not args.headless:
             webbrowser.open(url)
         try:
             server.serve_forever(poll_interval=0.25)
