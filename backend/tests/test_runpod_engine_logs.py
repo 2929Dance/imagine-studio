@@ -28,3 +28,39 @@ def test_stream_engine_logs_prefixes_new_lines(tmp_path, capsys):
         entrypoint.stream_engine_logs(Stop())
 
     assert "[comfy-err] first" in capsys.readouterr().out
+
+
+def test_stage_text_encoder_copies_to_comfy_model_directory(tmp_path, monkeypatch):
+    models = tmp_path / "workspace" / "models"
+    source = models / "text_encoders" / "encoder.safetensors"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"new-encoder!")
+    engines = tmp_path / "engines"
+    monkeypatch.setenv("IMAGINE_MODELS_DIR", str(models))
+    monkeypatch.setenv("IMAGINE_ENGINES_DIR", str(engines))
+    monkeypatch.setenv("IMAGINE_COMFY_LOCAL_TEXT_ENCODER", source.name)
+
+    entrypoint.stage_text_encoder_on_pod_disk()
+
+    destination = engines / "ComfyUI" / "models" / "text_encoders" / source.name
+    assert destination.read_bytes() == source.read_bytes()
+    assert not destination.with_suffix(destination.suffix + ".part").exists()
+
+
+def test_stage_text_encoder_reuses_complete_pod_copy(tmp_path, monkeypatch):
+    models = tmp_path / "workspace" / "models"
+    source = models / "text_encoders" / "encoder.safetensors"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"encoder-data")
+    destination = (
+        tmp_path / "engines" / "ComfyUI" / "models" / "text_encoders" / source.name
+    )
+    destination.parent.mkdir(parents=True)
+    destination.write_bytes(b"old-encoder!")
+    monkeypatch.setenv("IMAGINE_MODELS_DIR", str(models))
+    monkeypatch.setenv("IMAGINE_ENGINES_DIR", str(tmp_path / "engines"))
+    monkeypatch.setenv("IMAGINE_COMFY_LOCAL_TEXT_ENCODER", source.name)
+
+    entrypoint.stage_text_encoder_on_pod_disk()
+
+    assert destination.read_bytes() == b"old-encoder!"

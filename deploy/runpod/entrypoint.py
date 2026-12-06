@@ -25,6 +25,44 @@ def configure_storage_paths() -> None:
     os.environ["IMAGINE_MODELS_DIR"] = "/workspace/models"
 
 
+def stage_text_encoder_on_pod_disk() -> None:
+    filename = os.environ.get(
+        "IMAGINE_COMFY_LOCAL_TEXT_ENCODER",
+        "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
+    ).strip()
+    if not filename:
+        return
+    source = Path(os.environ["IMAGINE_MODELS_DIR"]) / "text_encoders" / filename
+    if not source.is_file():
+        print(f"Skipping Pod-disk text encoder staging: {source} is not available.", flush=True)
+        return
+    engines = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/opt/imagine-engines"))
+    destination = engines / "ComfyUI" / "models" / "text_encoders" / filename
+    if destination.is_file() and destination.stat().st_size == source.stat().st_size:
+        print(f"Pod-disk text encoder is ready: {destination}", flush=True)
+        return
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(destination.suffix + ".part")
+    total = source.stat().st_size
+    copied = 0
+    report_at = 0
+    print(f"Staging text encoder on Pod disk: {source} -> {destination}", flush=True)
+    with source.open("rb") as src, temporary.open("wb") as dst:
+        while chunk := src.read(8 * 1024 * 1024):
+            dst.write(chunk)
+            copied += len(chunk)
+            if copied >= report_at:
+                gib = copied / (1024 ** 3)
+                percent = copied * 100 / total
+                print(f"  Pod-disk text encoder: {gib:.2f} GiB ({percent:.1f}%)", flush=True)
+                report_at = copied + 2 * 1024 ** 3
+        dst.flush()
+        os.fsync(dst.fileno())
+    temporary.replace(destination)
+    print(f"Pod-disk text encoder staging complete: {destination}", flush=True)
+
+
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
     return subprocess.run([str(arg) for arg in args], cwd=cwd)
 
@@ -129,6 +167,7 @@ def main() -> int:
         result = run(download, cwd=ROOT / "backend")
         if result.returncode:
             return result.returncode
+    stage_text_encoder_on_pod_disk()
 
     command = [
         sys.executable, str(ROOT / "scripts/launcher.py"),
