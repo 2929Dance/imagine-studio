@@ -8,7 +8,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     IMAGINE_DATA_DIR=/workspace/data \
     IMAGINE_WORKFLOWS_DIR=/app/backend/comfy_workflows \
     IMAGINE_LLAMA_PORT=8080 \
-    IMAGINE_COMFY_PORT=8188
+    IMAGINE_COMFY_PORT=8188 \
+    IMAGINE_MODEL_PROFILE=sfw \
+    IMAGINE_AUTODOWNLOAD_MODELS=true
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 pciutils nginx \

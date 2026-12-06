@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path("/app")
 
 
-def run(args: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run([str(arg) for arg in args], cwd=ROOT)
+def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
+    return subprocess.run([str(arg) for arg in args], cwd=cwd)
 
 
 def main() -> int:
@@ -67,6 +67,23 @@ def main() -> int:
     result = run(setup)
     if result.returncode:
         return result.returncode
+
+    profile = os.environ.get("IMAGINE_MODEL_PROFILE", "sfw").strip().lower()
+    if profile not in ("sfw", "nsfw"):
+        print("IMAGINE_MODEL_PROFILE must be 'sfw' or 'nsfw'.", file=sys.stderr)
+        return 2
+    auto_download = os.environ.get("IMAGINE_AUTODOWNLOAD_MODELS", "true").lower() not in ("0", "false", "no", "off")
+    if auto_download:
+        if profile == "nsfw" and not os.environ.get("CIVITAI_TOKEN", "").strip():
+            print("NSFW Runpod model downloads require CIVITAI_TOKEN.", file=sys.stderr)
+            return 2
+        download = [
+            "uv", "run", "--project", str(ROOT / "backend"),
+            "python", "-m", "app.installer", profile,
+        ]
+        result = run(download, cwd=ROOT / "backend")
+        if result.returncode:
+            return result.returncode
 
     command = [
         sys.executable, str(ROOT / "scripts/launcher.py"),

@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.installer import Installer, load_items
+from app.installer import Installer, download_profile, load_items
 
 FILES = {
     "/org/repo/resolve/main/a.bin": b"a" * 3000,
@@ -40,6 +40,27 @@ def make(tmp_path, seen):
 
 async def finish(inst):
     await asyncio.wait_for(inst._task, 5)
+
+
+async def test_download_profile_cli_returns_ready_status(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMAGINE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("IMAGINE_MODELS_DIR", str(tmp_path / "models"))
+
+    class FakeInstaller:
+        running = False
+
+        def __init__(self, settings):
+            self.settings = settings
+
+        def start(self, profile, civitai_token=None):
+            assert profile == "sfw"
+            assert civitai_token is None
+
+        def status(self, profile):
+            return type("Status", (), {"items": []})()
+
+    monkeypatch.setattr("app.installer.Installer", FakeInstaller)
+    assert await download_profile("sfw") == 0
 
 
 async def test_profiles_and_resume(tmp_path, monkeypatch):
