@@ -55,7 +55,7 @@ The container:
 - persists models and setup state under `/workspace`;
 - includes ComfyUI, custom-node source, and llama.cpp in a pruned image seed (no `.git` repositories);
 - runs baked engine source at `/opt/imagine-engines` and installs Python/CUDA dependencies there once;
-- copies the H3 INT4 text encoder from `/workspace/models` to the ComfyUI model directory on Pod disk at startup, avoiding repeated legacy-network-volume reads during CLIP encoding;
+- copies the active profile's H3 and Moss checkpoints, encoders and VAEs from `/workspace/models` to ComfyUI's model directory on the 80 GB Pod disk at startup, avoiding repeated legacy-network-volume reads;
 - starts ComfyUI and llama.cpp on loopback-only internal ports;
 - exposes bearer-protected ComfyUI and llama.cpp proxies on 8188 and 8080;
 - requires `IMAGINE_RENDER_TOKEN` to match Studio Settings;

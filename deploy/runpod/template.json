@@ -19,7 +19,7 @@
     "image": "ghcr.io/2929dance/imagine-studio-runpod:latest",
     "category": "NVIDIA",
     "allowedCudaVersions": ["13.2"],
-    "disk": 50,
+    "disk": 80,
     "ports": ["8188/http", "8080/http"],
     "env": {
       "IMAGINE_ENGINES_DIR": "/opt/imagine-engines",
