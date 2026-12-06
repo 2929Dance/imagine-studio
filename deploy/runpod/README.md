@@ -13,6 +13,14 @@ This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` an
    - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
    - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`
 
+Published images are available from GHCR:
+
+```text
+ghcr.io/2929dance/imagine-studio-runpod:<tag>
+```
+
+Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. Published packages are public or private according to the repository package visibility settings.
+
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
 
 Build from the repository root:
