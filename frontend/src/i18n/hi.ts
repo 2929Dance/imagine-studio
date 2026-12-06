@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const hi = {
   servers: 'जनरेशन सर्वर', comfyUrl: 'ComfyUI URL', llmUrl: 'llama.cpp URL',
-  renderToken: 'रेंडरिंग bearer टोकन', renderTokenPlaceholder: 'संरक्षित रेंडरिंग सर्वर के लिए वैकल्पिक bearer टोकन', generateToken: 'जनरेट करें', show: 'दिखाएँ', hide: 'छिपाएँ',
+  renderToken: 'रेंडरिंग bearer टोकन', renderTokenPlaceholder: 'संरक्षित रेंडरिंग सर्वर के लिए वैकल्पिक bearer टोकन', generateToken: 'जनरेट करें', show: 'दिखाएँ', hide: 'छिपाएँ', forwardLogs: 'बैकएंड चेतावनियाँ Runpod लॉग में भेजें',
   serversHelp: 'रेंडरिंग सर्वर के पूरे URL और पोर्ट दर्ज करें (आमतौर पर 8188 और 8080)। यदि reverse proxy उनका संरक्षण करता है, तो होस्ट और यहाँ वही bearer टोकन रखें। जनरेशन बंद होने पर सहेजें।',
   serversSaved: 'सहेजा और लागू किया गया। पुनः आरंभ आवश्यक नहीं। इस वेब बैकएंड पर ये URL एनवायरनमेंट के डिफ़ॉल्ट मानों की जगह लेंगे।',
   language: 'भाषा', partial: 'मॉडल की कुछ जानकारी और सर्वर के त्रुटि संदेश अंग्रेज़ी में दिखाई दे सकते हैं।',
