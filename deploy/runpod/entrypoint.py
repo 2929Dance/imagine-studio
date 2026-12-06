@@ -6,9 +6,16 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path("/app")
+ENGINE_LOG_FILES = {
+    "llama-out": ROOT / "engines/logs/llama.out.log",
+    "llama-err": ROOT / "engines/logs/llama.err.log",
+    "comfy-out": ROOT / "engines/logs/comfy.out.log",
+    "comfy-err": ROOT / "engines/logs/comfy.err.log",
+}
 
 
 def configure_storage_paths() -> None:
@@ -20,6 +27,36 @@ def configure_storage_paths() -> None:
 
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
     return subprocess.run([str(arg) for arg in args], cwd=cwd)
+
+
+def stream_engine_logs(stop: threading.Event) -> None:
+    offsets = {name: 0 for name in ENGINE_LOG_FILES}
+    pending = {name: "" for name in ENGINE_LOG_FILES}
+    while not stop.is_set():
+        for name, path in ENGINE_LOG_FILES.items():
+            if not path.is_file():
+                offsets[name] = 0
+                continue
+            try:
+                with path.open("rb") as stream:
+                    if path.stat().st_size < offsets[name]:
+                        offsets[name] = 0
+                    stream.seek(offsets[name])
+                    data = stream.read()
+                    offsets[name] = stream.tell()
+            except OSError:
+                continue
+            if not data:
+                continue
+            text = pending[name] + data.decode("utf8", errors="replace")
+            lines = text.splitlines(keepends=True)
+            pending[name] = ""
+            for line in lines:
+                if not line.endswith(("\n", "\r")):
+                    pending[name] = line
+                    continue
+                print(f"[{name}] {line.rstrip()}", flush=True)
+        stop.wait(0.25)
 
 
 def main() -> int:
@@ -106,6 +143,9 @@ def main() -> int:
 
     proxy = subprocess.Popen(["nginx", "-c", str(nginx_conf), "-g", "daemon off;"], cwd=ROOT)
     process = subprocess.Popen([str(arg) for arg in command], cwd=ROOT)
+    stop_logs = threading.Event()
+    log_thread = threading.Thread(target=stream_engine_logs, args=(stop_logs,), name="engine-log-forwarder", daemon=True)
+    log_thread.start()
 
     def stop(signum, frame):
         process.terminate()
@@ -114,6 +154,8 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     code = process.wait()
+    stop_logs.set()
+    log_thread.join(timeout=2)
     proxy.terminate()
     try:
         proxy.wait(timeout=10)
