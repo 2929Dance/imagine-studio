@@ -4,6 +4,7 @@
 
 - [Installation and setup](setup.md)
 - [Runpod rendering host](runpod.md)
+- [Runpod A40 template](runpod-template.md)
 - [Configuration](configuration.md)
 - [Local and split-host usage](usage.md)
 
