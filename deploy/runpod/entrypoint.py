@@ -61,7 +61,7 @@ def main() -> int:
     setup = [
         sys.executable, str(ROOT / "scripts/setup_backends.py"),
         "--skip-app", "--llama-tag", os.environ.get("LLAMA_TAG", "b12359"),
-        "--llama-cuda", os.environ.get("LLAMA_CUDA", "13.5"),
+        "--llama-cuda", os.environ.get("LLAMA_CUDA", "12.8"),
         "--torch-index", os.environ.get("TORCH_INDEX", "cu130"),
     ]
     result = run(setup)
