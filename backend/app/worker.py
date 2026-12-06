@@ -492,12 +492,14 @@ class Worker:
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
                                  include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                                 model=info["h3_model"], sampler=info["h3_sampler"])
+                                 model=info["h3_model"], sampler=info["h3_sampler"],
+                                 evict_text_encoder=self.d.settings.h3_evict_text_encoder)
         elif info["h3_still"]:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
                                   refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                                  model=info["h3_model"], sampler=info["h3_sampler"])
+                                  model=info["h3_model"], sampler=info["h3_sampler"],
+                                  evict_text_encoder=self.d.settings.h3_evict_text_encoder)
         elif req.kind is JobKind.image:
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
@@ -507,7 +509,8 @@ class Worker:
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
                             include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
-                            model=info["h3_model"], sampler=info["h3_sampler"], motion_lora=req.h3.motion_lora)
+                            model=info["h3_model"], sampler=info["h3_sampler"], motion_lora=req.h3.motion_lora,
+                            evict_text_encoder=self.d.settings.h3_evict_text_encoder)
         wf.assert_valid(g)
         return g
 

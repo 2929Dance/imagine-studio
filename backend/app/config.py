@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     h3_model: Literal["motiontie"] = "motiontie"
     h3_sampler: Literal["default", "lcm_beta57"] = "default"  # default H3 sampler/scheduler pair, see workflows.H3_SAMPLERS
     h3_refmod_hints: bool = True
+    h3_evict_text_encoder: bool = True
     llm_temperature: float = 1.0
     auto_tag: bool = True
     # Post-processing: RTX Video Super Resolution (KJNodes ImageResizeKJv2 + nvidia-vfx) and ComfyUI's native RIFE.
