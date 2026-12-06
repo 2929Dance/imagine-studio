@@ -1,7 +1,7 @@
 {
   "5488": {
     "inputs": {
-      "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "clip_name": "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
       "type": "minimax",
       "device": "default"
     },

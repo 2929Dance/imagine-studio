@@ -101,6 +101,10 @@ def test_h3_sampler_pairs():
         assert g["5496"]["inputs"]["sampler_name"] == spec["sampler"] and g["5501"]["inputs"]["scheduler"] == spec["scheduler"]
 
 
+def test_h3_workflow_uses_int4_text_encoder():
+    assert H3["5488"]["inputs"]["clip_name"] == "qwen3vl_32b_minimax_h3_int4_convrot.safetensors"
+
+
 @pytest.mark.parametrize("with_refmod", [False, True])
 def test_h3_text_encoder_eviction_is_optional(with_refmod):
     refs = [RefmodRef(name="mio_refMod")] if with_refmod else None
