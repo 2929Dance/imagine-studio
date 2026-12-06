@@ -30,7 +30,7 @@
     "mode": "I2VA",
     "upscale": 1.0,
     "interpolate": 1,
-    "h3_model": "default",
+    "h3_model": "motiontie",
     "h3_sampler": "default",
     "steps": 8,
     "refmods": []

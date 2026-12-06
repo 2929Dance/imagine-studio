@@ -26,7 +26,7 @@
     "seed": 2367298299,
     "aspect_ratio": "2:3 (Portrait Photo)",
     "megapixels": 1.0,
-    "h3_model": "default",
+    "h3_model": "motiontie",
     "h3_sampler": "default",
     "steps": 8,
     "refmods": [
