@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
 import type { RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { CopyButton } from '../components/CopyButton'
 import { useI18n } from '../i18n/I18nProvider'
 import { isLocale, languages } from '../i18n/messages'
 
@@ -61,6 +62,7 @@ function ServerSettings() {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showToken, setShowToken] = useState(false)
   useEffect(() => {
     api.servers().then(setServers).catch((e) => setError((e as Error).message))
   }, [])
@@ -97,10 +99,14 @@ function ServerSettings() {
           </label>
           <label>{t('renderToken')}
             <div style={{ display: 'flex', gap: 8 }}>
-              <input type="password" value={servers.render_token} disabled={busy}
+              <input type={showToken ? 'text' : 'password'} value={servers.render_token} disabled={busy}
                 minLength={servers.render_token ? 32 : undefined}
                 placeholder={t('renderTokenPlaceholder')}
                 onChange={(e) => { setServers({ ...servers, render_token: e.target.value }); setSaved(false) }} />
+              <button type="button" disabled={busy} onClick={() => setShowToken(v => !v)}>
+                {showToken ? t('hide') : t('show')}
+              </button>
+              <CopyButton text={servers.render_token} />
               <button type="button" disabled={busy} onClick={() => {
                 const bytes = crypto.getRandomValues(new Uint8Array(32))
                 setServers({ ...servers, render_token: Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') })
