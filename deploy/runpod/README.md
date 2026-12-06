@@ -1,5 +1,20 @@
 # Runpod render host
 
+## Normal setup: Runpod HTTP Proxy
+
+This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.
+
+1. Build and push the image.
+2. Start a Runpod Pod with this image and mount `/workspace` to persistent storage.
+3. Expose HTTP ports `8080` and `8188`.
+4. Generate a 64-character token in **Studio Settings > Rendering servers**.
+5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
+6. Use the Runpod HTTPS proxy URLs for both servers in Studio Settings, for example:
+   - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
+   - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`
+
+Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
+
 Build from the repository root:
 
 ```bash
@@ -36,6 +51,4 @@ The container:
 
 Generate a token in **Studio Settings > Rendering servers**, copy it into `IMAGINE_RENDER_TOKEN`, and configure the same token locally. ComfyUI and llama.cpp require `Authorization: Bearer <token>`.
 
-For Runpod's HTTP Proxy, keep `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset. Runpod provides external HTTPS and forwards HTTP to ports 8080/8188 inside the pod. Use `https://<pod-id>-<port>.proxy.runpod.net` locally. The proxy may impose idle-timeout and request-size limits.
-
-For direct TCP exposure, traffic is not encrypted unless the container serves TLS. Set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` and use `https://` URLs to these ports. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
+Runpod's proxy may impose idle-timeout and request-size limits. For direct TCP exposure, this is an advanced non-default mode: set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`, and use `https://` URLs because direct TCP is not TLS-protected otherwise. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
