@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -25,21 +26,40 @@ def configure_storage_paths() -> None:
     os.environ["IMAGINE_MODELS_DIR"] = "/workspace/models"
 
 
-def stage_text_encoder_on_pod_disk() -> None:
-    filename = os.environ.get(
-        "IMAGINE_COMFY_LOCAL_TEXT_ENCODER",
-        "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
-    ).strip()
-    if not filename:
-        return
-    source = Path(os.environ["IMAGINE_MODELS_DIR"]) / "text_encoders" / filename
-    if not source.is_file():
-        print(f"Skipping Pod-disk text encoder staging: {source} is not available.", flush=True)
-        return
-    engines = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/opt/imagine-engines"))
-    destination = engines / "ComfyUI" / "models" / "text_encoders" / filename
+def pod_local_model_paths(profile: str) -> list[Path]:
+    def parse(values: list[str]) -> list[Path]:
+        paths = [Path(value) for value in values if value]
+        if any(path.is_absolute() or ".." in path.parts for path in paths):
+            raise ValueError("IMAGINE_COMFY_LOCAL_MODELS must contain relative model paths")
+        return paths
+
+    configured = os.environ.get("IMAGINE_COMFY_LOCAL_MODELS")
+    if configured is not None:
+        return parse([value.strip() for value in configured.split(",")])
+    legacy_text_encoder = os.environ.get("IMAGINE_COMFY_LOCAL_TEXT_ENCODER")
+    if legacy_text_encoder is not None:
+        value = legacy_text_encoder.strip()
+        return parse([str(Path("text_encoders") / value)]) if value else []
+    paths = [
+        Path("text_encoders/qwen3vl_32b_minimax_h3_int4_convrot.safetensors"),
+        Path("text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"),
+        Path("diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors"),
+        Path("vae/minimax_h3_sol_vae_int8_convrot.safetensors"),
+        Path("vae/minimax_h3_video_vae_mt_fp16.safetensors"),
+        Path("vae/minimax_h3_audio_vae_mt_fp32.safetensors"),
+        Path("vae_approx/taeh3.safetensors"),
+        Path("vae/flux2-vae_small.safetensors"),
+    ]
+    if profile == "nsfw":
+        paths.append(Path("diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors"))
+    else:
+        paths.append(Path("diffusion_models/moss_image_sft_int8_convrot.safetensors"))
+    return parse([str(path) for path in paths])
+
+
+def stage_file_on_pod_disk(source: Path, destination: Path) -> None:
     if destination.is_file() and destination.stat().st_size == source.stat().st_size:
-        print(f"Pod-disk text encoder is ready: {destination}", flush=True)
+        print(f"Pod-disk model is ready: {destination}", flush=True)
         return
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +67,7 @@ def stage_text_encoder_on_pod_disk() -> None:
     total = source.stat().st_size
     copied = 0
     report_at = 0
-    print(f"Staging text encoder on Pod disk: {source} -> {destination}", flush=True)
+    print(f"Staging model on Pod disk: {source} -> {destination}", flush=True)
     with source.open("rb") as src, temporary.open("wb") as dst:
         while chunk := src.read(8 * 1024 * 1024):
             dst.write(chunk)
@@ -55,12 +75,42 @@ def stage_text_encoder_on_pod_disk() -> None:
             if copied >= report_at:
                 gib = copied / (1024 ** 3)
                 percent = copied * 100 / total
-                print(f"  Pod-disk text encoder: {gib:.2f} GiB ({percent:.1f}%)", flush=True)
+                print(f"  {source.name}: {gib:.2f} GiB ({percent:.1f}%)", flush=True)
                 report_at = copied + 2 * 1024 ** 3
         dst.flush()
         os.fsync(dst.fileno())
     temporary.replace(destination)
-    print(f"Pod-disk text encoder staging complete: {destination}", flush=True)
+    print(f"Pod-disk model staging complete: {destination}", flush=True)
+
+
+def stage_models_on_pod_disk(profile: str) -> None:
+    models = Path(os.environ["IMAGINE_MODELS_DIR"])
+    engines = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/opt/imagine-engines"))
+    comfy_models = engines / "ComfyUI" / "models"
+    pending: list[tuple[Path, Path]] = []
+    for relative in pod_local_model_paths(profile):
+        source = models / relative
+        destination = comfy_models / relative
+        if not source.is_file():
+            print(f"Skipping Pod-disk model staging: {source} is not available.", flush=True)
+            continue
+        if not destination.is_file() or destination.stat().st_size != source.stat().st_size:
+            pending.append((source, destination))
+    if not pending:
+        return
+    required = sum(source.stat().st_size for source, _ in pending)
+    engines.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(engines).free
+    reserve = 2 * 1024 ** 3
+    if required + reserve > free:
+        print(
+            f"Skipping Pod-disk model staging: {required / 1024 ** 3:.1f} GiB required, "
+            f"{free / 1024 ** 3:.1f} GiB free, 2.0 GiB reserve required.",
+            flush=True,
+        )
+        return
+    for source, destination in pending:
+        stage_file_on_pod_disk(source, destination)
 
 
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
@@ -167,7 +217,7 @@ def main() -> int:
         result = run(download, cwd=ROOT / "backend")
         if result.returncode:
             return result.returncode
-    stage_text_encoder_on_pod_disk()
+    stage_models_on_pod_disk(profile)
 
     command = [
         sys.executable, str(ROOT / "scripts/launcher.py"),
