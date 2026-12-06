@@ -65,3 +65,23 @@ def test_requirement_installs_are_skipped_when_unchanged(tmp_path):
         requirements.write_text("torch==2\n", encoding="utf8")
         setup.install_requirements(python, requirements, ".requirements.sha256")
         assert run.call_count == 2
+
+
+def test_llama_release_copies_cuda_runtime_libraries_from_separate_archive(tmp_path):
+    extracted = tmp_path / "extracted"
+    bin_dir = extracted / "bin"
+    cuda_dir = extracted / "cuda"
+    bin_dir.mkdir(parents=True)
+    cuda_dir.mkdir()
+    (bin_dir / "llama-server").write_text("server", encoding="utf8")
+    for name in ("libcudart.so.13", "libcublas.so.13", "libcublasLt.so.13"):
+        (cuda_dir / name).write_text(name, encoding="utf8")
+
+    target = tmp_path / "llama.cpp"
+    with patch.object(setup, "LLAMA_DIR", target):
+        copied = setup.copy_llama_release(extracted, setup.LLAMA_DIR / "llama-server")
+
+    assert copied.is_file()
+    assert all((target / name).is_file() for name in (
+        "libcudart.so.13", "libcublas.so.13", "libcublasLt.so.13",
+    ))
