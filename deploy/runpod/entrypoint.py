@@ -3,57 +3,19 @@
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path("/app")
-BAKED_ENGINES = Path("/opt/imagine-engines")
 
 
 def configure_storage_paths() -> None:
     configured_models = os.environ.get("IMAGINE_MODELS_DIR")
-    global_root = Path("/runpod-volume")
     if configured_models:
         return
-    if global_root.is_dir():
-        os.environ["IMAGINE_MODELS_DIR"] = str(global_root / "models")
-    else:
-        print("WARNING: /runpod-volume is not mounted; using /workspace/models for this Pod.", flush=True)
-        os.environ["IMAGINE_MODELS_DIR"] = "/workspace/models"
-
-
-def seed_engines() -> None:
-    target = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/workspace/engines"))
-    if not BAKED_ENGINES.is_dir():
-        return
-    target.mkdir(parents=True, exist_ok=True)
-    for source in BAKED_ENGINES.iterdir():
-        destination = target / source.name
-        if not destination.exists():
-            print(f"Seeding {source.name} from the container image.", flush=True)
-            copy_seed(source, destination)
-
-
-def copy_seed(source: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    for path in source.iterdir():
-        target = destination / path.name
-        if path.is_symlink():
-            if not target.exists():
-                target.symlink_to(path.readlink())
-        elif path.is_dir():
-            copy_seed(path, target)
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
-            if path.stat().st_mode & 0o111:
-                try:
-                    target.chmod(0o755)
-                except PermissionError:
-                    pass
+    os.environ["IMAGINE_MODELS_DIR"] = "/workspace/models"
 
 
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
@@ -63,7 +25,6 @@ def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
 def main() -> int:
     os.environ["UV_LINK_MODE"] = "copy"
     configure_storage_paths()
-    seed_engines()
     token = os.environ.get("IMAGINE_RENDER_TOKEN", "").strip()
     if not token:
         print("IMAGINE_RENDER_TOKEN is required. Generate a token in Studio Settings and paste it into Runpod.", file=sys.stderr)
