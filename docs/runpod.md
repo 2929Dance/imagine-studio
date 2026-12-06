@@ -12,6 +12,16 @@ Runpod GPU pod
 
 The web/backend computer stays local and owns the gallery. The GPU pod is disposable after the queue drains.
 
+## Recommended image
+
+Use a published GHCR image:
+
+```text
+ghcr.io/2929dance/imagine-studio-runpod:latest
+```
+
+Manual workflow_dispatch builds can publish a custom tag. Publishing a GitHub Release publishes semantic-version tags and `latest` for stable releases.
+
 ## Build
 
 From the repository root:
@@ -25,7 +35,6 @@ docker build -f deploy/runpod/Dockerfile -t imagine-studio-render .
 ```bash
 docker run --gpus all --network=host \
   -v imagine-models:/workspace \
-  -e IMAGINE_RENDER_HOST=0.0.0.0 \
   -e IMAGINE_LLAMA_GPU_LAYERS=999 \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
   -e IMAGINE_LLM_CONTEXT_SIZE=3072 \
