@@ -22,7 +22,26 @@ def seed_engines() -> None:
         destination = target / source.name
         if not destination.exists():
             print(f"Seeding {source.name} from the container image.", flush=True)
-            shutil.copytree(source, destination)
+            copy_seed(source, destination)
+
+
+def copy_seed(source: Path, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    for path in source.iterdir():
+        target = destination / path.name
+        if path.is_symlink():
+            if not target.exists():
+                target.symlink_to(path.readlink())
+        elif path.is_dir():
+            copy_seed(path, target)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+            if path.stat().st_mode & 0o111:
+                try:
+                    target.chmod(0o755)
+                except PermissionError:
+                    pass
 
 
 def run(args: list[str], cwd: Path = ROOT) -> subprocess.CompletedProcess:
