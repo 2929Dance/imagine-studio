@@ -60,10 +60,10 @@
           </label>
           <div class="columns">
             <label>LLM GPU layers
-              <input id="llm-gpu-layers" type="number" min="0" max="999" step="1" required>
+              <input id="llm-gpu-layers" type="number" min="0" max="999" step="1" value="999" required>
               <span class="hint">999 = all layers; 0 = CPU-only model weights.</span>
             </label>
-            <label class="checkbox-field"><input id="llm-kv-offload" type="checkbox"> <span>Keep LLM KV cache on GPU
+            <label class="checkbox-field"><input id="llm-kv-offload" type="checkbox" checked> <span>Keep LLM KV cache on GPU
               <span class="hint">Turn off to keep the cache in system RAM and save VRAM.</span>
             </span></label>
           </div>
