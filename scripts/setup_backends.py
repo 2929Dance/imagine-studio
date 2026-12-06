@@ -246,6 +246,17 @@ def download(url: str, destination: Path) -> None:
     temporary.replace(destination)
 
 
+def copy_llama_release(extracted: Path, server: Path) -> Path:
+    found = next(extracted.rglob(server.name), None)
+    if not found:
+        raise RuntimeError(f"{server.name} not found in the release archive")
+    shutil.copytree(found.parent, LLAMA_DIR)
+    for library in extracted.rglob("*.so*"):
+        if library.is_file() and library.parent != found.parent:
+            shutil.copy2(library, LLAMA_DIR / library.name)
+    return LLAMA_DIR / server.name
+
+
 def install_llama(args: argparse.Namespace) -> None:
     step("llama.cpp")
     tag = args.llama_tag
@@ -257,7 +268,8 @@ def install_llama(args: argparse.Namespace) -> None:
     server = LLAMA_DIR / ("llama-server.exe" if os.name == "nt" else "llama-server")
     stamp = LLAMA_DIR / ".installed"
     wanted = f"{tag} cuda-{args.llama_cuda}"
-    if server.is_file() and stamp.exists() and stamp.read_text(encoding="utf8").strip() == wanted:
+    cuda_runtime = [LLAMA_DIR / name for name in ("libcudart.so.13", "libcublas.so.13", "libcublasLt.so.13")]
+    if server.is_file() and stamp.exists() and stamp.read_text(encoding="utf8").strip() == wanted and all(p.is_file() for p in cuda_runtime):
         info(f"llama-server {wanted} already installed")
         return
     info(f"installing llama.cpp {wanted}")
@@ -285,11 +297,8 @@ def install_llama(args: argparse.Namespace) -> None:
             else:
                 with tarfile.open(archive, "r:gz") as tar:
                     tar.extractall(extracted)
-        found = next(extracted.rglob(server.name), None)
-        if not found:
-            raise RuntimeError(f"{server.name} not found in the release archive")
         shutil.rmtree(LLAMA_DIR, ignore_errors=True)
-        shutil.copytree(found.parent, LLAMA_DIR)
+        server = copy_llama_release(extracted, server)
     server.chmod(server.stat().st_mode | 0o111)
     stamp.write_text(wanted, encoding="ascii")
 
