@@ -35,6 +35,10 @@ docker build -f deploy/runpod/Dockerfile -t imagine-studio-render .
 ```bash
 docker run --gpus all --network=host \
   -v imagine-models:/workspace \
+  -e IMAGINE_MODEL_PROFILE=sfw \
+  -e IMAGINE_AUTODOWNLOAD_MODELS=true \
+  -e CIVITAI_TOKEN="<only-required-for-nsfw>" \
+  -e HF_TOKEN="<optional-hugging-face-token>" \
   -e IMAGINE_LLAMA_GPU_LAYERS=999 \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
   -e IMAGINE_LLM_CONTEXT_SIZE=3072 \

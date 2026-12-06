@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import argparse
 import json
 import logging
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -196,3 +198,34 @@ class Installer:
         if st.get("total") and st["bytes"] < st["total"]:
             raise RuntimeError("download was cut short; run it again to resume")
         part.replace(dest)
+
+
+async def download_profile(profile: Profile) -> int:
+    """Download one profile non-interactively, suitable for containers and automation."""
+    settings = Settings()
+    if settings.web_only:
+        print("Model download is disabled in web-only mode.", file=sys.stderr)
+        return 2
+    installer = Installer(settings)
+    installer.start(profile, civitai_token=None)
+    while installer.running:
+        await asyncio.sleep(1)
+    status = installer.status(profile)
+    errors = [item for item in status.items if item.status == "error"]
+    if errors:
+        for item in errors:
+            print(f"{item.id}: {item.error}", file=sys.stderr)
+        return 1
+    print(f"Model profile '{profile}' is ready.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Download an Imagine Studio model profile.")
+    parser.add_argument("profile", choices=("sfw", "nsfw"))
+    args = parser.parse_args(argv)
+    return asyncio.run(download_profile(args.profile))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
