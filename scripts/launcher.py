@@ -239,7 +239,7 @@ def local_addresses():
 
 
 def valid_config(value: dict) -> dict:
-    keys = {"mode", "render_host", "ui_host", "model"}
+    keys = {"mode", "render_host", "ui_host", "model", "llm_gpu_layers", "llm_kv_offload"}
     if not isinstance(value, dict) or set(value) != keys:
         raise UserError("Choose a run mode, network access and a model.")
     if value["mode"] not in ("all", "render", "web"):
@@ -256,6 +256,10 @@ def valid_config(value: dict) -> dict:
     model = value["model"]
     if not isinstance(model, str) or not model.lower().endswith(".gguf") or "/" in model or "\\" in model:
         raise UserError("Choose a GGUF filename from backend/models, not a path.")
+    if isinstance(value["llm_gpu_layers"], bool) or not isinstance(value["llm_gpu_layers"], int) or not 0 <= value["llm_gpu_layers"] <= 999:
+        raise UserError("LLM GPU layers must be a whole number from 0 to 999.")
+    if not isinstance(value["llm_kv_offload"], bool):
+        raise UserError("Choose where to keep the LLM KV cache.")
     return {key: value[key] for key in keys}
 
 
@@ -267,10 +271,12 @@ class Manager:
         self.lock = threading.RLock()
         self.processes: dict[str, subprocess.Popen] = {}
         self.records = self._read("processes.json", {})
-        self.config = valid_config(self._read("settings.json", {
+        defaults = {
             "mode": "all", "render_host": "127.0.0.1",
             "ui_host": "0.0.0.0" if (root / ".listen").exists() else "127.0.0.1", "model": DEFAULT_MODEL,
-        }))
+            "llm_gpu_layers": 999, "llm_kv_offload": True,
+        }
+        self.config = valid_config({**defaults, **self._read("settings.json", defaults)})
         self.operation = {"active": False, "message": "Choose what to run, then click Start.", "error": None}
         self.cancel = threading.Event()
         self.thread: threading.Thread | None = None
@@ -321,11 +327,13 @@ class Manager:
             if not model.is_file():
                 raise UserError(f"LLM model not found: {model}. Download it first or choose another GGUF.")
             command = [str(root / "engines" / "llama.cpp" / ("llama-server.exe" if windows else "llama-server")),
-                       "-m", str(model), "-ngl", "999", "-fa", "on", "-c", "3072", "-np", "1",
+                       "-m", str(model), "-ngl", str(config["llm_gpu_layers"]), "-fa", "on", "-c", "3072", "-np", "1",
                        "-b", "2048", "-ub", "512", "-ctk", "q8_0", "-ctv", "q8_0", "-t", "8", "-tb", "16",
                        "--jinja", "--reasoning", "off", "--temp", "1.0", "--top-k", "64", "--top-p", "0.95",
                        "--min-p", "0", "--repeat-penalty", "1.0", "-n", "2800", "--no-context-shift",
                        "--slots", "--host", config["render_host"], "--port", str(PORTS[name])]
+            if not config["llm_kv_offload"]:
+                command.append("--no-kv-offload")
             directory = root
         elif name == "comfy":
             directory = root / "engines" / "ComfyUI"
@@ -502,7 +510,7 @@ class Manager:
                                  "managed": managed, "state": "starting" if managed else "stopped",
                                  "changed": managed and any(
                                      self.records[name]["config"].get(key) != self.config[key]
-                                     for key in (("render_host", "model") if name == "llama" else
+                                     for key in (("render_host", "model", "llm_gpu_layers", "llm_kv_offload") if name == "llama" else
                                                  ("render_host",) if name == "comfy" else
                                                  ("mode",) if name == "backend" else ("ui_host",))),
                                  "exit_code": self.processes[name].returncode if name in self.processes else None,
@@ -747,6 +755,13 @@ def main():
     parser.add_argument("--rendering-only", "-RenderingOnly", action="store_true",
                         help="Select Rendering only and initially listen on all interfaces unless overridden.")
     parser.add_argument("--model", "-Model", help="Initial GGUF filename.")
+    parser.add_argument("--llm-gpu-layers", type=int, help="Initial llama.cpp GPU layer count (0=CPU only, 999=all).")
+    llm_kv = parser.add_mutually_exclusive_group()
+    llm_kv.add_argument("--llm-kv-offload", dest="llm_kv_offload", action="store_true",
+                        help="Keep the llama.cpp KV cache on GPU.")
+    llm_kv.add_argument("--no-llm-kv-offload", dest="llm_kv_offload", action="store_false",
+                        help="Keep the llama.cpp KV cache in system RAM to save VRAM.")
+    parser.set_defaults(llm_kv_offload=None)
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--action", choices=("start", "stop", "restart", "cancel"),
                          help="Perform an action directly from the terminal, without opening the browser.")
@@ -766,7 +781,7 @@ def main():
     logging.basicConfig(filename=manager.state_dir / "controller.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     config = dict(manager.config)
-    for key in ("mode", "render_host", "model"):
+    for key in ("mode", "render_host", "model", "llm_gpu_layers", "llm_kv_offload"):
         if (value := getattr(args, key)) is not None:
             config[key] = value
     if args.listen_all:

@@ -148,7 +148,7 @@ The `start.bat` and `./start.sh` entry points check the components required by t
 
 1. Choose **Everything**, **Rendering only**, or **Web only**.
 2. Choose **This computer only** or **Other computers on my network**, separately for rendering services and the website. A specific IPv4 interface is also available.
-3. Choose the prompt-enhancement GGUF model from `backend/models`, then **Save settings**.
+3. Choose the prompt-enhancement GGUF model from `backend/models`. **LLM GPU layers** controls model-weight VRAM (`0` uses CPU only, `999` uses all available layers); turn off **Keep LLM KV cache on GPU** to move the context cache into system RAM, then **Save settings**.
 4. Click **Start selected group**. Service cards show Starting / Loading / Ready, with individual **Start**, **Stop**, **Restart** and **Logs** controls. **Open Studio** opens the website.
 
 Settings are remembered on this computer in `engines/launcher/settings.json`. Saving does not interrupt services; cards say **Settings changed** until restarted. Service logs are in `engines/logs`; controller diagnostics are in `engines/launcher/controller.log`. Missing models/dependencies and occupied ports are reported in the panel, not silently skipped.

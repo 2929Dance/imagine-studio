@@ -37,7 +37,11 @@ function accessValue(prefix) {
 }
 
 function formConfig() {
-  return { mode: $('mode').value, render_host: accessValue('render'), ui_host: accessValue('ui'), model: $('model').value.trim() }
+  return {
+    mode: $('mode').value, render_host: accessValue('render'), ui_host: accessValue('ui'),
+    model: $('model').value.trim(), llm_gpu_layers: Number($('llm-gpu-layers').value),
+    llm_kv_offload: $('llm-kv-offload').checked,
+  }
 }
 
 function networkHints() {
@@ -47,6 +51,8 @@ function networkHints() {
   $('render-access').disabled = $('mode').value === 'web'
   $('render-custom').disabled = $('mode').value === 'web'
   $('model').disabled = $('mode').value === 'web'
+  $('llm-gpu-layers').disabled = $('mode').value === 'web'
+  $('llm-kv-offload').disabled = $('mode').value === 'web'
   $('ui-access').disabled = $('mode').value === 'render'
   $('ui-custom').disabled = $('mode').value === 'render'
 }
@@ -54,6 +60,8 @@ function networkHints() {
 function fillForm(config) {
   $('mode').value = config.mode
   $('model').value = config.model
+  $('llm-gpu-layers').value = config.llm_gpu_layers
+  $('llm-kv-offload').checked = config.llm_kv_offload
   for (const [prefix, host] of [['render', config.render_host], ['ui', config.ui_host]]) {
     $(prefix + '-access').value = ['127.0.0.1', '0.0.0.0'].includes(host) ? host : 'custom'
     $(prefix + '-custom').value = host

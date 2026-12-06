@@ -228,7 +228,11 @@ class ControllerTest(unittest.TestCase):
         updated = {**self.manager.config, "mode": "web"}
         self.assertEqual(request("/api/config", updated)[0], 200)
         self.assertEqual(self.make_manager().config, updated)
-        for body in ({**updated, "render_host": "bad-host"}, {**updated, "model": "../escape.gguf"}, [], {}):
+        for body in (
+            {**updated, "render_host": "bad-host"}, {**updated, "model": "../escape.gguf"},
+            {**updated, "llm_gpu_layers": -1}, {**updated, "llm_gpu_layers": 1000},
+            {**updated, "llm_kv_offload": "yes"}, [], {},
+        ):
             self.assertEqual(request("/api/config", body)[0], 400)
         self.assertEqual(request("/api/action", {"action": "execute", "target": "frontend"})[0], 400)
         self.assertEqual(request("/api/config", raw="broken-json")[0], 400)
@@ -249,6 +253,12 @@ class ControllerTest(unittest.TestCase):
             self.assertIn("--slots", command)
             self.assertEqual(command[command.index("-c") + 1], "3072")
             self.assertEqual(command[command.index("-n") + 1], "2800")
+            self.assertEqual(command[command.index("-ngl") + 1], "999")
+            self.assertNotIn("--no-kv-offload", command)
+            manager.config.update(llm_gpu_layers=0, llm_kv_offload=False)
+            command, cwd, env = manager.command("llama")
+            self.assertEqual(command[command.index("-ngl") + 1], "0")
+            self.assertIn("--no-kv-offload", command)
             command, cwd, env = manager.command("comfy")
             self.assertEqual(command[command.index("--listen") + 1], "0.0.0.0")
             self.assertIn("utf8", command)
@@ -256,6 +266,17 @@ class ControllerTest(unittest.TestCase):
             self.assertEqual(env["IMAGINE_WEB_ONLY"], "true")
             manager.config["mode"] = "all"
             self.assertEqual(manager.command("backend")[2]["IMAGINE_WEB_ONLY"], "false")
+
+    def test_old_launcher_settings_gain_vram_defaults(self):
+        state = self.root / "engines" / "launcher"
+        state.mkdir(parents=True)
+        (state / "settings.json").write_text(json.dumps({
+            "mode": "render", "render_host": "127.0.0.1",
+            "ui_host": "127.0.0.1", "model": launcher.DEFAULT_MODEL,
+        }))
+        restored = launcher.Manager(self.root)
+        self.assertEqual(restored.config["llm_gpu_layers"], 999)
+        self.assertTrue(restored.config["llm_kv_offload"])
 
     def test_reopening_uses_one_controller_and_applies_shortcut_selection(self):
         scripts = self.root / "scripts"
