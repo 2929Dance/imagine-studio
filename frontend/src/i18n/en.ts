@@ -7,6 +7,7 @@ export const en = {
   generateToken: 'Generate', show: 'Show', hide: 'Hide',
   renderLocation: 'Rendering location', localRendering: 'Local / custom URLs',
   runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Use Pod URLs',
+  checkHealth: 'Check server health', checkingHealth: 'Checking…',
   serversHelp: 'Enter full URLs for the rendering servers, including ports (usually 8188 and 8080). If a reverse proxy protects them, enter the same bearer token on both the rendering host and here. Save when generation is idle.',
   serversSaved: 'Saved and applied. No restart needed. These URLs override environment defaults on this web backend.',
   partial: 'Some model information and server error messages may appear in English.',

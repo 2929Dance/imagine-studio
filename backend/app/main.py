@@ -115,6 +115,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     async def render_servers():
         return RenderServers(comfy_url=settings.comfy_url, llm_url=settings.llm_url, render_token=settings.render_token)
 
+    @app.get("/api/settings/servers/health")
+    async def render_servers_health(request: Request):
+        d = deps(request)
+        comfy_ok, llm_ok = await asyncio.gather(d.comfy.ok(), d.llm.ok())
+        return {"comfy_ok": comfy_ok, "llm_ok": llm_ok}
+
     @app.put("/api/settings/servers", response_model=RenderServers)
     async def save_render_servers(body: RenderServers, request: Request):
         if request.app.state.worker.busy:

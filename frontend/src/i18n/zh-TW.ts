@@ -8,6 +8,7 @@ export const zh_TW = {
   serversSaved: '已儲存並套用，無需重新啟動。這些 URL 將覆蓋此 Web 後端的環境變數預設值。',
   language: '語言', partial: '部分模型資訊和伺服器錯誤訊息可能以英文顯示。',
   renderLocation: '渲染位置', localRendering: '本機 / 自訂 URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: '使用 Pod URL',
+  checkHealth: '檢查伺服器狀態', checkingHealth: '檢查中…',
   legalNoticeTitle: '負責任使用與免責聲明',
   legalNotice: '請遵守適用法律及同意、隱私、年齡、著作權與平台規則。不要將真實人物置於 NSFW 或有害情境，也不要生成涉及未成年人的色情、剝削或非自願內容。僅使用虛構人物或已獲授權的素材。',
   warrantyNotice: '軟體與生成結果以「現狀」提供，不附任何保證。使用者須對生成內容及第三方模型與服務條款負責。',

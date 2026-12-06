@@ -8,6 +8,7 @@ export const zh_CN = {
   serversSaved: '已保存并应用，无需重启。这些 URL 将覆盖此 Web 后端的环境变量默认值。',
   language: '语言', partial: '部分模型信息和服务器错误消息可能以英语显示。',
   renderLocation: '渲染位置', localRendering: '本地 / 自定义 URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: '使用 Pod URL',
+  checkHealth: '检查服务器状态', checkingHealth: '检查中…',
   legalNoticeTitle: '负责任使用与免责声明',
   legalNotice: '请遵守适用法律及有关同意、隐私、年龄、版权和平台的规则。不要将真实人物置于 NSFW 或有害情境，也不要生成涉及未成年人的色情、剥削或非自愿内容。仅使用虚构人物或已获授权的素材。',
   warrantyNotice: '软件及生成结果按“原样”提供，不作任何担保。用户须对生成内容以及第三方模型和服务条款负责。',

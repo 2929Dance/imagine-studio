@@ -98,6 +98,7 @@ export interface DeleteResult { count: number; liked_ids: string[] }
 export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
 export interface RenderServers { comfy_url: string; llm_url: string; render_token: string }
+export interface RenderServerHealth { comfy_ok: boolean; llm_ok: boolean }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -121,6 +122,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const api = {
   servers: () => req<RenderServers>('/settings/servers'),
   saveServers: (body: RenderServers) => req<RenderServers>('/settings/servers', json('PUT', body)),
+  serverHealth: () => req<RenderServerHealth>('/settings/servers/health'),
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
   saveSetupProfile: (profile: SetupProfile) => req<SetupStatus>('/setup/profile', json('PUT', { profile })),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),

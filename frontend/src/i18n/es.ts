@@ -9,6 +9,7 @@ export const es = {
   language: 'Idioma',
   partial: 'Parte de la información de los modelos y los mensajes de error del servidor pueden aparecer en inglés.',
   renderLocation: 'Ubicación de generación', localRendering: 'Local / URLs personalizadas', runpodRendering: 'Runpod', runpodPodId: 'ID del Pod de Runpod', useRunpodPod: 'Usar URLs del Pod',
+  checkHealth: 'Comprobar servidores', checkingHealth: 'Comprobando…',
   legalNoticeTitle: 'Uso responsable y descargo de responsabilidad',
   legalNotice: 'Cumple la legislación y las reglas de consentimiento, privacidad, edad, derechos de autor y plataformas. No representes personas reales en situaciones NSFW o dañinas ni generes contenido sexual, explotador o no consentido con menores. Usa personajes ficticios o material autorizado.',
   warrantyNotice: 'El software y los resultados se proporcionan “TAL CUAL”, sin garantías. Los usuarios son responsables del contenido generado y de los términos de terceros.',
