@@ -26,6 +26,8 @@ class RenderServers(BaseModel):
     def render_token_valid(cls, value: str) -> str:
         if value and (value.strip() != value or any(ch.isspace() for ch in value)):
             raise ValueError("Render API token must not contain whitespace")
+        if value and len(value) < 32:
+            raise ValueError("Render API token must be at least 32 characters")
         return value
 
     @field_validator("comfy_url", "llm_url")

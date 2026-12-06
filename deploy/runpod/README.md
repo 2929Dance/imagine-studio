@@ -11,6 +11,7 @@ Run with a GPU and a persistent `/workspace` volume:
 ```bash
 docker run --gpus all --network=host \
   -v imagine-models:/workspace \
+  --env-file deploy/runpod/render.env.example \
   -e IMAGINE_LLAMA_GPU_LAYERS=999 \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
   -e IMAGINE_LLM_CONTEXT_SIZE=3072 \

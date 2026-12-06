@@ -98,6 +98,7 @@ function ServerSettings() {
           <label>{t('renderToken')}
             <div style={{ display: 'flex', gap: 8 }}>
               <input type="password" value={servers.render_token} disabled={busy}
+                minLength={servers.render_token ? 32 : undefined}
                 placeholder={t('renderTokenPlaceholder')}
                 onChange={(e) => { setServers({ ...servers, render_token: e.target.value }); setSaved(false) }} />
               <button type="button" disabled={busy} onClick={() => {

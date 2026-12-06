@@ -41,7 +41,7 @@ The container:
 3. uses `/workspace/models` for weights;
 4. starts llama.cpp and ComfyUI on loopback-only internal ports;
 5. exposes bearer-protected proxies on 8080 and 8188;
-5. stays alive as the container/launcher supervisor.
+6. stays alive as the container/launcher supervisor.
 
 ## Persistent volume
 
@@ -59,6 +59,8 @@ Store model weights and engines on the volume. Generated media stays on the loca
 
 Generate a token in **Studio Settings > Rendering servers**, then set `IMAGINE_RENDER_TOKEN` to the same value on Runpod. ComfyUI and llama.cpp require `Authorization: Bearer <token>` on ports 8188 and 8080. Use HTTPS or a private route such as Tailscale or SSH forwarding.
 
+In the Runpod pod configuration, expose TCP ports `8080` and `8188` and mount `/workspace` as persistent storage. The container requires a token of at least 32 characters. For TLS, mount a certificate and key, then set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`. When TLS is configured, use `https://` URLs locally; otherwise use a private HTTPS/Tailscale or SSH tunnel.
+
 ## Environment
 
-See [`configuration.md`](configuration.md) and `deploy/runpod/env.example`.
+See [`configuration.md`](configuration.md) and [`deploy/runpod/render.env.example`](../deploy/runpod/render.env.example).

@@ -332,7 +332,8 @@ def test_comfy_discovers_loras(monkeypatch):
 
 def test_render_servers_apply_persist_and_route_requests(tmp_path):
     settings = Settings(data_dir=tmp_path / "data", web_only=True)
-    wanted = {"comfy_url": "http://render-box:8188", "llm_url": "https://llm-box:8080", "render_token": "abc123"}
+    render_token = "a" * 64
+    wanted = {"comfy_url": "http://render-box:8188", "llm_url": "https://llm-box:8080", "render_token": render_token}
     with TestClient(create_app(settings)) as c:
         assert c.get("/api/settings/servers").json() == {
             "comfy_url": settings.comfy_url, "llm_url": settings.llm_url, "render_token": "",
@@ -349,14 +350,14 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
         assert d.comfy.base == wanted["comfy_url"]
         assert str(d.comfy.http.base_url).rstrip("/") == wanted["comfy_url"]
         assert str(d.llm.http.base_url).rstrip("/") == wanted["llm_url"]
-        assert d.comfy.http.headers["Authorization"] == "Bearer abc123"
-        assert d.llm.http.headers["Authorization"] == "Bearer abc123"
+        assert d.comfy.http.headers["Authorization"] == f"Bearer {render_token}"
+        assert d.llm.http.headers["Authorization"] == f"Bearer {render_token}"
 
         calls = []
 
         def transport(request):
             calls.append(str(request.url))
-            assert request.headers["Authorization"] == "Bearer abc123"
+            assert request.headers["Authorization"] == f"Bearer {render_token}"
             return httpx.Response(200, json={})
 
         async def probe():
@@ -366,7 +367,7 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
                 await client.http.aclose()
                 client.http = httpx.AsyncClient(
                     base_url=base_url,
-                    headers={"Authorization": "Bearer abc123"},
+                    headers={"Authorization": f"Bearer {render_token}"},
                     transport=httpx.MockTransport(transport),
                 )
                 assert await client.ok()
@@ -393,6 +394,17 @@ def test_render_servers_reject_invalid_urls(ctx, url):
         assert c.put("/api/settings/servers", json={**before, field: url}).status_code == 422
     assert c.get("/api/settings/servers").json() == before
     assert not (c.app.state.deps.settings.data_dir / "render-servers.json").exists()
+
+
+@pytest.mark.parametrize("token", ["", "short", "contains whitespace"])
+def test_render_servers_reject_invalid_tokens(ctx, token):
+    c, _, _ = ctx
+    before = c.get("/api/settings/servers").json()
+    if not token:
+        return
+    body = {**before, "render_token": token}
+    assert c.put("/api/settings/servers", json=body).status_code == 422
+    assert c.get("/api/settings/servers").json() == before
 
 
 @pytest.mark.parametrize("attribute,value", [("current", "active-job"), ("_prep", ("job", None)), ("_probe", object())])

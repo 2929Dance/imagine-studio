@@ -11,7 +11,9 @@ Environment variables are the recommended deployment interface for containers an
 | `IMAGINE_ENGINES_DIR` | `engines` | ComfyUI and llama.cpp install directory. |
 | `IMAGINE_WORKFLOWS_DIR` | `backend/comfy_workflows` | ComfyUI workflow JSON directory. |
 | `IMAGINE_MODELS_MANIFEST` | `backend/models.json` | Model setup manifest. |
-| `IMAGINE_RENDER_TOKEN` | unset | Bearer token protecting Runpod llama.cpp and ComfyUI proxy ports. Required on the Runpod render container. |
+| `IMAGINE_RENDER_TOKEN` | unset | Bearer token protecting Runpod llama.cpp and ComfyUI proxy ports. Required on the Runpod render container; use at least 32 characters. |
+| `IMAGINE_RENDER_TLS_CERT` | unset | Optional PEM certificate file for HTTPS on the Runpod 8080/8188 proxy ports. |
+| `IMAGINE_RENDER_TLS_KEY` | unset | Optional PEM private-key file; set together with `IMAGINE_RENDER_TLS_CERT`. |
 
 For Runpod, use volume-backed absolute paths:
 

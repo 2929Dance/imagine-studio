@@ -24,10 +24,37 @@ def main() -> int:
     if any(ch.isspace() for ch in token):
         print("IMAGINE_RENDER_TOKEN must not contain whitespace.", file=sys.stderr)
         return 2
+    if len(token) < 32:
+        print("IMAGINE_RENDER_TOKEN must be at least 32 characters.", file=sys.stderr)
+        return 2
+
+    tls_cert = os.environ.get("IMAGINE_RENDER_TLS_CERT", "").strip()
+    tls_key = os.environ.get("IMAGINE_RENDER_TLS_KEY", "").strip()
+    if bool(tls_cert) != bool(tls_key):
+        print("Set both IMAGINE_RENDER_TLS_CERT and IMAGINE_RENDER_TLS_KEY for HTTPS.", file=sys.stderr)
+        return 2
+    if tls_cert:
+        if not Path(tls_cert).is_file() or not Path(tls_key).is_file():
+            print("IMAGINE_RENDER_TLS_CERT and IMAGINE_RENDER_TLS_KEY must point to existing files.", file=sys.stderr)
+            return 2
+        tls_listen8080 = "8080 ssl"
+        tls_listen8188 = "8188 ssl"
+        tls_cert_lines = f"ssl_certificate {tls_cert};\n        ssl_certificate_key {tls_key};"
+    else:
+        tls_listen8080 = "8080"
+        tls_listen8188 = "8188"
+        tls_cert_lines = ""
 
     template = ROOT / "deploy/runpod/nginx.conf"
     nginx_conf = Path("/tmp/imagine-nginx.conf")
-    nginx_conf.write_text(template.read_text(encoding="utf8").replace("__RENDER_TOKEN__", token), encoding="utf8")
+    nginx_conf.write_text(
+        template.read_text(encoding="utf8")
+        .replace("__RENDER_TOKEN__", token)
+        .replace("__TLS_LISTEN_8080__", tls_listen8080)
+        .replace("__TLS_LISTEN_8188__", tls_listen8188)
+        .replace("__TLS_CERT_LINES__", tls_cert_lines),
+        encoding="utf8",
+    )
 
     os.environ["IMAGINE_LLAMA_PORT"] = "18080"
     os.environ["IMAGINE_COMFY_PORT"] = "18188"
@@ -63,7 +90,11 @@ def main() -> int:
     signal.signal(signal.SIGINT, stop)
     code = process.wait()
     proxy.terminate()
-    proxy.wait(timeout=10)
+    try:
+        proxy.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proxy.kill()
+        proxy.wait(timeout=5)
     return code
 
 

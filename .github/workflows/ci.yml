@@ -18,6 +18,16 @@ jobs:
           push: false
           load: true
           tags: imagine-studio-render:test
+      - name: Smoke-test Runpod proxy config
+        run: |
+          docker run --rm --entrypoint sh imagine-studio-render:test -c \
+            "sed -e 's/__TLS_LISTEN_8080__/8080/' -e 's/__TLS_LISTEN_8188__/8188/' -e 's/__TLS_CERT_LINES__//' /app/deploy/runpod/nginx.conf > /tmp/imagine-nginx.conf && nginx -t -c /tmp/imagine-nginx.conf"
+      - name: Smoke-test required Runpod token
+        run: |
+          set +e
+          docker run --rm imagine-studio-render:test >/tmp/runpod-token.out 2>&1
+          code=$?
+          test "$code" -eq 2
 
   backend:
     runs-on: ubuntu-latest
