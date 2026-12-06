@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const fr = {
   servers: 'Serveurs de génération', comfyUrl: 'URL de ComfyUI', llmUrl: 'URL de llama.cpp',
-  renderToken: 'Jeton bearer de génération', renderTokenPlaceholder: 'Jeton bearer facultatif pour les serveurs protégés', generateToken: 'Générer',
+  renderToken: 'Jeton bearer de génération', renderTokenPlaceholder: 'Jeton bearer facultatif pour les serveurs protégés', generateToken: 'Générer', show: 'Afficher', hide: 'Masquer',
   serversHelp: 'Saisissez les URL complètes des serveurs de génération, avec leurs ports (généralement 8188 et 8080). Si un proxy inverse les protège, utilisez le même jeton bearer sur le serveur et ici. Enregistrez hors génération.',
   serversSaved: 'Enregistré et appliqué sans redémarrage. Ces URL remplacent les valeurs de l’environnement sur ce backend web.',
   language: 'Langue', partial: 'Certaines informations sur les modèles et les erreurs du serveur peuvent apparaître en anglais.',

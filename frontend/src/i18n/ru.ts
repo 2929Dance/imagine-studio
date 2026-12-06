@@ -3,7 +3,7 @@ import type { Message } from './types'
 
 export const ru = {
   servers: 'Серверы генерации', comfyUrl: 'URL ComfyUI', llmUrl: 'URL llama.cpp',
-  renderToken: 'Bearer-токен рендера', renderTokenPlaceholder: 'Необязательный bearer-токен для защищённых серверов рендера', generateToken: 'Создать',
+  renderToken: 'Bearer-токен рендера', renderTokenPlaceholder: 'Необязательный bearer-токен для защищённых серверов рендера', generateToken: 'Создать', show: 'Показать', hide: 'Скрыть',
   serversHelp: 'Введите полные URL серверов рендера вместе с портами (обычно 8188 и 8080). Если они защищены обратным прокси, задайте один bearer-токен на хосте и здесь. Сохраняйте, когда генерация не выполняется.',
   serversSaved: 'Сохранено и применено без перезапуска. Эти URL заменяют значения переменных окружения на этом веб-бэкенде.',
   language: 'Язык', partial: 'Некоторые сведения о моделях и сообщения об ошибках сервера могут отображаться на английском языке.',
