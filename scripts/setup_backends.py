@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -187,6 +188,16 @@ def comfy_python() -> Path:
     return COMFY_DIR / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def install_requirements(python: Path, requirements: Path, stamp_name: str) -> None:
+    fingerprint = hashlib.sha256(requirements.read_bytes()).hexdigest()
+    stamp = COMFY_DIR / ".venv" / stamp_name
+    if stamp.is_file() and stamp.read_text(encoding="ascii").strip() == fingerprint:
+        info(f"{requirements.name} unchanged; skipping dependency install")
+        return
+    run(["uv", "pip", "install", "--python", python, "-r", requirements])
+    stamp.write_text(fingerprint, encoding="ascii")
+
+
 def setup_comfy(args: argparse.Namespace) -> None:
     step("ComfyUI")
     ensure_repo("https://github.com/comfyanonymous/ComfyUI", COMFY_DIR, "comfyanonymous/ComfyUI", args.update)
@@ -205,7 +216,7 @@ def setup_comfy(args: argparse.Namespace) -> None:
     else:
         info("PyTorch with CUDA already installed")
     info("installing ComfyUI requirements")
-    run(["uv", "pip", "install", "--python", python, "-r", COMFY_DIR / "requirements.txt"])
+    install_requirements(python, COMFY_DIR / "requirements.txt", ".comfyui-requirements.sha256")
     step("Custom nodes")
     for name, url in CUSTOM_NODES.items():
         info(name)
@@ -213,7 +224,7 @@ def setup_comfy(args: argparse.Namespace) -> None:
         ensure_repo(url, directory, None, args.update)
         requirements = directory / "requirements.txt"
         if requirements.is_file():
-            run(["uv", "pip", "install", "--python", python, "-r", requirements])
+            install_requirements(python, requirements, f".{name}-requirements.sha256")
     step("Model paths")
     write_model_paths()
 
