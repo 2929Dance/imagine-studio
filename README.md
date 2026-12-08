@@ -14,28 +14,64 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 - Embedded PNG/MP4 metadata for easy remix and Civitai model attribution
 - Local SQLite history and a React/Vite interface
 
-## Prerequisites
+## Quick start
 
-- Windows or Linux
-- NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended
-- Python 3.12+
-- `uv`
-- Node.js 22.12+ for the web frontend
-- Git
-- Approximately 70 GB free disk space for models
+### Web-only setup (local)
 
-Automatic rendering setup currently supports NVIDIA/CUDA. Web-only setup can run on a computer without an NVIDIA GPU. CPU, AMD and Intel rendering are not configured automatically.
+The Studio website stays on your computer. Rendering runs on a rented GPU. This computer does not need an NVIDIA GPU, Git, or the model files.
 
-## Quick start locally
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- [Python 3.12+](https://www.python.org/downloads/)
+- [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm. Windows does not install Node. On Linux and macOS, setup runs `nvm install` only when nvm is already installed.
 
-### Windows
+Windows:
+
+```powershell
+scripts\setup-backends.ps1 -WebOnly
+start.bat
+```
+
+Linux:
+
+```bash
+scripts/setup-backends.sh --web-only
+./start.sh
+```
+
+In the launcher, choose **Web only** and start it. Studio is at `http://localhost:5173`. After the cloud GPU is running, open **Settings > Rendering servers** and enter that host's URLs and the shared bearer token.
+
+### Vast.ai (cloud GPU)
+
+Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That link already applies the template filters. Reach the instance through an SSH tunnel. Prefer an offer with a high download speed (the ↓ Mbps figure). See [Vast.ai deployment](docs/vast.md).
+
+> [!NOTE]
+> The first start downloads about 70 GB. The GPU is billed while that download runs, and Vast bills the transfer at the offer's internet rate. A 70 GB volume keeps billing after the GPU is stopped.
+
+### Runpod (cloud GPU)
+
+[Create a Runpod account](https://runpod.io?ref=ufa2782o), then deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). See [Runpod deployment](docs/runpod.md).
+
+### Fully local
+
+#### Prerequisites
+
+- An NVIDIA GPU that `nvidia-smi` can see
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- [Python 3.12+](https://www.python.org/downloads/)
+- [Git](https://git-scm.com/install/)
+
+Rendering setup stops if `nvidia-smi` finds no GPU. CPU, AMD, and Intel GPUs are not detected. [Git](https://git-scm.com/install/) is used to clone ComfyUI. Model files are downloaded later and are not part of this check.
+
+The Studio site also needs [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm. Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present. Windows `setup-backends.ps1` also skips the web dependency install unless `-WebOnly` is set, and that switch skips the GPU engines.
+
+#### Windows
 
 ```powershell
 scripts\setup-backends.ps1
 start.bat
 ```
 
-### Linux
+#### Linux
 
 ```bash
 scripts/setup-backends.sh
@@ -60,39 +96,14 @@ scripts\download-models.bat nsfw
 
 Open the launcher, choose **Everything** or the services you need, and start them. The Studio is normally available at `http://localhost:5173`.
 
-## Quick start with Runpod
-
-[Create a Runpod account](https://runpod.io?ref=ufa2782o).
-
-1. Build or pull the published Runpod render image.
-2. Start a GPU Pod with `/workspace` mounted for persistent engines and models.
-3. Expose ports `8080` and `8188` through Runpod's HTTP Proxy.
-4. Generate a bearer token in **Settings > Rendering servers**.
-5. Set `IMAGINE_RENDER_TOKEN` to that exact token in the Pod.
-6. In Studio, use the Pod's HTTPS proxy URLs and the same bearer token.
-
-Example image:
-
-```text
-ghcr.io/2929dance/imagine-studio-runpod:latest
-```
-
-Runpod HTTP Proxy provides external HTTPS and forwards to the container over HTTP. The container keeps its llama.cpp and ComfyUI services on loopback and protects both public proxy ports with the bearer token.
-
-See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume and direct-TCP/TLS options.
-
-## Quick start with Vast.ai
-
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
-
 ## Documentation
 
 - [Documentation index](docs/index.md)
 - [Installation and setup](docs/setup.md)
 - [Local, split-host and launcher usage](docs/usage.md)
 - [Models and RefMods](docs/models.md)
-- [Runpod deployment](docs/runpod.md)
 - [Vast.ai deployment](docs/vast.md)
+- [Runpod deployment](docs/runpod.md)
 - [Environment variables](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [API](docs/api.md)
