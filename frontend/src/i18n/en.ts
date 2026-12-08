@@ -7,6 +7,7 @@ export const en = {
   generateToken: 'Generate', show: 'Show', hide: 'Hide',
   renderLocation: 'Rendering location', localRendering: 'Local / custom URLs',
   runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Use Pod URLs',
+  checkHealth: 'Check server health', checkingHealth: 'Checking…',
   vastRendering: 'Vast.ai',
   vastHelp: 'Keep an SSH tunnel open from this computer to the Vast instance. Studio then uses the local addresses below. On Vast, do not open public ports 8080 or 8188. Use the same bearer token as IMAGINE_RENDER_TOKEN on the instance.',
   vastSshHost: 'Vast SSH host', vastSshPort: 'Vast SSH port', useVastUrls: 'Use tunnel URLs',

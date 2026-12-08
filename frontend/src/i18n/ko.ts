@@ -9,6 +9,7 @@ export const ko = {
   serversSaved: '저장하고 적용했습니다. 재시작할 필요가 없습니다. 이 URL은 이 웹 백엔드의 환경 기본값을 덮어씁니다.',
   partial: '일부 모델 정보와 서버 오류 메시지는 영어로 표시될 수 있습니다.',
   renderLocation: '렌더링 위치', localRendering: '로컬 / 사용자 지정 URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Pod URL 사용',
+  checkHealth: '서버 상태 확인', checkingHealth: '확인 중…',
   vastRendering: 'Vast.ai',
   vastHelp: '이 컴퓨터에서 Vast 인스턴스로 SSH 터널을 열어 두세요. Studio는 아래의 로컬 주소를 사용합니다. Vast에서 8080과 8188 포트를 공개하지 마세요. 토큰은 인스턴스의 IMAGINE_RENDER_TOKEN과 같아야 합니다.',
   vastSshHost: 'Vast SSH 호스트', vastSshPort: 'Vast SSH 포트', useVastUrls: '터널 URL 사용',

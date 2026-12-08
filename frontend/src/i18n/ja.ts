@@ -9,6 +9,7 @@ export const ja = {
   language: '言語',
   partial: 'モデルの一部の情報やサーバーのエラーメッセージは英語で表示される場合があります。',
   renderLocation: 'レンダリング場所', localRendering: 'ローカル / カスタムURL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Pod URLを使用',
+  checkHealth: 'サーバー状態を確認', checkingHealth: '確認中…',
   vastRendering: 'Vast.ai',
   vastHelp: 'このPCから Vast インスタンスへの SSH トンネルを開いたままにしてください。Studio は下のローカルアドレスを使います。Vast では 8080 と 8188 を公開しないでください。トークンはインスタンスの IMAGINE_RENDER_TOKEN と同じ値にします。',
   vastSshHost: 'Vast SSH ホスト', vastSshPort: 'Vast SSH ポート', useVastUrls: 'トンネル URL を使う',

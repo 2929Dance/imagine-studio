@@ -8,6 +8,7 @@ export const fr = {
   serversSaved: 'Enregistré et appliqué sans redémarrage. Ces URL remplacent les valeurs de l’environnement sur ce backend web.',
   language: 'Langue', partial: 'Certaines informations sur les modèles et les erreurs du serveur peuvent apparaître en anglais.',
   renderLocation: 'Emplacement de génération', localRendering: 'Local / URL personnalisées', runpodRendering: 'Runpod', runpodPodId: 'ID du Pod Runpod', useRunpodPod: 'Utiliser les URL du Pod',
+  checkHealth: 'Vérifier les serveurs', checkingHealth: 'Vérification…',
   vastRendering: 'Vast.ai',
   vastHelp: 'Gardez un tunnel SSH ouvert depuis cet ordinateur vers l’instance Vast. Studio utilise alors les adresses locales ci-dessous. Sur Vast, n’ouvrez pas les ports publics 8080 et 8188. Utilisez le même jeton bearer que IMAGINE_RENDER_TOKEN sur l’instance.',
   vastSshHost: 'Hôte SSH Vast', vastSshPort: 'Port SSH Vast', useVastUrls: 'Utiliser les URL du tunnel',

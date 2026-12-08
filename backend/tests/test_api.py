@@ -382,6 +382,11 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
         assert str(c.app.state.deps.llm.http.base_url).rstrip("/") == wanted["llm_url"]
 
 
+def test_render_server_health_endpoint(ctx):
+    c, _, _ = ctx
+    assert c.get("/api/settings/servers/health").json() == {"comfy_ok": True, "llm_ok": True}
+
+
 @pytest.mark.parametrize("url", [
     "", "render-box:8188", "ftp://render-box:8188", "http://0.0.0.0:8188",
     "http://[::]:8188", "http://user:password@render-box:8188",

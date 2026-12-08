@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/api'
-import type { RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
+import type { RenderServerHealth, RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { CopyButton } from '../components/CopyButton'
 import { useI18n } from '../i18n/I18nProvider'
@@ -88,9 +88,11 @@ function ServerSettings() {
   const [error, setError] = useState<string | null>(null)
   const [showToken, setShowToken] = useState(false)
   const [podId, setPodId] = useState('')
+  const [renderLocation, setRenderLocation] = useState<RenderLocation>('local')
+  const [health, setHealth] = useState<RenderServerHealth | null>(null)
+  const [checkingHealth, setCheckingHealth] = useState(false)
   const [vastHost, setVastHost] = useState('')
   const [vastPort, setVastPort] = useState('')
-  const [renderLocation, setRenderLocation] = useState<RenderLocation>('local')
   useEffect(() => {
     api.servers().then(value => {
       setServers(value)
@@ -116,6 +118,18 @@ function ServerSettings() {
       setError((e as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+  const checkHealth = async () => {
+    setCheckingHealth(true)
+    setError(null)
+    try {
+      setHealth(await api.serverHealth())
+    } catch (e) {
+      setHealth(null)
+      setError((e as Error).message)
+    } finally {
+      setCheckingHealth(false)
     }
   }
   return (
@@ -187,16 +201,18 @@ function ServerSettings() {
               </div>
             </label>
           )}
-          <label>{t('comfyUrl')}
-            <input type="url" required value={servers.comfy_url} disabled={busy}
-              placeholder="http://192.168.1.50:8188"
-              onChange={(e) => { setServers({ ...servers, comfy_url: e.target.value }); setSaved(false) }} />
-          </label>
-          <label>{t('llmUrl')}
-            <input type="url" required value={servers.llm_url} disabled={busy}
-              placeholder="http://192.168.1.50:8080"
-              onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
-          </label>
+          {renderLocation === 'local' && <>
+            <label>{t('comfyUrl')}
+              <input type="url" required value={servers.comfy_url} disabled={busy}
+                placeholder="http://192.168.1.50:8188"
+                onChange={(e) => { setServers({ ...servers, comfy_url: e.target.value }); setSaved(false) }} />
+            </label>
+            <label>{t('llmUrl')}
+              <input type="url" required value={servers.llm_url} disabled={busy}
+                placeholder="http://192.168.1.50:8080"
+                onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
+            </label>
+          </>}
           <label>{t('renderToken')}
             <div style={{ display: 'flex', gap: 8 }}>
               <input type={showToken ? 'text' : 'password'} value={servers.render_token} disabled={busy}
@@ -214,6 +230,15 @@ function ServerSettings() {
               }}>{t('generateToken')}</button>
             </div>
           </label>
+          <div className="server-health">
+            <button type="button" disabled={checkingHealth || busy} onClick={() => void checkHealth()}>
+              {checkingHealth ? t('checkingHealth') : t('checkHealth')}
+            </button>
+            {health && <p className="hint">
+              ComfyUI: <b className={health.comfy_ok ? 'ok' : 'bad'}>{t(health.comfy_ok ? 'online' : 'offline')}</b>
+              {' · '}llama.cpp: <b className={health.llm_ok ? 'ok' : 'bad'}>{t(health.llm_ok ? 'online' : 'offline')}</b>
+            </p>}
+          </div>
           <button type="submit" disabled={busy}>{t('save')}</button>
           {saved && <p className="hint" role="status">{t('serversSaved')}</p>}
         </form>

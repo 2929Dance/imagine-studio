@@ -8,6 +8,7 @@ export const id = {
   serversSaved: 'Disimpan dan diterapkan tanpa memulai ulang. URL ini menggantikan nilai lingkungan pada backend web ini.',
   language: 'Bahasa', partial: 'Sebagian informasi model dan pesan kesalahan server mungkin ditampilkan dalam bahasa Inggris.',
   renderLocation: 'Lokasi rendering', localRendering: 'Lokal / URL kustom', runpodRendering: 'Runpod', runpodPodId: 'ID Pod Runpod', useRunpodPod: 'Gunakan URL Pod',
+  checkHealth: 'Periksa kesehatan server', checkingHealth: 'Memeriksa…',
   vastRendering: 'Vast.ai',
   vastHelp: 'Biarkan terowongan SSH dari komputer ini ke instans Vast tetap terbuka. Studio memakai alamat lokal di bawah. Di Vast, jangan buka port publik 8080 atau 8188. Gunakan token bearer yang sama dengan IMAGINE_RENDER_TOKEN di instans.',
   vastSshHost: 'Host SSH Vast', vastSshPort: 'Port SSH Vast', useVastUrls: 'Gunakan URL terowongan',

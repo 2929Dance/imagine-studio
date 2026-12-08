@@ -8,6 +8,7 @@ export const hi = {
   serversSaved: 'सहेजा और लागू किया गया। पुनः आरंभ आवश्यक नहीं। इस वेब बैकएंड पर ये URL एनवायरनमेंट के डिफ़ॉल्ट मानों की जगह लेंगे।',
   language: 'भाषा', partial: 'मॉडल की कुछ जानकारी और सर्वर के त्रुटि संदेश अंग्रेज़ी में दिखाई दे सकते हैं।',
   renderLocation: 'रेंडरिंग स्थान', localRendering: 'स्थानीय / कस्टम URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: 'Pod URL उपयोग करें',
+  checkHealth: 'सर्वर स्थिति जाँचें', checkingHealth: 'जाँच जारी…',
   vastRendering: 'Vast.ai',
   vastHelp: 'इस कंप्यूटर से Vast इंस्टेंस तक SSH टनल खुली रखें। Studio नीचे के स्थानीय पते इस्तेमाल करेगा। Vast पर पोर्ट 8080 और 8188 सार्वजनिक न खोलें। टोकन इंस्टेंस के IMAGINE_RENDER_TOKEN जैसा ही रखें।',
   vastSshHost: 'Vast SSH होस्ट', vastSshPort: 'Vast SSH पोर्ट', useVastUrls: 'टनल URL इस्तेमाल करें',

@@ -8,6 +8,7 @@ export const zh_TW = {
   serversSaved: '已儲存並套用，無需重新啟動。這些 URL 將覆蓋此 Web 後端的環境變數預設值。',
   language: '語言', partial: '部分模型資訊和伺服器錯誤訊息可能以英文顯示。',
   renderLocation: '渲染位置', localRendering: '本機 / 自訂 URL', runpodRendering: 'Runpod', runpodPodId: 'Runpod Pod ID', useRunpodPod: '使用 Pod URL',
+  checkHealth: '檢查伺服器狀態', checkingHealth: '檢查中…',
   vastRendering: 'Vast.ai',
   vastHelp: '在這台電腦上保持通往 Vast 執行個體的 SSH 通道。Studio 會使用下方的本機位址。請不要在 Vast 上公開 8080 或 8188 連接埠。權杖須與執行個體上的 IMAGINE_RENDER_TOKEN 相同。',
   vastSshHost: 'Vast SSH 主機', vastSshPort: 'Vast SSH 連接埠', useVastUrls: '使用通道 URL',

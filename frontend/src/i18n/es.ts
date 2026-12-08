@@ -9,6 +9,7 @@ export const es = {
   language: 'Idioma',
   partial: 'Parte de la información de los modelos y los mensajes de error del servidor pueden aparecer en inglés.',
   renderLocation: 'Ubicación de generación', localRendering: 'Local / URLs personalizadas', runpodRendering: 'Runpod', runpodPodId: 'ID del Pod de Runpod', useRunpodPod: 'Usar URLs del Pod',
+  checkHealth: 'Comprobar servidores', checkingHealth: 'Comprobando…',
   vastRendering: 'Vast.ai',
   vastHelp: 'Mantén abierto un túnel SSH desde este equipo hasta la instancia de Vast. Studio usará las direcciones locales de abajo. En Vast, no abras los puertos públicos 8080 ni 8188. Usa el mismo token bearer que IMAGINE_RENDER_TOKEN en la instancia.',
   vastSshHost: 'Host SSH de Vast', vastSshPort: 'Puerto SSH de Vast', useVastUrls: 'Usar URLs del túnel',

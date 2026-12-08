@@ -8,6 +8,7 @@ export const ru = {
   serversSaved: 'Сохранено и применено без перезапуска. Эти URL заменяют значения переменных окружения на этом веб-бэкенде.',
   language: 'Язык', partial: 'Некоторые сведения о моделях и сообщения об ошибках сервера могут отображаться на английском языке.',
   renderLocation: 'Расположение рендеринга', localRendering: 'Локально / свои URL', runpodRendering: 'Runpod', runpodPodId: 'ID Pod Runpod', useRunpodPod: 'Использовать URL Pod',
+  checkHealth: 'Проверить серверы', checkingHealth: 'Проверка…',
   vastRendering: 'Vast.ai',
   vastHelp: 'Держите SSH-туннель с этого компьютера к инстансу Vast открытым. Studio будет использовать локальные адреса ниже. Не открывайте публичные порты 8080 и 8188 на Vast. Токен должен совпадать с IMAGINE_RENDER_TOKEN на инстансе.',
   vastSshHost: 'SSH-хост Vast', vastSshPort: 'SSH-порт Vast', useVastUrls: 'Использовать URL туннеля',
