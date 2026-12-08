@@ -19,7 +19,9 @@ Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding*
 ## Network (SSH tunnel)
 
 1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080 or 8188.
-2. Fill the token fields on the instance. Vast rejects an empty value. Generate `IMAGINE_RENDER_TOKEN` in Studio Settings. `CIVITAI_TOKEN` is a Civitai Read Only key, and `HF_TOKEN` is a Hugging Face Read token. See [Installation and setup](setup.md#civitai).
+2. Click **Edit** on the Imagine Studio Render (SSH) template, then fill the token fields. Vast rejects an empty value. Generate `IMAGINE_RENDER_TOKEN` in Studio Settings. `CIVITAI_TOKEN` is a Civitai Read Only key, and `HF_TOKEN` is a Hugging Face Read token. See [Installation and setup](setup.md#civitai).
+
+![Vast template header for Imagine Studio Render (SSH). The pencil button is Edit.](screenshots/vast-template-edit.png)
 
 ![Vast environment variables. IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty and each shows Value cannot be empty.](screenshots/vast-token-settings.png)
 3. Start the instance and wait for setup.
