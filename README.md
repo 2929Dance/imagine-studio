@@ -83,7 +83,7 @@ See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume an
 
 ## Quick start with Vast.ai
 
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. See [Vast.ai deployment](docs/vast.md).
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
 
 ## Documentation
 

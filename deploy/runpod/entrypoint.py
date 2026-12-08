@@ -201,14 +201,14 @@ def main() -> int:
     if result.returncode:
         return result.returncode
 
-    profile = os.environ.get("IMAGINE_MODEL_PROFILE", "sfw").strip().lower()
+    profile = os.environ.get("IMAGINE_MODEL_PROFILE", "nsfw").strip().lower()
     if profile not in ("sfw", "nsfw"):
         print("IMAGINE_MODEL_PROFILE must be 'sfw' or 'nsfw'.", file=sys.stderr)
         return 2
     auto_download = os.environ.get("IMAGINE_AUTODOWNLOAD_MODELS", "true").lower() not in ("0", "false", "no", "off")
     if auto_download:
         if profile == "nsfw" and not os.environ.get("CIVITAI_TOKEN", "").strip():
-            print("NSFW Runpod model downloads require CIVITAI_TOKEN.", file=sys.stderr)
+            print("NSFW model downloads require CIVITAI_TOKEN.", file=sys.stderr)
             return 2
         download = [
             "uv", "run", "--project", str(ROOT / "backend"),

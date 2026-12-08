@@ -11,7 +11,7 @@ This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` an
 3. Expose HTTP ports `8080` and `8188`.
 4. Generate a 64-character token in **Studio Settings > Rendering servers**.
 5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
-6. Set `IMAGINE_MODEL_PROFILE=sfw` (default) or `nsfw`. For `nsfw`, set `CIVITAI_TOKEN` in Runpod; set `HF_TOKEN` for gated Hugging Face repositories.
+6. The default profile is `nsfw`. Set `CIVITAI_TOKEN` in Runpod. Set `IMAGINE_MODEL_PROFILE=sfw` to use the stock profile instead. Set `HF_TOKEN` for gated Hugging Face repositories.
 7. Use the Runpod HTTPS proxy URLs for both servers in Studio Settings, for example:
    - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
    - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`

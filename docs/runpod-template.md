@@ -45,7 +45,7 @@ https://<pod-id>-8188.proxy.runpod.net
 Template defaults:
 
 ```text
-IMAGINE_MODEL_PROFILE=sfw
+IMAGINE_MODEL_PROFILE=nsfw
 IMAGINE_AUTODOWNLOAD_MODELS=true
 IMAGINE_LLAMA_GPU_LAYERS=999
 IMAGINE_LLM_KV_OFFLOAD=true
@@ -58,7 +58,7 @@ LLAMA_CUDA=12.8
 TORCH_INDEX=cu130
 ```
 
-Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
+`IMAGINE_MODEL_PROFILE=nsfw` is the default, so `CIVITAI_TOKEN` is required. Set the profile to `sfw` to use the stock models instead.
 
 ## Help
 

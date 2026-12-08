@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     IMAGINE_WORKFLOWS_DIR=/app/backend/comfy_workflows \
     IMAGINE_LLAMA_PORT=8080 \
     IMAGINE_COMFY_PORT=8188 \
-    IMAGINE_MODEL_PROFILE=sfw \
+    IMAGINE_MODEL_PROFILE=nsfw \
     IMAGINE_AUTODOWNLOAD_MODELS=true
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

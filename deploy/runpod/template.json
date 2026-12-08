@@ -24,7 +24,7 @@
     "env": {
       "IMAGINE_ENGINES_DIR": "/opt/imagine-engines",
       "IMAGINE_MODELS_DIR": "/workspace/models",
-      "IMAGINE_MODEL_PROFILE": "sfw",
+      "IMAGINE_MODEL_PROFILE": "nsfw",
       "IMAGINE_AUTODOWNLOAD_MODELS": "true",
       "IMAGINE_H3_EVICT_TEXT_ENCODER": "true",
       "IMAGINE_LLAMA_GPU_LAYERS": "999",
