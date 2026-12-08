@@ -14,7 +14,17 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 - Embedded PNG/MP4 metadata for easy remix and Civitai model attribution
 - Local SQLite history and a React/Vite interface
 
-## Prerequisites
+## Quick start with Vast.ai
+
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That link already applies the template filters. Reach the instance through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
+
+## Quick start with Runpod
+
+[Create a Runpod account](https://runpod.io?ref=ufa2782o), then deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). See [Runpod deployment](docs/runpod.md).
+
+## Quick start locally
+
+### Prerequisites
 
 - Windows or Linux
 - NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended
@@ -25,8 +35,6 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 - Approximately 70 GB free disk space for models
 
 Automatic rendering setup currently supports NVIDIA/CUDA. Web-only setup can run on a computer without an NVIDIA GPU. CPU, AMD and Intel rendering are not configured automatically.
-
-## Quick start locally
 
 ### Windows
 
@@ -59,14 +67,6 @@ scripts\download-models.bat nsfw
 ```
 
 Open the launcher, choose **Everything** or the services you need, and start them. The Studio is normally available at `http://localhost:5173`.
-
-## Quick start with Vast.ai
-
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That link already applies the template filters. Reach the instance through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
-
-## Quick start with Runpod
-
-[Create a Runpod account](https://runpod.io?ref=ufa2782o), then deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). See [Runpod deployment](docs/runpod.md).
 
 ## Documentation
 
