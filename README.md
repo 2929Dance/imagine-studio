@@ -62,6 +62,8 @@ Open the launcher, choose **Everything** or the services you need, and start the
 
 ## Quick start with Runpod
 
+[Create a Runpod account](https://runpod.io?ref=ufa2782o).
+
 1. Build or pull the published Runpod render image.
 2. Start a GPU Pod with `/workspace` mounted for persistent engines and models.
 3. Expose ports `8080` and `8188` through Runpod's HTTP Proxy.
@@ -79,6 +81,10 @@ Runpod HTTP Proxy provides external HTTPS and forwards to the container over HTT
 
 See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume and direct-TCP/TLS options.
 
+## Quick start with Vast.ai
+
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
+
 ## Documentation
 
 - [Documentation index](docs/index.md)
@@ -86,6 +92,7 @@ See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume an
 - [Local, split-host and launcher usage](docs/usage.md)
 - [Models and RefMods](docs/models.md)
 - [Runpod deployment](docs/runpod.md)
+- [Vast.ai deployment](docs/vast.md)
 - [Environment variables](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [API](docs/api.md)

@@ -12,7 +12,7 @@ The recommended configuration uses one NVIDIA A40, CUDA 13.2, and a 50 GB contai
 
 ### Dependencies
 
-* A Runpod account with access to Secure Cloud.
+* A [Runpod account](https://runpod.io?ref=ufa2782o) with access to Secure Cloud.
 * An NVIDIA A40.
 * A Runpod network/global volume mounted at the default `/workspace`.
 * A published image:
@@ -45,7 +45,7 @@ https://<pod-id>-8188.proxy.runpod.net
 Template defaults:
 
 ```text
-IMAGINE_MODEL_PROFILE=sfw
+IMAGINE_MODEL_PROFILE=nsfw
 IMAGINE_AUTODOWNLOAD_MODELS=true
 IMAGINE_LLAMA_GPU_LAYERS=999
 IMAGINE_LLM_KV_OFFLOAD=true
@@ -58,7 +58,7 @@ LLAMA_CUDA=12.8
 TORCH_INDEX=cu130
 ```
 
-Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
+`IMAGINE_MODEL_PROFILE=nsfw` is the default, so `CIVITAI_TOKEN` is required. Set the profile to `sfw` to use the stock models instead.
 
 ## Help
 

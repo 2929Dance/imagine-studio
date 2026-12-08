@@ -1,5 +1,7 @@
 # Vast.ai render host (SSH tunnel)
 
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994).
+
 Vast.ai does not provide a Runpod-style HTTPS proxy. The recommended secure setup is:
 
 1. Run the render container with **SSH launch mode**.
@@ -14,6 +16,18 @@ Local computer                         Vast.ai GPU instance
 ```
 
 This encrypts traffic with SSH. You do not need Cloudflare, TLS certificates, or public HTTP ports.
+
+## Cost
+
+The first start downloads about **70 GB** of model files. The GPU is billed during that download, so prefer an offer with a high download speed. On the offer card the down arrow (↓) is download and the up arrow (↑) is upload. About 14 Gbps down, as on this card, is much faster for the first 70 GB than a few hundred Mbps:
+
+![Vast.ai offer card. Download speed is the down arrow, about 14196 Mbps, next to an upload speed of about 3958 Mbps.](../../docs/screenshots/vast-download-speed.png)
+
+Vast charges internet by the terabyte, using the upload and download rates in the offer's Price Breakdown, and that first download is the bandwidth setup cost. Rates differ by machine.
+
+![Vast.ai price breakdown. Internet is usage-based, about $3.96 per TB up and $2.60 per TB down. A 70 GB volume is about $0.024 per hour.](../../docs/screenshots/vast-price-breakdown.png)
+
+Stopping the instance stops the GPU charge. The **70 GB volume** in that breakdown keeps billing at about $0.024 per hour (about $0.56 per day, about $17 per month) until you delete it. Instance disk is also billed while the instance exists, including while it is stopped.
 
 ## Image
 
@@ -53,17 +67,22 @@ Use [`template.json`](template.json) as the checklist:
 | Image | `ghcr.io/2929dance/imagine-studio-runpod:latest` |
 | Launch mode | **Interactive shell server, SSH** |
 | Direct SSH | On (prefer machines with open ports) |
-| Disk | At least **120 GB** (models + engines staging) |
+| Disk | **80 GB** container disk |
+| Volume | **70 GB** local volume mounted at `/workspace` |
+| Download | At least **1000 Mbps** (the ↓ figure on the offer card), and at most **$14/TB** |
+| DLP | At least **150** |
+| GPU | At least **24 GB** VRAM |
+| CPU RAM | At least **60 GB** |
 | Ports | **None** for 8080/8188 — leave app ports closed |
 | On-start | Prefer [`onstart.sh`](onstart.sh); template includes a fallback that works on older images |
 | Env | See [`render.env.example`](render.env.example) |
 
 ### Secrets (important)
 
-Do **not** put tokens in a public template. Prefer **Account → Environment Variables** on Vast:
+The template exposes these variables empty. Fill them on the instance or in **Account → Environment Variables**. Do not save real tokens into a public template.
 
 - `IMAGINE_RENDER_TOKEN` — required (generate in Studio Settings)
-- `CIVITAI_TOKEN` — required only for `IMAGINE_MODEL_PROFILE=nsfw`
+- `CIVITAI_TOKEN` — required. The template defaults to `IMAGINE_MODEL_PROFILE=nsfw`. Set the profile to `sfw` to skip it.
 - `HF_TOKEN` — optional, for gated Hugging Face downloads
 
 If the image is private on GHCR, fill Docker login (`ghcr.io` + username + token) in the template.
@@ -75,13 +94,15 @@ vastai create template \
   --name "Imagine Studio Render (SSH)" \
   --image "ghcr.io/2929dance/imagine-studio-runpod" \
   --image_tag "latest" \
-  --env "-e IMAGINE_ENGINES_DIR=/opt/imagine-engines -e IMAGINE_MODELS_DIR=/workspace/models -e IMAGINE_DATA_DIR=/workspace/data -e IMAGINE_MODEL_PROFILE=sfw -e IMAGINE_AUTODOWNLOAD_MODELS=true -e IMAGINE_H3_EVICT_TEXT_ENCODER=true -e IMAGINE_LLAMA_GPU_LAYERS=999 -e IMAGINE_LLM_KV_OFFLOAD=true -e IMAGINE_LLM_CONTEXT_SIZE=3072 -e IMAGINE_LLM_THREADS=8 -e IMAGINE_LLM_BATCH_SIZE=2048 -e IMAGINE_LLM_UBATCH_SIZE=512 -e LLAMA_TAG=b12359 -e LLAMA_CUDA=12.8 -e TORCH_INDEX=cu130" \
+  --env "-e IMAGINE_ENGINES_DIR=/opt/imagine-engines -e IMAGINE_MODELS_DIR=/workspace/models -e IMAGINE_DATA_DIR=/workspace/data -e IMAGINE_MODEL_PROFILE=nsfw -e IMAGINE_AUTODOWNLOAD_MODELS=true -e IMAGINE_H3_EVICT_TEXT_ENCODER=true -e IMAGINE_LLAMA_GPU_LAYERS=999 -e IMAGINE_LLM_KV_OFFLOAD=true -e IMAGINE_LLM_CONTEXT_SIZE=3072 -e IMAGINE_LLM_THREADS=8 -e IMAGINE_LLM_BATCH_SIZE=2048 -e IMAGINE_LLM_UBATCH_SIZE=512 -e LLAMA_TAG=b12359 -e LLAMA_CUDA=12.8 -e TORCH_INDEX=cu130 -e IMAGINE_RENDER_TOKEN= -e CIVITAI_TOKEN= -e HF_TOKEN=" \
   --onstart-cmd 'if [ -f /app/deploy/vast/onstart.sh ]; then bash /app/deploy/vast/onstart.sh; else env | grep -E "^(IMAGINE_|CIVITAI_|HF_|LLAMA_|TORCH_)" >> /etc/environment || true; touch "$HOME/.no_auto_tmux" || true; exec python /entrypoint.py; fi' \
-  --disk_space 120 \
+  --disk_space 80 \
   --ssh --direct \
-  --search_params "gpu_ram>=24 num_gpus=1 inet_down>=100 direct_port_count>=1 disk_space>=120" \
+  --search_params "gpu_ram>=24 cpu_ram>=60 num_gpus=1 inet_down>=1000 inet_down_cost<=0.013671875 dlperf>=150 direct_port_count>=1 disk_space>=80" \
   --desc "Imagine Studio render host; access via SSH tunnel only"
 ```
+
+`gpu_ram` and `cpu_ram` in that query are gigabytes; the CLI stores megabytes. `inet_down_cost` is dollars per GB, so `0.013671875` is $14 per TB. `dlperf` is the DLP score.
 
 Then set `IMAGINE_RENDER_TOKEN` (and optional download tokens) as account or instance environment variables before renting.
 

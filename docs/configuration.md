@@ -102,7 +102,7 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 | `TORCH_INDEX` | `cu130` | PyTorch wheel index suffix. |
 | `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. |
 | `HF_TOKEN` | unset | Hugging Face token for gated repositories. |
-| `IMAGINE_MODEL_PROFILE` | `sfw` | Runpod model profile downloaded automatically: `sfw` or `nsfw`. |
+| `IMAGINE_MODEL_PROFILE` | `nsfw` on Runpod and Vast.ai | Model profile downloaded automatically: `nsfw` or `sfw`. The `nsfw` profile requires `CIVITAI_TOKEN`. |
 | `IMAGINE_AUTODOWNLOAD_MODELS` | `true` | Runpod downloads the selected model profile before starting rendering services. Set `false` to skip. |
 
 ## Runpod
