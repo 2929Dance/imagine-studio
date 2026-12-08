@@ -1,7 +1,7 @@
 {
   "name": "Imagine Studio Render (SSH)",
   "desc": "GPU render host for Imagine Studio (ComfyUI + llama.cpp). Secure access via SSH local port forwarding — do not open public HTTP ports.",
-  "readme": "Use SSH local port forwarding from your computer, then point Studio at http://127.0.0.1:8080 and http://127.0.0.1:8188 with the shared IMAGINE_RENDER_TOKEN. Full setup: https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md",
+  "readme": "Set up the local website first: https://github.com/2929Dance/imagine-studio#web-only-setup-local . Then use SSH local port forwarding and point Studio at http://127.0.0.1:8080 and http://127.0.0.1:8188 with the shared IMAGINE_RENDER_TOKEN. Full setup: https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md",
   "image": "ghcr.io/2929dance/imagine-studio-runpod",
   "tag": "latest",
   "env": "-e IMAGINE_ENGINES_DIR=/opt/imagine-engines -e IMAGINE_MODELS_DIR=/workspace/models -e IMAGINE_DATA_DIR=/workspace/data -e IMAGINE_MODEL_PROFILE=nsfw -e IMAGINE_AUTODOWNLOAD_MODELS=true -e IMAGINE_H3_EVICT_TEXT_ENCODER=true -e IMAGINE_LLAMA_GPU_LAYERS=999 -e IMAGINE_LLM_KV_OFFLOAD=true -e IMAGINE_LLM_CONTEXT_SIZE=3072 -e IMAGINE_LLM_THREADS=8 -e IMAGINE_LLM_BATCH_SIZE=2048 -e IMAGINE_LLM_UBATCH_SIZE=512 -e LLAMA_TAG=b12359 -e LLAMA_CUDA=12.8 -e TORCH_INDEX=cu130 -e IMAGINE_RENDER_TOKEN= -e CIVITAI_TOKEN= -e HF_TOKEN=",

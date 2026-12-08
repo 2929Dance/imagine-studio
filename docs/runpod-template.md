@@ -1,6 +1,8 @@
 # Imagine Studio Runpod Render Pod
 
-A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services. Source and setup docs: [github.com/2929Dance/imagine-studio](https://github.com/2929Dance/imagine-studio).
+Set up the local website first. Follow [Web-only setup (local)](https://github.com/2929Dance/imagine-studio#web-only-setup-local) in the [Imagine Studio repository](https://github.com/2929Dance/imagine-studio). This template is only the cloud GPU.
+
+A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services.
 
 ## Description
 
