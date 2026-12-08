@@ -19,8 +19,11 @@
   "private": true,
   "extra_filters": {
     "gpu_ram": { "gte": 24000 },
+    "cpu_ram": { "gte": 60000 },
     "num_gpus": { "eq": 1 },
     "inet_down": { "gte": 1000 },
+    "inet_down_cost": { "lte": 0.013671875 },
+    "dlperf": { "gte": 150 },
     "direct_port_count": { "gte": 1 },
     "disk_space": { "gte": 80 }
   },
@@ -32,7 +35,7 @@
   "notes": {
     "security": "Do not add -p 8080:8080 or -p 8188:8188. App ports stay private; reach them only through an SSH tunnel.",
     "secrets": "IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty template fields. Fill them per instance. Never commit real tokens.",
-    "units": "extra_filters.gpu_ram is MB (24000 = 24 GB). inet_down is Mbps.",
+    "units": "extra_filters.gpu_ram and cpu_ram are MB (24000 = 24 GB, 60000 = 60 GB). inet_down is Mbps. inet_down_cost is USD per GB (0.013671875 = $14/TB). dlperf is the DLP score.",
     "image": "Reuses the published Runpod render image. The onstart field falls back to `python /entrypoint.py` until a build that includes deploy/vast/onstart.sh is published."
   }
 }

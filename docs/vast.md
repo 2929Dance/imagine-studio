@@ -51,7 +51,7 @@ Full walkthrough: [`deploy/vast/README.md`](../deploy/vast/README.md). Template 
 
 ## Storage and cost
 
-Keep models on a **70 GB local volume** mounted at `/workspace`. The template asks for **80 GB** of container disk. Engines live at `/opt/imagine-engines` on that disk. Generated media stays on the local web backend; ComfyUI output is downloaded over the API through the tunnel. The template also requires at least **1000 Mbps** download and **24 GB** of GPU VRAM.
+Keep models on a **70 GB local volume** mounted at `/workspace`. The template asks for **80 GB** of container disk. Engines live at `/opt/imagine-engines` on that disk. Generated media stays on the local web backend; ComfyUI output is downloaded over the API through the tunnel. The template also requires at least **1000 Mbps** download, a download price of at most **$14 per TB**, a DLP score of at least **150**, **24 GB** of GPU VRAM, and **60 GB** of CPU RAM.
 
 The first start downloads about **70 GB** of model files. The GPU is billed while that download runs, so pick an offer with a high **download** speed. On the offer card the down arrow (↓) is download and the up arrow (↑) is upload. This card is about 14 Gbps down, which finishes 70 GB much sooner than a link of a few hundred Mbps:
 

@@ -15,7 +15,7 @@ Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template ther
 * A [Vast.ai account](https://cloud.vast.ai/?ref_id=899994) and an SSH public key registered on the account.
 * An NVIDIA GPU with at least 24 GB VRAM.
 * **80 GB** of container disk, plus a **70 GB** local volume mounted at `/workspace` for the model download.
-* At least **24 GB** of GPU VRAM and **1000 Mbps** download (the ↓ figure on the offer card).
+* At least **24 GB** of GPU VRAM, **60 GB** of CPU RAM, a DLP score of at least **150**, and **1000 Mbps** download (the ↓ figure on the offer card). Download bandwidth must cost no more than **$14 per TB**.
 * Expect about **70 GB** of model downloads on first start. The GPU bills during that download. Vast also bills that transfer at the offer's per-TB internet rate; that fee is the bandwidth setup cost. The 70 GB volume keeps billing after the GPU is stopped (on one offer, about $0.024 per hour). Check the offer's Price Breakdown.
 * A published image:
 

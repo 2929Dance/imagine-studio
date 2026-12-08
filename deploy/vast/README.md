@@ -69,8 +69,10 @@ Use [`template.json`](template.json) as the checklist:
 | Direct SSH | On (prefer machines with open ports) |
 | Disk | **80 GB** container disk |
 | Volume | **70 GB** local volume mounted at `/workspace` |
-| Download | At least **1000 Mbps** (the ↓ figure on the offer card) |
+| Download | At least **1000 Mbps** (the ↓ figure on the offer card), and at most **$14/TB** |
+| DLP | At least **150** |
 | GPU | At least **24 GB** VRAM |
+| CPU RAM | At least **60 GB** |
 | Ports | **None** for 8080/8188 — leave app ports closed |
 | On-start | Prefer [`onstart.sh`](onstart.sh); template includes a fallback that works on older images |
 | Env | See [`render.env.example`](render.env.example) |
@@ -96,9 +98,11 @@ vastai create template \
   --onstart-cmd 'if [ -f /app/deploy/vast/onstart.sh ]; then bash /app/deploy/vast/onstart.sh; else env | grep -E "^(IMAGINE_|CIVITAI_|HF_|LLAMA_|TORCH_)" >> /etc/environment || true; touch "$HOME/.no_auto_tmux" || true; exec python /entrypoint.py; fi' \
   --disk_space 80 \
   --ssh --direct \
-  --search_params "gpu_ram>=24 num_gpus=1 inet_down>=1000 direct_port_count>=1 disk_space>=80" \
+  --search_params "gpu_ram>=24 cpu_ram>=60 num_gpus=1 inet_down>=1000 inet_down_cost<=0.013671875 dlperf>=150 direct_port_count>=1 disk_space>=80" \
   --desc "Imagine Studio render host; access via SSH tunnel only"
 ```
+
+`gpu_ram` and `cpu_ram` in that query are gigabytes; the CLI stores megabytes. `inet_down_cost` is dollars per GB, so `0.013671875` is $14 per TB. `dlperf` is the DLP score.
 
 Then set `IMAGINE_RENDER_TOKEN` (and optional download tokens) as account or instance environment variables before renting.
 
