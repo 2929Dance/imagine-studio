@@ -12,11 +12,11 @@ Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template ther
 
 ### Dependencies
 
-* A [Vast.ai account](https://cloud.vast.ai/?ref_id=899994), the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)), and an SSH public key registered on the account. The template link applies the offer filters.
+* The [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)) and an SSH public key registered on the account. The template link applies the offer filters.
 * An NVIDIA GPU with at least 24 GB VRAM. For longer and high-resolution videos, use an RTX Pro 5000, RTX 5090, or RTX Pro 6000.
 * **80 GB** of container disk, plus a **70 GB** local volume mounted at `/workspace` for the model download.
 * At least **24 GB** of GPU VRAM, **60 GB** of CPU RAM, a DLP score of at least **150**, and **1000 Mbps** download (the ↓ figure on the offer card). Download bandwidth must cost no more than **$14 per TB**. Prefer an RTX Pro 5000, RTX 5090, or RTX Pro 6000 for longer and high-resolution videos.
-* Expect about **70 GB** of model downloads on first start. The GPU bills during that download. Vast also bills that transfer at the offer's per-TB internet rate; that fee is the bandwidth setup cost. The 70 GB volume keeps billing after the GPU is stopped (on one offer, about $0.024 per hour). Check the offer's Price Breakdown.
+* Check the offer's Price Breakdown for the per-TB internet rate and the volume price.
 * A published image:
 
 ```text
@@ -28,6 +28,9 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
   * `CIVITAI_TOKEN`: required for the NSFW model profile. Create a Read Only key; see [Installation and setup](setup.md#civitai).
   * `HF_TOKEN`: optional for gated Hugging Face downloads. Create a Read token; see [Installation and setup](setup.md#hugging-face).
 * Local Imagine Studio running in Web-only mode.
+
+> [!NOTE]
+> The first start downloads about **70 GB**. The GPU bills during that download, and Vast bills the transfer at the offer's per-TB internet rate. That fee is the bandwidth setup cost. The 70 GB volume keeps billing after the GPU is stopped (on one offer, about $0.024 per hour).
 
 ### Using the template
 

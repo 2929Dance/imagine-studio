@@ -19,16 +19,6 @@ Use an RTX Pro 5000, RTX 5090, or RTX Pro 6000. Those cards are the ones that ha
 
 The web/backend computer stays local and owns the gallery. The GPU pod is disposable after the queue drains. The network volume keeps the downloaded weights.
 
-## Recommended image
-
-Use a published GHCR image:
-
-```text
-ghcr.io/2929dance/imagine-studio-runpod:latest
-```
-
-Manual workflow_dispatch builds can publish a custom tag. Publishing a GitHub Release publishes semantic-version tags and `latest` for stable releases.
-
 ## Build
 
 From the repository root:

@@ -1,6 +1,6 @@
 # Vast.ai render host (SSH tunnel)
 
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That search already includes the template filters.
+Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That search already includes the template filters.
 
 Vast.ai does not provide a Runpod-style HTTPS proxy. The recommended secure setup is:
 
@@ -19,11 +19,14 @@ This encrypts traffic with SSH. You do not need Cloudflare, TLS certificates, or
 
 ## Cost
 
-The first start downloads about **70 GB** of model files. The GPU is billed during that download, so prefer an offer with a high download speed. On the offer card the down arrow (↓) is download and the up arrow (↑) is upload. About 14 Gbps down, as on this card, is much faster for the first 70 GB than a few hundred Mbps:
+> [!NOTE]
+> The first start downloads about **70 GB** of model files. The GPU is billed during that download, and Vast bills the transfer at the offer's per-TB internet rate. That fee is the bandwidth setup cost. A 70 GB volume keeps billing after the GPU is stopped.
+
+Prefer an offer with a high download speed. On the offer card the down arrow (↓) is download and the up arrow (↑) is upload. About 14 Gbps down, as on this card, is much faster for the first 70 GB than a few hundred Mbps:
 
 ![Vast.ai offer card. Download speed is the down arrow, about 14196 Mbps, next to an upload speed of about 3958 Mbps.](../../docs/screenshots/vast-download-speed.png)
 
-Vast charges internet by the terabyte, using the upload and download rates in the offer's Price Breakdown, and that first download is the bandwidth setup cost. Rates differ by machine.
+Vast charges internet by the terabyte, using the upload and download rates in the offer's Price Breakdown. Rates differ by machine.
 
 ![Vast.ai price breakdown. Internet is usage-based, about $3.96 per TB up and $2.60 per TB down. A 70 GB volume is about $0.024 per hour.](../../docs/screenshots/vast-price-breakdown.png)
 
@@ -79,7 +82,9 @@ Use [`template.json`](template.json) as the checklist:
 
 ### Secrets (important)
 
-The template exposes these variables empty. Fill them on the instance or in **Account → Environment Variables**. Do not save real tokens into a public template.
+The template exposes these variables empty. Fill them on the instance before renting. Vast rejects an empty value, as in the screenshot below. Do not save real tokens into a public template.
+
+![Vast environment variables. IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty and each shows Value cannot be empty.](../../docs/screenshots/vast-token-settings.png)
 
 - `IMAGINE_RENDER_TOKEN` — required (generate in Studio Settings)
 - `CIVITAI_TOKEN` — required. The template defaults to `IMAGINE_MODEL_PROFILE=nsfw`. Set the profile to `sfw` to skip it.
