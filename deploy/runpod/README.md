@@ -1,5 +1,7 @@
 # Runpod render host
 
+[Create a Runpod account](https://runpod.io?ref=ufa2782o).
+
 ## Normal setup: Runpod HTTP Proxy
 
 This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.

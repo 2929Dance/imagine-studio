@@ -1,5 +1,7 @@
 # Runpod rendering host
 
+[Create a Runpod account](https://runpod.io?ref=ufa2782o).
+
 The recommended layout is:
 
 ```text

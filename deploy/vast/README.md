@@ -1,5 +1,7 @@
 # Vast.ai render host (SSH tunnel)
 
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994).
+
 Vast.ai does not provide a Runpod-style HTTPS proxy. The recommended secure setup is:
 
 1. Run the render container with **SSH launch mode**.

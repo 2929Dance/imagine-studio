@@ -1,5 +1,7 @@
 # Vast.ai rendering host
 
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994).
+
 The recommended layout is:
 
 ```text

@@ -12,7 +12,7 @@ The recommended configuration uses one NVIDIA A40, CUDA 13.2, and a 50 GB contai
 
 ### Dependencies
 
-* A Runpod account with access to Secure Cloud.
+* A [Runpod account](https://runpod.io?ref=ufa2782o) with access to Secure Cloud.
 * An NVIDIA A40.
 * A Runpod network/global volume mounted at the default `/workspace`.
 * A published image:

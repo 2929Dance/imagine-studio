@@ -12,7 +12,7 @@ Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template ther
 
 ### Dependencies
 
-* A Vast.ai account and an SSH public key registered on the account.
+* A [Vast.ai account](https://cloud.vast.ai/?ref_id=899994) and an SSH public key registered on the account.
 * An NVIDIA GPU with at least 24 GB VRAM.
 * Enough instance disk for models (about **120 GB** recommended).
 * A published image:
