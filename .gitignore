@@ -29,3 +29,6 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+.agents/
+.cursor/
+skills-lock.json
