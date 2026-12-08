@@ -23,6 +23,8 @@ Reuse the published render image (same as Runpod):
 ghcr.io/2929dance/imagine-studio-runpod:latest
 ```
 
+That image includes OpenSSH. Vast's `/.launch` starts `/usr/sbin/sshd` and also calls the `ssh` client. A build from before that package was added fails with `sshd: No such file or directory`. Republish the image before renting again.
+
 Build locally from the repository root if needed:
 
 ```bash

@@ -15,7 +15,16 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git curl ca-certificates tar bzip2 libgl1 libglib2.0-0 libgomp1 pciutils nginx build-essential \
+    openssh-server openssh-client \
     && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/sshd \
+    && chmod 755 /run/sshd \
+    && ssh-keygen -A \
+    && printf '%s\n' \
+         'PermitRootLogin yes' \
+         'PasswordAuthentication no' \
+         'PubkeyAuthentication yes' \
+       > /etc/ssh/sshd_config.d/imagine.conf \
     && pip install --no-cache-dir uv
 
 WORKDIR /app
