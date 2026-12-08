@@ -112,7 +112,7 @@ export const fr = {
   mute: 'Couper le son', unmute: 'Activer le son', muteKey: 'Couper le son (m)', unmuteKey: 'Activer le son (m)', openVideo: 'Ouvrir les détails de la vidéo',
   showAllVideos: 'Afficher toutes les vidéos', loadVideosError: 'Impossible de charger les vidéos : {error}', retry: 'Réessayer', noVideos: 'Aucune vidéo pour le moment.',
   copy: 'Copier', copied: 'Copié', copyFailed: 'Échec de la copie', copyPrompt: 'Copier le prompt',
-  copyFailedHelp: 'La copie a échoué. Sélectionnez le prompt et copiez-le manuellement.',
+  copyFailedHelp: 'La copie a échoué. Sélectionnez le texte et copiez-le manuellement.',
   addedTags: 'Ajout : {names}', noTagMatches: 'Aucune étiquette correspondante', addTagsFirst: 'Ajoutez d’abord des étiquettes pour pouvoir les sélectionner',
   showTagged: 'Afficher les éléments portant l’étiquette {name}', removeNamed: 'Retirer {name}', tagPlaceholder: '+ étiquette',
   autoTag: 'Marquage auto', tagging: 'Marquage…', autoTagHelp: 'Laisser le LLM choisir des étiquettes existantes selon le prompt',

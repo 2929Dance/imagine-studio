@@ -109,7 +109,7 @@ export const ko = {
   mute: '음소거', unmute: '음소거 해제', muteKey: '음소거(m)', unmuteKey: '음소거 해제(m)', openVideo: '비디오 세부 정보 열기',
   showAllVideos: '모든 비디오 표시', loadVideosError: '비디오를 불러오지 못했습니다: {error}', retry: '다시 시도', noVideos: '아직 비디오가 없습니다.',
   copy: '복사', copied: '복사됨', copyFailed: '복사 실패', copyPrompt: '프롬프트 복사',
-  copyFailedHelp: '복사하지 못했습니다. 프롬프트를 선택해 직접 복사하세요.',
+  copyFailedHelp: '복사하지 못했습니다. 텍스트를 선택해 직접 복사하세요.',
   addedTags: '{names} 추가됨', noTagMatches: '일치하는 태그 없음', addTagsFirst: '선택 목록이 생기도록 먼저 태그를 추가하세요',
   showTagged: '{name} 태그가 있는 모든 항목 표시', removeNamed: '{name} 제거', tagPlaceholder: '+ 태그',
   autoTag: '자동 태그', tagging: '태그 지정 중…', autoTagHelp: '프롬프트를 기준으로 기존 태그에서 LLM이 선택하도록 합니다',

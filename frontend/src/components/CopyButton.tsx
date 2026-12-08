@@ -19,7 +19,7 @@ function copyWithSelection(text: string) {
   }
 }
 
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
   const { t } = useI18n()
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -40,15 +40,16 @@ export function CopyButton({ text }: { text: string }) {
       }
       setStatus('copied')
     } catch (error) {
-      console.error('Could not copy prompt:', error)
+      console.error('Could not copy text:', error)
       setStatus('failed')
     }
     timer.current = setTimeout(() => setStatus('idle'), 3000)
   }
 
   return (
-    <button type="button" className="ghost copy" onClick={copy} aria-live="polite"
-      title={t(status === 'failed' ? 'copyFailedHelp' : 'copyPrompt')}>
+    <button type="button" className="copy" onClick={copy} aria-live="polite"
+      aria-label={status === 'copied' ? t('copied') : status === 'failed' ? t('copyFailed') : (label ?? t('copy'))}
+      title={status === 'failed' ? t('copyFailedHelp') : status === 'copied' ? t('copied') : (label ?? t('copy'))}>
       {t(status === 'copied' ? 'copied' : status === 'failed' ? 'copyFailed' : 'copy')}
     </button>
   )

@@ -105,7 +105,7 @@ export const id = {
   mute: 'Bisukan', unmute: 'Aktifkan suara', muteKey: 'Bisukan (m)', unmuteKey: 'Aktifkan suara (m)', openVideo: 'Buka detail video',
   showAllVideos: 'Tampilkan semua video', loadVideosError: 'Video tidak dapat dimuat: {error}', retry: 'Coba lagi', noVideos: 'Belum ada video.',
   copy: 'Salin', copied: 'Tersalin', copyFailed: 'Gagal menyalin', copyPrompt: 'Salin prompt',
-  copyFailedHelp: 'Gagal menyalin. Pilih prompt dan salin secara manual.',
+  copyFailedHelp: 'Gagal menyalin. Pilih teks dan salin secara manual.',
   addedTags: 'Ditambahkan: {names}', noTagMatches: 'Tidak ada tag yang cocok', addTagsFirst: 'Tambahkan tag terlebih dahulu agar dapat dipilih',
   showTagged: 'Tampilkan semua item dengan tag {name}', removeNamed: 'Hapus {name}', tagPlaceholder: '+ tag',
   autoTag: 'Tag otomatis', tagging: 'Menambahkan tag…', autoTagHelp: 'Biarkan LLM memilih dari tag yang ada berdasarkan prompt',

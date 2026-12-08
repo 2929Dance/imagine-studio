@@ -124,7 +124,7 @@ export const de = {
   mute: 'Stumm', unmute: 'Ton an', muteKey: 'Stumm (m)', unmuteKey: 'Ton an (m)', openVideo: 'Videodetails öffnen',
   showAllVideos: 'Alle Videos anzeigen', loadVideosError: 'Videos konnten nicht geladen werden: {error}', retry: 'Wiederholen', noVideos: 'Noch keine Videos.',
   copy: 'Kopieren', copied: 'Kopiert', copyFailed: 'Kopieren fehlgeschlagen', copyPrompt: 'Prompt kopieren',
-  copyFailedHelp: 'Kopieren fehlgeschlagen. Markiere den Prompt und kopiere ihn manuell.',
+  copyFailedHelp: 'Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn manuell.',
   addedTags: 'Hinzugefügt: {names}', noTagMatches: 'Keine passenden Tags', addTagsFirst: 'Füge zuerst Tags hinzu, damit eine Auswahlliste verfügbar ist',
   showTagged: 'Alle Elemente mit Tag {name} anzeigen', removeNamed: '{name} entfernen', tagPlaceholder: '+ Tag',
   autoTag: 'Automatisch taggen', tagging: 'Tags werden gesetzt…', autoTagHelp: 'Das LLM Tags anhand des Prompts aus den vorhandenen Tags wählen lassen',

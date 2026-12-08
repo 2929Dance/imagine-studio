@@ -125,7 +125,7 @@ export const en = {
   mute: 'Mute', unmute: 'Unmute', muteKey: 'Mute (m)', unmuteKey: 'Unmute (m)', openVideo: 'Open video details',
   showAllVideos: 'Show all videos', loadVideosError: 'Could not load videos: {error}', retry: 'Retry', noVideos: 'No videos yet.',
   copy: 'Copy', copied: 'Copied', copyFailed: 'Copy failed', copyPrompt: 'Copy prompt',
-  copyFailedHelp: 'Copy failed. Select the prompt and copy it manually.',
+  copyFailedHelp: 'Copy failed. Select the text and copy it manually.',
   addedTags: 'Added {names}', noTagMatches: 'No matching tags', addTagsFirst: 'Add some tags first so there is a list to choose from',
   showTagged: 'Show everything tagged {name}', removeNamed: 'Remove {name}', tagPlaceholder: '+ tag',
   autoTag: 'Auto-tag', tagging: 'Tagging…', autoTagHelp: 'Let the LLM pick from the existing tags based on the prompt',
