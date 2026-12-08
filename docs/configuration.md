@@ -100,8 +100,8 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 | `LLAMA_TAG` | `b12359` | llama.cpp release/tag to install. `latest` is accepted by setup scripts. |
 | `LLAMA_CUDA` | `13.5` locally, `12.8` in Runpod | Prebuilt CUDA package flavor. Runpod uses 12.8 for compatibility with current CUDA 13.2 hosts. |
 | `TORCH_INDEX` | `cu130` | PyTorch wheel index suffix. |
-| `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. |
-| `HF_TOKEN` | unset | Hugging Face token for gated repositories. |
+| `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. Create a Read Only key; see [Installation and setup](setup.md#civitai). |
+| `HF_TOKEN` | unset | Hugging Face token for gated repositories. Create a Read token; see [Installation and setup](setup.md#hugging-face). |
 | `IMAGINE_MODEL_PROFILE` | `nsfw` on Runpod and Vast.ai | Model profile downloaded automatically: `nsfw` or `sfw`. The `nsfw` profile requires `CIVITAI_TOKEN`. |
 | `IMAGINE_AUTODOWNLOAD_MODELS` | `true` | Runpod downloads the selected model profile before starting rendering services. Set `false` to skip. |
 

@@ -7,11 +7,11 @@
 This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.
 
 1. Build and push the image.
-2. Start a Runpod Pod with this image and keep the Runpod network/global volume mounted at `/workspace`.
+2. Start a Pod on an RTX Pro 5000, RTX 5090, or RTX Pro 6000. Use an **80 GB** container disk and a **70 GB** network volume mounted at `/workspace`.
 3. Expose HTTP ports `8080` and `8188`.
 4. Generate a 64-character token in **Studio Settings > Rendering servers**.
 5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
-6. The default profile is `nsfw`. Set `CIVITAI_TOKEN` in Runpod. Set `IMAGINE_MODEL_PROFILE=sfw` to use the stock profile instead. Set `HF_TOKEN` for gated Hugging Face repositories.
+6. The default profile is `nsfw`. Set `CIVITAI_TOKEN` in Runpod. Set `IMAGINE_MODEL_PROFILE=sfw` to use the stock profile instead. Set `HF_TOKEN` for gated Hugging Face repositories. See [Installation and setup](../../docs/setup.md#civitai).
 7. Use the Runpod HTTPS proxy URLs for both servers in Studio Settings, for example:
    - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
    - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`
@@ -22,9 +22,9 @@ Published images are available from GHCR:
 ghcr.io/2929dance/imagine-studio-runpod:<tag>
 ```
 
-Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. Published packages are public or private according to the repository package visibility settings.
+Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. The published image is public, so a registry login is not required.
 
-Create an `Imagine Studio A40` template from [`template.json`](template.json). Attach the network/global volume at `/workspace`. Model weights are stored at `/workspace/models`; engines and Python/CUDA packages stay at `/opt/imagine-engines` on the Pod container disk. See [Runpod A40 template](../../docs/runpod-template.md).
+Deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o), or create one from [`template.json`](template.json). Attach a **70 GB** network volume at `/workspace`. Downloaded weights stay at `/workspace/models`. Engines and the staged checkpoints stay at `/opt/imagine-engines` on the **80 GB** container disk. See [Runpod template](../../docs/runpod-template.md).
 
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
 

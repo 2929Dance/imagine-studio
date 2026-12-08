@@ -60,30 +60,13 @@ scripts\download-models.bat nsfw
 
 Open the launcher, choose **Everything** or the services you need, and start them. The Studio is normally available at `http://localhost:5173`.
 
-## Quick start with Runpod
-
-[Create a Runpod account](https://runpod.io?ref=ufa2782o).
-
-1. Build or pull the published Runpod render image.
-2. Start a GPU Pod with `/workspace` mounted for persistent engines and models.
-3. Expose ports `8080` and `8188` through Runpod's HTTP Proxy.
-4. Generate a bearer token in **Settings > Rendering servers**.
-5. Set `IMAGINE_RENDER_TOKEN` to that exact token in the Pod.
-6. In Studio, use the Pod's HTTPS proxy URLs and the same bearer token.
-
-Example image:
-
-```text
-ghcr.io/2929dance/imagine-studio-runpod:latest
-```
-
-Runpod HTTP Proxy provides external HTTPS and forwards to the container over HTTP. The container keeps its llama.cpp and ComfyUI services on loopback and protects both public proxy ports with the bearer token.
-
-See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume and direct-TCP/TLS options.
-
 ## Quick start with Vast.ai
 
 [Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
+
+## Quick start with Runpod
+
+[Create a Runpod account](https://runpod.io?ref=ufa2782o), then deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). See [Runpod deployment](docs/runpod.md).
 
 ## Documentation
 
@@ -91,8 +74,8 @@ See [Runpod deployment](docs/runpod.md) for the pod layout, persistent volume an
 - [Installation and setup](docs/setup.md)
 - [Local, split-host and launcher usage](docs/usage.md)
 - [Models and RefMods](docs/models.md)
-- [Runpod deployment](docs/runpod.md)
 - [Vast.ai deployment](docs/vast.md)
+- [Runpod deployment](docs/runpod.md)
 - [Environment variables](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [API](docs/api.md)

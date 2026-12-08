@@ -71,7 +71,7 @@ Use [`template.json`](template.json) as the checklist:
 | Volume | **70 GB** local volume mounted at `/workspace` |
 | Download | At least **1000 Mbps** (the ↓ figure on the offer card), and at most **$14/TB** |
 | DLP | At least **150** |
-| GPU | At least **24 GB** VRAM |
+| GPU | At least **24 GB** VRAM. RTX Pro 5000, RTX 5090, or RTX Pro 6000 for longer and high-resolution videos |
 | CPU RAM | At least **60 GB** |
 | Ports | **None** for 8080/8188 — leave app ports closed |
 | On-start | Prefer [`onstart.sh`](onstart.sh); template includes a fallback that works on older images |
@@ -85,7 +85,7 @@ The template exposes these variables empty. Fill them on the instance or in **Ac
 - `CIVITAI_TOKEN` — required. The template defaults to `IMAGINE_MODEL_PROFILE=nsfw`. Set the profile to `sfw` to skip it.
 - `HF_TOKEN` — optional, for gated Hugging Face downloads
 
-If the image is private on GHCR, fill Docker login (`ghcr.io` + username + token) in the template.
+Create both keys with [Installation and setup](../../docs/setup.md#civitai). Civitai uses a **Read Only** API key. Hugging Face uses a **Read** access token.
 
 ### CLI
 
@@ -118,7 +118,7 @@ exec python /entrypoint.py
 
 ## Rent an instance
 
-1. Select the template and a GPU with **≥ 24 GB VRAM** (A40-class is a good match).
+1. Select the template and a GPU with **≥ 24 GB VRAM**. An RTX Pro 5000, RTX 5090, or RTX Pro 6000 is the match for longer and high-resolution videos.
 2. Prefer **direct SSH** offers when available (faster than proxy SSH).
 3. Confirm **no** public mappings for 8080/8188.
 4. Confirm `IMAGINE_RENDER_TOKEN` is set.
