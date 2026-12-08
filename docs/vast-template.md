@@ -12,7 +12,7 @@ Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template ther
 
 ### Dependencies
 
-* A [Vast.ai account](https://cloud.vast.ai/?ref_id=899994) and an SSH public key registered on the account.
+* A [Vast.ai account](https://cloud.vast.ai/?ref_id=899994), the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)), and an SSH public key registered on the account. The template link applies the offer filters.
 * An NVIDIA GPU with at least 24 GB VRAM. For longer and high-resolution videos, use an RTX Pro 5000, RTX 5090, or RTX Pro 6000.
 * **80 GB** of container disk, plus a **70 GB** local volume mounted at `/workspace` for the model download.
 * At least **24 GB** of GPU VRAM, **60 GB** of CPU RAM, a DLP score of at least **150**, and **1000 Mbps** download (the ↓ figure on the offer card). Download bandwidth must cost no more than **$14 per TB**. Prefer an RTX Pro 5000, RTX 5090, or RTX Pro 6000 for longer and high-resolution videos.
@@ -31,7 +31,7 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 
 ### Using the template
 
-1. Create a **private** Vast template from [`deploy/vast/template.json`](../deploy/vast/template.json) (or follow the CLI example in [`deploy/vast/README.md`](../deploy/vast/README.md)).
+1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). The search is already filtered. Maintainers can recreate it from [`deploy/vast/template.json`](../deploy/vast/template.json).
 2. Launch mode: **Interactive shell server, SSH**, with direct SSH preferred.
 3. Do **not** add public ports `8080` or `8188`.
 4. Use the On-start command from [`template.json`](../deploy/vast/template.json) (runs [`onstart.sh`](../deploy/vast/onstart.sh) when present, otherwise starts `/entrypoint.py` directly).

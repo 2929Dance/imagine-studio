@@ -1,6 +1,6 @@
 # Vast.ai render host (SSH tunnel)
 
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994).
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That search already includes the template filters.
 
 Vast.ai does not provide a Runpod-style HTTPS proxy. The recommended secure setup is:
 
@@ -118,7 +118,7 @@ exec python /entrypoint.py
 
 ## Rent an instance
 
-1. Select the template and a GPU with **≥ 24 GB VRAM**. An RTX Pro 5000, RTX 5090, or RTX Pro 6000 is the match for longer and high-resolution videos.
+1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)) and pick an offer. The link already filters disk, volume, download speed, download price, DLP, and RAM. An RTX Pro 5000, RTX 5090, or RTX Pro 6000 is the match for longer and high-resolution videos.
 2. Prefer **direct SSH** offers when available (faster than proxy SSH).
 3. Confirm **no** public mappings for 8080/8188.
 4. Confirm `IMAGINE_RENDER_TOKEN` is set.

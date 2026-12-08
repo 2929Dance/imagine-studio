@@ -62,7 +62,7 @@ Open the launcher, choose **Everything** or the services you need, and start the
 
 ## Quick start with Vast.ai
 
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994). Rent a GPU and reach it through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). That link already applies the template filters. Reach the instance through an SSH tunnel. The first start downloads about 70 GB, so prefer an offer with a high download speed (the ↓ Mbps figure). That transfer is billed at the offer's internet rate, and a 70 GB volume keeps billing after the GPU is stopped. See [Vast.ai deployment](docs/vast.md).
 
 ## Quick start with Runpod
 

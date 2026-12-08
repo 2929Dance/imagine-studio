@@ -1,6 +1,6 @@
 # Vast.ai rendering host
 
-[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994).
+[Create a Vast.ai account](https://cloud.vast.ai/?ref_id=899994), then rent from the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). The link applies the template's disk, volume, download, DLP, and RAM filters, so those do not need to be set by hand.
 
 The recommended layout is:
 
@@ -26,7 +26,7 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 
 ## Network (SSH tunnel)
 
-1. Create a Vast template from [`deploy/vast/template.json`](../deploy/vast/template.json) with **SSH** launch mode and **no** public 8080/8188 mappings.
+1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080 or 8188.
 2. Set `IMAGINE_RENDER_TOKEN` (generate it in Studio Settings) as a Vast account or instance environment variable.
 3. Start the instance and wait for setup.
 4. Keep this tunnel open while rendering:
