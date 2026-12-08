@@ -152,7 +152,7 @@ def main() -> int:
     configure_storage_paths()
     token = os.environ.get("IMAGINE_RENDER_TOKEN", "").strip()
     if not token:
-        print("IMAGINE_RENDER_TOKEN is required. Generate a token in Studio Settings and paste it into Runpod.", file=sys.stderr)
+        print("IMAGINE_RENDER_TOKEN is required. Generate a token in Studio Settings and set it on the render host.", file=sys.stderr)
         return 2
     if any(ch.isspace() for ch in token):
         print("IMAGINE_RENDER_TOKEN must not contain whitespace.", file=sys.stderr)

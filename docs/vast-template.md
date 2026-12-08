@@ -1,0 +1,83 @@
+# Imagine Studio Vast.ai Render Template
+
+A reusable Vast.ai template for running Imagine Studio's ComfyUI and llama.cpp rendering services, reached securely through an SSH tunnel from the user's computer.
+
+## Description
+
+This template runs the GPU rendering side of Imagine Studio while the web interface, FastAPI backend, SQLite database, and generated gallery remain on the user's local computer. It pulls the published `ghcr.io/2929dance/imagine-studio-runpod` image, installs missing engines, downloads the selected model profile into `/workspace/models`, and protects the ComfyUI and llama.cpp HTTP endpoints with a shared bearer token.
+
+Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template therefore uses **SSH launch mode**, does **not** publish ports 8080/8188, and expects the user to forward those ports locally. The template definition is kept in [`deploy/vast/template.json`](../deploy/vast/template.json).
+
+## Getting Started
+
+### Dependencies
+
+* A Vast.ai account and an SSH public key registered on the account.
+* An NVIDIA GPU with at least 24 GB VRAM.
+* Enough instance disk for models (about **120 GB** recommended).
+* A published image:
+
+```text
+ghcr.io/2929dance/imagine-studio-runpod:latest
+```
+
+* Environment variables (prefer Vast **Account → Environment Variables** for secrets):
+  * `IMAGINE_RENDER_TOKEN`: a strong token shared with the local Studio web backend.
+  * `CIVITAI_TOKEN`: required for the NSFW model profile.
+  * `HF_TOKEN`: optional for gated Hugging Face downloads.
+* Local Imagine Studio running in Web-only mode.
+
+### Using the template
+
+1. Create a **private** Vast template from [`deploy/vast/template.json`](../deploy/vast/template.json) (or follow the CLI example in [`deploy/vast/README.md`](../deploy/vast/README.md)).
+2. Launch mode: **Interactive shell server, SSH**, with direct SSH preferred.
+3. Do **not** add public ports `8080` or `8188`.
+4. Use the On-start command from [`template.json`](../deploy/vast/template.json) (runs [`onstart.sh`](../deploy/vast/onstart.sh) when present, otherwise starts `/entrypoint.py` directly).
+5. Set `IMAGINE_RENDER_TOKEN` and any download tokens.
+6. Rent a matching offer, start the instance, and wait for engine setup / model downloads.
+7. On the local computer, open the SSH tunnel from the instance connection dialog.
+8. In Studio **Settings → Rendering servers**, choose **Vast.ai** (local tunnel URLs):
+
+```text
+http://127.0.0.1:8080
+http://127.0.0.1:8188
+```
+
+Template defaults:
+
+```text
+IMAGINE_MODEL_PROFILE=sfw
+IMAGINE_AUTODOWNLOAD_MODELS=true
+IMAGINE_LLAMA_GPU_LAYERS=999
+IMAGINE_LLM_KV_OFFLOAD=true
+IMAGINE_LLM_CONTEXT_SIZE=3072
+IMAGINE_LLM_THREADS=8
+IMAGINE_LLM_BATCH_SIZE=2048
+IMAGINE_LLM_UBATCH_SIZE=512
+LLAMA_TAG=b12359
+LLAMA_CUDA=12.8
+TORCH_INDEX=cu130
+```
+
+Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
+
+## Help
+
+* If the container rejects startup, verify that `IMAGINE_RENDER_TOKEN` exists and is at least 32 characters.
+* If NSFW profile downloads fail, verify that `CIVITAI_TOKEN` is set and valid.
+* If a gated Hugging Face download fails, configure `HF_TOKEN`.
+* If Studio cannot reach the engines, confirm the SSH tunnel is still running and that the URLs are localhost HTTP (not a public Vast IP).
+* Prefer direct SSH offers; proxy SSH works on more machines but is slower for large transfers.
+* Never publish a template that embeds real tokens.
+
+Models are written to `/workspace/models`. Engines and the Python/CUDA environment live at `/opt/imagine-engines`.
+
+## Authors
+
+2929Dance
+
+[@2929Dance](https://github.com/2929Dance)
+
+## Version History
+
+* 0.1 — Initial SSH-tunnel Vast template
