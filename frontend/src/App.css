@@ -36,12 +36,19 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .settings-notice { max-width: 760px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2, #ffffff08); }
 .settings-notice h3 { margin: 0 0 6px; }
 .settings-notice p { margin: 6px 0 0; color: var(--muted); line-height: 1.45; }
-.settings-servers { display: grid; gap: 14px; max-width: 560px; }
+.settings-servers { display: grid; gap: 14px; max-width: 640px; }
 .settings-servers label { display: grid; gap: 6px; }
 .settings-servers input { width: 100%; box-sizing: border-box; }
 .settings-servers button { justify-self: start; }
 .server-health { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .server-health p { margin: 0; }
+.vast-tunnel { display: flex; gap: 8px; align-items: flex-start; }
+.vast-tunnel > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.vast-tunnel code {
+  display: block; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); font-size: 12px;
+}
 .settings-language { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .settings-language select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .settings-language + .hint { margin: 6px 0 0; }

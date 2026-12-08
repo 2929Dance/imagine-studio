@@ -14,6 +14,7 @@ Environment variables are the recommended deployment interface for containers an
 | `IMAGINE_RENDER_TOKEN` | unset | Bearer token protecting Runpod llama.cpp and ComfyUI proxy ports. Required on the Runpod render container; use at least 32 characters. |
 | `IMAGINE_RENDER_TLS_CERT` | unset | Optional PEM certificate file for HTTPS when exposing Runpod ports directly over TCP. Do not set it when using Runpod's TLS-terminating HTTP Proxy. |
 | `IMAGINE_RENDER_TLS_KEY` | unset | Optional PEM private-key file for direct TCP TLS; set together with `IMAGINE_RENDER_TLS_CERT`. |
+| `IMAGINE_COMFY_LOCAL_MODELS` | H3 + Moss profile assets | Runpod-only: comma-separated relative paths under `IMAGINE_MODELS_DIR` to copy into ComfyUI's Pod-disk model directory at startup. The default is the profile's H3 and Moss checkpoints, encoders and VAEs; set it to an empty value to disable. |
 
 For Runpod, use volume-backed absolute paths:
 
@@ -99,9 +100,9 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 | `LLAMA_TAG` | `b12359` | llama.cpp release/tag to install. `latest` is accepted by setup scripts. |
 | `LLAMA_CUDA` | `13.5` locally, `12.8` in Runpod | Prebuilt CUDA package flavor. Runpod uses 12.8 for compatibility with current CUDA 13.2 hosts. |
 | `TORCH_INDEX` | `cu130` | PyTorch wheel index suffix. |
-| `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. |
-| `HF_TOKEN` | unset | Hugging Face token for gated repositories. |
-| `IMAGINE_MODEL_PROFILE` | `sfw` | Runpod model profile downloaded automatically: `sfw` or `nsfw`. |
+| `CIVITAI_TOKEN` | unset | Civitai API token for gated NSFW downloads. Kept in memory by the installer. Create a Read Only key; see [Installation and setup](setup.md#civitai). |
+| `HF_TOKEN` | unset | Hugging Face token for gated repositories. Create a Read token; see [Installation and setup](setup.md#hugging-face). |
+| `IMAGINE_MODEL_PROFILE` | `nsfw` on Runpod and Vast.ai | Model profile downloaded automatically: `nsfw` or `sfw`. The `nsfw` profile requires `CIVITAI_TOKEN`. |
 | `IMAGINE_AUTODOWNLOAD_MODELS` | `true` | Runpod downloads the selected model profile before starting rendering services. Set `false` to skip. |
 
 ## Runpod
@@ -123,3 +124,7 @@ See [`deploy/runpod/README.md`](../deploy/runpod/README.md). Render-container va
 - `LLAMA_TAG`
 - `LLAMA_CUDA`
 - `TORCH_INDEX`
+
+## Vast.ai
+
+See [`deploy/vast/README.md`](../deploy/vast/README.md). Uses the same render image and most of the same variables. Prefer SSH tunneling and leave `IMAGINE_RENDER_TLS_*` unset. Put `IMAGINE_RENDER_TOKEN` (and download tokens) in Vast account environment variables rather than a public template.

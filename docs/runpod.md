@@ -1,5 +1,7 @@
 # Runpod rendering host
 
+[Create a Runpod account](https://runpod.io?ref=ufa2782o).
+
 The recommended layout is:
 
 ```text
@@ -7,20 +9,15 @@ Local computer
   frontend + FastAPI + SQLite + data/media
 
 Runpod GPU pod
-  ComfyUI + llama.cpp + global volume with model weights
+  80 GB container disk
+    ComfyUI + llama.cpp at /opt/imagine-engines
+  70 GB network volume at /workspace
+    downloaded model weights
 ```
 
-The web/backend computer stays local and owns the gallery. The GPU pod is disposable after the queue drains.
+Use an RTX Pro 5000, RTX 5090, or RTX Pro 6000. Those cards are the ones that handle longer and high-resolution videos. Deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o).
 
-## Recommended image
-
-Use a published GHCR image:
-
-```text
-ghcr.io/2929dance/imagine-studio-runpod:latest
-```
-
-Manual workflow_dispatch builds can publish a custom tag. Publishing a GitHub Release publishes semantic-version tags and `latest` for stable releases.
+The web/backend computer stays local and owns the gallery. The GPU pod is disposable after the queue drains. The network volume keeps the downloaded weights.
 
 ## Build
 
@@ -35,9 +32,9 @@ docker build -f deploy/runpod/Dockerfile -t imagine-studio-render .
 ```bash
 docker run --gpus all --network=host \
   -v imagine-models:/workspace \
-  -e IMAGINE_MODEL_PROFILE=sfw \
+  -e IMAGINE_MODEL_PROFILE=nsfw \
   -e IMAGINE_AUTODOWNLOAD_MODELS=true \
-  -e CIVITAI_TOKEN="<only-required-for-nsfw>" \
+  -e CIVITAI_TOKEN="<required-for-the-default-nsfw-profile>" \
   -e HF_TOKEN="<optional-hugging-face-token>" \
   -e IMAGINE_LLAMA_GPU_LAYERS=999 \
   -e IMAGINE_LLM_KV_OFFLOAD=true \
@@ -58,19 +55,15 @@ The container:
 
 ## Storage
 
-Keep the Runpod network/global volume mounted at its default `/workspace`. It should contain:
+Use an **80 GB** container disk and a **70 GB** network volume mounted at `/workspace`.
+
+The network volume holds the downloaded weights:
 
 ```text
 /workspace/models/
 ```
 
-The Pod container disk owns mutable runtime state:
-
-```text
-/workspace/data/
-```
-
-Store model weights and data on the global volume. Engines and Python packages stay at `/opt/imagine-engines` on the Pod disk so package extraction and compilation use a normal writable filesystem. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
+The container disk holds the engines and a local copy of the checkpoints ComfyUI reads. On startup the container copies those files from `/workspace/models` to `/opt/imagine-engines/ComfyUI/models`, so later reads stay on the Pod disk. Generated media stays on the local web backend; ComfyUI output is downloaded over the API.
 
 ## Network
 

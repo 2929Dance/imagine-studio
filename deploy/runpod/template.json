@@ -4,7 +4,7 @@
     "incompatibleGpuTypeIds": [],
     "minCudaVersion": null,
     "minVramInGb": 24,
-    "recommendedGpuTypeIds": ["NVIDIA A40"]
+    "recommendedGpuTypeIds": ["NVIDIA RTX PRO 5000", "NVIDIA GeForce RTX 5090", "NVIDIA RTX PRO 6000"]
   },
   "podHttpPorts": [8080, 8188],
   "podSecretEnv": [
@@ -15,16 +15,16 @@
     "IMAGINE_RENDER_TLS_KEY"
   ],
   "createTemplateBody": {
-    "name": "Imagine Studio A40",
+    "name": "Imagine Studio",
     "image": "ghcr.io/2929dance/imagine-studio-runpod:latest",
     "category": "NVIDIA",
     "allowedCudaVersions": ["13.2"],
-    "disk": 50,
+    "disk": 80,
     "ports": ["8188/http", "8080/http"],
     "env": {
       "IMAGINE_ENGINES_DIR": "/opt/imagine-engines",
       "IMAGINE_MODELS_DIR": "/workspace/models",
-      "IMAGINE_MODEL_PROFILE": "sfw",
+      "IMAGINE_MODEL_PROFILE": "nsfw",
       "IMAGINE_AUTODOWNLOAD_MODELS": "true",
       "IMAGINE_H3_EVICT_TEXT_ENCODER": "true",
       "IMAGINE_LLAMA_GPU_LAYERS": "999",

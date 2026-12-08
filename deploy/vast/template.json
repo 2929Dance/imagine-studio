@@ -1,0 +1,41 @@
+{
+  "name": "Imagine Studio Render (SSH)",
+  "desc": "GPU render host for Imagine Studio (ComfyUI + llama.cpp). Secure access via SSH local port forwarding — do not open public HTTP ports.",
+  "readme": "Use SSH local port forwarding from your computer, then point Studio at http://127.0.0.1:8080 and http://127.0.0.1:8188 with the shared IMAGINE_RENDER_TOKEN. Full setup: https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md",
+  "image": "ghcr.io/2929dance/imagine-studio-runpod",
+  "tag": "latest",
+  "env": "-e IMAGINE_ENGINES_DIR=/opt/imagine-engines -e IMAGINE_MODELS_DIR=/workspace/models -e IMAGINE_DATA_DIR=/workspace/data -e IMAGINE_MODEL_PROFILE=nsfw -e IMAGINE_AUTODOWNLOAD_MODELS=true -e IMAGINE_H3_EVICT_TEXT_ENCODER=true -e IMAGINE_LLAMA_GPU_LAYERS=999 -e IMAGINE_LLM_KV_OFFLOAD=true -e IMAGINE_LLM_CONTEXT_SIZE=3072 -e IMAGINE_LLM_THREADS=8 -e IMAGINE_LLM_BATCH_SIZE=2048 -e IMAGINE_LLM_UBATCH_SIZE=512 -e LLAMA_TAG=b12359 -e LLAMA_CUDA=12.8 -e TORCH_INDEX=cu130 -e IMAGINE_RENDER_TOKEN= -e CIVITAI_TOKEN= -e HF_TOKEN=",
+  "onstart": "if [ -f /app/deploy/vast/onstart.sh ]; then bash /app/deploy/vast/onstart.sh; else env | grep -E '^(IMAGINE_|CIVITAI_|HF_|LLAMA_|TORCH_)' >> /etc/environment || true; touch \"$HOME/.no_auto_tmux\" || true; exec python /entrypoint.py; fi",
+  "args_str": "",
+  "runtype": "ssh",
+  "ssh_direct": true,
+  "use_ssh": true,
+  "jup_direct": false,
+  "use_jupyter_lab": false,
+  "docker_login_repo": "ghcr.io",
+  "docker_login_user": "",
+  "docker_login_pass": "",
+  "recommended_disk_space": 80,
+  "private": true,
+  "extra_filters": {
+    "gpu_ram": { "gte": 24000 },
+    "cpu_ram": { "gte": 60000 },
+    "num_gpus": { "eq": 1 },
+    "inet_down": { "gte": 1000 },
+    "inet_down_cost": { "lte": 0.013671875 },
+    "dlperf": { "gte": 150 },
+    "direct_port_count": { "gte": 1 },
+    "disk_space": { "gte": 80 }
+  },
+  "volume_info": [
+    { "name": null, "path": "/workspace", "size": 70, "type": "machine" }
+  ],
+  "href": "https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md",
+  "repo": "2929Dance/imagine-studio",
+  "notes": {
+    "security": "Do not add -p 8080:8080 or -p 8188:8188. App ports stay private; reach them only through an SSH tunnel.",
+    "secrets": "IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty template fields. Fill them per instance. Never commit real tokens.",
+    "units": "extra_filters.gpu_ram and cpu_ram are MB (24000 = 24 GB, 60000 = 60 GB). inet_down is Mbps. inet_down_cost is USD per GB (0.013671875 = $14/TB). dlperf is the DLP score.",
+    "image": "Reuses the published Runpod render image. The onstart field falls back to `python /entrypoint.py` until a build that includes deploy/vast/onstart.sh is published."
+  }
+}

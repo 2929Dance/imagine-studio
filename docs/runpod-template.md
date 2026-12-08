@@ -1,20 +1,20 @@
 # Imagine Studio Runpod Render Pod
 
-A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services on an A40 GPU.
+A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services. Source and setup docs: [github.com/2929Dance/imagine-studio](https://github.com/2929Dance/imagine-studio).
 
 ## Description
 
 This template runs the GPU rendering side of Imagine Studio while the web interface, FastAPI backend, SQLite database, and generated gallery remain on the user's local computer. It pulls the published `ghcr.io/2929dance/imagine-studio-runpod` image, installs missing engines, downloads the selected model profile into persistent storage, and protects the ComfyUI and llama.cpp HTTP endpoints with a shared bearer token.
 
-The recommended configuration uses one NVIDIA A40, CUDA 13.2, and a 50 GB container disk. Keep `/workspace` as Runpod's normal network/global-volume mount for weights and data. Engines and the ComfyUI Python/CUDA environment live on the Pod container disk at `/opt/imagine-engines`, where package extraction and rename operations are unrestricted. Expose container HTTP ports `8080` and `8188` through Runpod's HTTP Proxy. The template definition is kept in [`deploy/runpod/template.json`](../deploy/runpod/template.json).
+The recommended GPUs are an RTX Pro 5000, RTX 5090, or RTX Pro 6000. Those cards handle longer and high-resolution videos. Use CUDA 13.2, an **80 GB** container disk, and a **70 GB** network volume mounted at `/workspace` for the downloaded weights. Engines and the staged ComfyUI model copies live on the container disk at `/opt/imagine-engines`. Expose container HTTP ports `8080` and `8188` through Runpod's HTTP Proxy. Deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). The template definition is kept in [`deploy/runpod/template.json`](../deploy/runpod/template.json).
 
 ## Getting Started
 
 ### Dependencies
 
-* A Runpod account with access to Secure Cloud.
-* An NVIDIA A40.
-* A Runpod network/global volume mounted at the default `/workspace`.
+* A [Runpod account](https://runpod.io?ref=ufa2782o) with access to Secure Cloud.
+* An RTX Pro 5000, RTX 5090, or RTX Pro 6000.
+* An **80 GB** container disk and a **70 GB** network volume mounted at `/workspace`.
 * A published image:
 
 ```text
@@ -23,15 +23,15 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 
 * Three Runpod Secrets when the template's default secret references are used:
   * `IMAGINE_RENDER_TOKEN`: a strong token shared with the local Studio web backend.
-  * `CIVITAI_TOKEN`: required for the NSFW model profile.
-  * `HF_TOKEN`: optional for gated Hugging Face downloads.
+  * `CIVITAI_TOKEN`: required for the NSFW model profile. Create a Read Only key; see [Installation and setup](setup.md#civitai).
+  * `HF_TOKEN`: optional for gated Hugging Face downloads. Create a Read token; see [Installation and setup](setup.md#hugging-face).
 * Local Imagine Studio running in Web-only mode.
 
 ### Using the template
 
-1. Create a private Runpod template from [`deploy/runpod/template.json`](../deploy/runpod/template.json).
-2. Create or select a Runpod global volume for model weights.
-3. Create an A40 Pod from the template and keep the volume mounted at `/workspace`.
+1. Open the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o).
+2. Create or select a **70 GB** network volume for model weights.
+3. Create a Pod on an RTX Pro 5000, RTX 5090, or RTX Pro 6000 with an **80 GB** container disk, and keep the volume mounted at `/workspace`.
 4. Expose HTTP ports `8080` and `8188`.
 5. Set the required Runpod Secrets and any desired environment overrides.
 6. Start the Pod and wait for engine setup and model downloads to finish.
@@ -45,7 +45,7 @@ https://<pod-id>-8188.proxy.runpod.net
 Template defaults:
 
 ```text
-IMAGINE_MODEL_PROFILE=sfw
+IMAGINE_MODEL_PROFILE=nsfw
 IMAGINE_AUTODOWNLOAD_MODELS=true
 IMAGINE_LLAMA_GPU_LAYERS=999
 IMAGINE_LLM_KV_OFFLOAD=true
@@ -58,7 +58,7 @@ LLAMA_CUDA=12.8
 TORCH_INDEX=cu130
 ```
 
-Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
+`IMAGINE_MODEL_PROFILE=nsfw` is the default, so `CIVITAI_TOKEN` is required. Set the profile to `sfw` to use the stock models instead.
 
 ## Help
 
@@ -69,7 +69,7 @@ Set `IMAGINE_MODEL_PROFILE=nsfw` only when `CIVITAI_TOKEN` is configured.
 * Runpod's HTTP Proxy has a request idle-timeout and request-size limits. Use direct TCP with container TLS if that affects long-running traffic.
 * Configure ports on Pod creation rather than relying on stored template port entries if the Runpod template editor reports `port label is required`.
 
-Models are written to `/workspace/models` and survive Pod replacement. Engines and the Python/CUDA environment live at `/opt/imagine-engines` on the Pod container disk because package installation requires normal POSIX rename and permission operations.
+Downloaded weights are written to `/workspace/models` on the 70 GB network volume and survive Pod replacement. Engines and the staged checkpoints live at `/opt/imagine-engines` on the 80 GB container disk.
 
 ## Authors
 
@@ -80,4 +80,4 @@ Models are written to `/workspace/models` and survive Pod replacement. Engines a
 ## Version History
 
 * 0.1
-    * Initial A40 Runpod render template
+    * Initial Runpod render template

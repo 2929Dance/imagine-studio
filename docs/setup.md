@@ -55,7 +55,32 @@ scripts\download-models.bat nsfw
 ./scripts/download-models.sh nsfw
 ```
 
-Omit the profile to use the saved choice. Interrupted downloads resume. Set `CIVITAI_TOKEN` for gated Civitai downloads and `HF_TOKEN` for gated Hugging Face repositories.
+Omit the profile to use the saved choice. Interrupted downloads resume. The NSFW profile needs `CIVITAI_TOKEN`. Gated Hugging Face repositories need `HF_TOKEN`. Paste each value into the environment of a local download, or into the same variables on a Runpod or Vast.ai render host. Do not commit the tokens.
+
+### Civitai
+
+1. Open your user menu, then **Settings**.
+2. Open **Security & Apps**.
+3. Choose **Add API key**.
+4. Name the key, for example `Imagine studio`.
+5. Set **Permission preset** to **Read Only**.
+6. Save, then copy the key into `CIVITAI_TOKEN`.
+
+Read Only can download models. It cannot run generation jobs or spend Buzz. Presets that can generate are **AI Services** and **Full Access**; this download does not need them.
+
+![Civitai Create API Key dialog. The name is Imagine studio and the permission preset is Read Only.](screenshots/civitai-api-key.png)
+
+### Hugging Face
+
+1. Open your user menu, then **Access Tokens**.
+2. Choose **Create new token**.
+3. Set **Token type** to **Read**. This cannot be changed after the token is created.
+4. Name the token, for example `Imagine studio`.
+5. Create the token, then copy it into `HF_TOKEN`.
+
+[Create a Read token named Imagine studio](https://huggingface.co/settings/tokens/new?displayName=Imagine+studio&ownUserPermissions=repo.content.read&canReadGatedRepos=true&tokenType=read). That link opens the form with Read already selected, including permission to read gated repositories.
+
+![Hugging Face Create new Access Token dialog. Token type Read is selected and the name is Imagine studio.](screenshots/huggingface-access-token.png)
 
 ## Start Studio
 

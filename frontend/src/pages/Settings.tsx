@@ -8,6 +8,25 @@ import { useI18n } from '../i18n/I18nProvider'
 import { isLocale, languages } from '../i18n/messages'
 
 const tabs = [{ id: 'models' }, { id: 'tags' }, { id: 'servers' }] as const
+const VAST_LLM_URL = 'http://127.0.0.1:8080'
+const VAST_COMFY_URL = 'http://127.0.0.1:8188'
+
+type RenderLocation = 'local' | 'runpod' | 'vast'
+
+function parseVastSsh(raw: string): { host: string; port: string } | null {
+  const text = raw.trim()
+  const withFlag = text.match(/(?:^|\s)-p\s+(\d{1,5})\s+(?:\S+@)?([A-Za-z0-9.:_-]+)/)
+  if (withFlag) return { port: withFlag[1], host: withFlag[2] }
+  const atHost = text.match(/@([A-Za-z0-9.:_-]+)/)
+  if (atHost) return { host: atHost[1], port: '' }
+  return null
+}
+
+function vastTunnelCommand(host: string, port: string) {
+  const safeHost = /^[A-Za-z0-9.:_-]+$/.test(host) ? host : 'HOST'
+  const safePort = /^\d{1,5}$/.test(port) ? port : 'PORT'
+  return `ssh -p ${safePort} root@${safeHost} -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -N`
+}
 
 export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
   const { locale, setLocale, t } = useI18n()
@@ -69,9 +88,11 @@ function ServerSettings() {
   const [error, setError] = useState<string | null>(null)
   const [showToken, setShowToken] = useState(false)
   const [podId, setPodId] = useState('')
-  const [renderLocation, setRenderLocation] = useState<'local' | 'runpod'>('local')
+  const [renderLocation, setRenderLocation] = useState<RenderLocation>('local')
   const [health, setHealth] = useState<RenderServerHealth | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
+  const [vastHost, setVastHost] = useState('')
+  const [vastPort, setVastPort] = useState('')
   useEffect(() => {
     api.servers().then(value => {
       setServers(value)
@@ -80,6 +101,11 @@ function ServerSettings() {
       if (match) setPodId(match[1])
     }).catch((e) => setError((e as Error).message))
   }, [])
+  const applyVastUrls = () => {
+    if (!servers) return
+    setServers({ ...servers, llm_url: VAST_LLM_URL, comfy_url: VAST_COMFY_URL })
+    setSaved(false)
+  }
   const save = async () => {
     if (!servers) return
     setBusy(true)
@@ -115,11 +141,49 @@ function ServerSettings() {
         <form className="settings-servers" onSubmit={(e) => { e.preventDefault(); void save() }}>
           <label>{t('renderLocation')}
             <select value={renderLocation} disabled={busy}
-              onChange={(e) => setRenderLocation(e.target.value as 'local' | 'runpod')}>
+              onChange={(e) => {
+                const next = e.target.value as RenderLocation
+                setRenderLocation(next)
+                if (next === 'vast') applyVastUrls()
+              }}>
               <option value="local">{t('localRendering')}</option>
               <option value="runpod">{t('runpodRendering')}</option>
+              <option value="vast">{t('vastRendering')}</option>
             </select>
           </label>
+          {renderLocation === 'vast' && (
+            <>
+              <p className="hint">{t('vastHelp')}</p>
+              <label>{t('vastSshHost')}
+                <input value={vastHost} disabled={busy} autoComplete="off" spellCheck={false}
+                  placeholder="ssh -p 50983 root@203.0.113.10"
+                  onChange={(e) => {
+                    const value = e.target.value
+                    const parsed = /ssh|@|\s-p\s/.test(value) ? parseVastSsh(value) : null
+                    if (parsed) {
+                      setVastHost(parsed.host)
+                      if (parsed.port) setVastPort(parsed.port)
+                    } else {
+                      setVastHost(value.trim())
+                    }
+                  }} />
+              </label>
+              <label>{t('vastSshPort')}
+                <input value={vastPort} disabled={busy} inputMode="numeric" pattern="[0-9]*"
+                  placeholder="50983"
+                  onChange={(e) => setVastPort(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+              </label>
+              <div className="vast-tunnel">
+                <div>
+                  <span className="hint">{t('vastTunnelLabel')}</span>
+                  <code>{vastTunnelCommand(vastHost, vastPort)}</code>
+                  <p className="hint">{t('vastTunnelHint')}</p>
+                </div>
+                <CopyButton text={vastTunnelCommand(vastHost, vastPort)} />
+              </div>
+              <button type="button" disabled={busy} onClick={applyVastUrls}>{t('useVastUrls')}</button>
+            </>
+          )}
           {renderLocation === 'runpod' && (
             <label>{t('runpodPodId')}
               <div style={{ display: 'flex', gap: 8 }}>
