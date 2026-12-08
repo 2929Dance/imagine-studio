@@ -124,3 +124,7 @@ See [`deploy/runpod/README.md`](../deploy/runpod/README.md). Render-container va
 - `LLAMA_TAG`
 - `LLAMA_CUDA`
 - `TORCH_INDEX`
+
+## Vast.ai
+
+See [`deploy/vast/README.md`](../deploy/vast/README.md). Uses the same render image and most of the same variables. Prefer SSH tunneling and leave `IMAGINE_RENDER_TLS_*` unset. Put `IMAGINE_RENDER_TOKEN` (and download tokens) in Vast account environment variables rather than a public template.
