@@ -105,7 +105,7 @@ export const zh_TW = {
   mute: '靜音', unmute: '取消靜音', muteKey: '靜音（m）', unmuteKey: '取消靜音（m）', openVideo: '開啟影片詳情',
   showAllVideos: '顯示所有影片', loadVideosError: '無法載入影片：{error}', retry: '重試', noVideos: '目前沒有影片。',
   copy: '複製', copied: '已複製', copyFailed: '複製失敗', copyPrompt: '複製提示詞',
-  copyFailedHelp: '複製失敗。請選取提示詞並手動複製。',
+  copyFailedHelp: '複製失敗。請選取文字並手動複製。',
   addedTags: '已新增 {names}', noTagMatches: '沒有符合的標籤', addTagsFirst: '請先新增標籤，之後才能選擇',
   showTagged: '顯示所有帶有 {name} 標籤的項目', removeNamed: '移除 {name}', tagPlaceholder: '+ 標籤',
   autoTag: '自動標記', tagging: '正在標記…', autoTagHelp: '讓 LLM 根據提示詞從現有標籤中選擇',

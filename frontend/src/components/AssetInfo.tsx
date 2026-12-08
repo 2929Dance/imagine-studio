@@ -28,7 +28,7 @@ export function AssetInfo({ a, caps = null }: { a: Asset; caps?: Capabilities | 
   const models = modelsUsed(a, caps)
   return (
     <div className="details">
-      <div className="field"><b>{t('prompt')}</b> <CopyButton text={typed} /><p><MentionText text={typed} refmods={refs} caps={caps} /></p></div>
+      <div className="field"><b>{t('prompt')}</b> <CopyButton text={typed} label={t('copyPrompt')} /><p><MentionText text={typed} refmods={refs} caps={caps} /></p></div>
       {a.enhanced_prompt && <div className="field"><b>{t('enhanced')}</b> <CopyButton text={a.enhanced_prompt} /><p className="enh">{a.enhanced_prompt}</p></div>}
       <p className="hint">
         {t('metadataSeed', { value: p.seed ?? '' })} · {p.aspect_ratio ? aspectLabel(p.aspect_ratio, locale) : p.aspect_ratio}{p.duration ? ` · ${t('metadataSeconds', { value: p.duration, mode: p.mode ?? '' })}` : ''}

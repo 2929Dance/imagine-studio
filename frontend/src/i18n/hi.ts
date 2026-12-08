@@ -106,7 +106,7 @@ export const hi = {
   mute: 'आवाज़ बंद करें', unmute: 'आवाज़ चालू करें', muteKey: 'आवाज़ बंद करें (m)', unmuteKey: 'आवाज़ चालू करें (m)', openVideo: 'वीडियो विवरण खोलें',
   showAllVideos: 'सभी वीडियो दिखाएँ', loadVideosError: 'वीडियो लोड नहीं हो सके: {error}', retry: 'फिर आज़माएँ', noVideos: 'अभी कोई वीडियो नहीं है।',
   copy: 'कॉपी करें', copied: 'कॉपी हो गया', copyFailed: 'कॉपी विफल', copyPrompt: 'प्रॉम्प्ट कॉपी करें',
-  copyFailedHelp: 'कॉपी नहीं हो सका। प्रॉम्प्ट चुनें और स्वयं कॉपी करें।',
+  copyFailedHelp: 'कॉपी नहीं हो सका। पाठ चुनें और स्वयं कॉपी करें।',
   addedTags: '{names} जोड़े गए', noTagMatches: 'कोई मिलते-जुलते टैग नहीं मिले', addTagsFirst: 'चुनने के लिए पहले कुछ टैग जोड़ें',
   showTagged: '{name} टैग वाले सभी आइटम दिखाएँ', removeNamed: '{name} हटाएँ', tagPlaceholder: '+ टैग',
   autoTag: 'ऑटो-टैग', tagging: 'टैग लगाए जा रहे हैं…', autoTagHelp: 'LLM को प्रॉम्प्ट के आधार पर मौजूदा टैग चुनने दें',

@@ -109,7 +109,7 @@ export const ja = {
   mute: 'ミュート', unmute: 'ミュート解除', muteKey: 'ミュート（m）', unmuteKey: 'ミュート解除（m）', openVideo: '動画の詳細を開く',
   showAllVideos: 'すべての動画を表示', loadVideosError: '動画を読み込めませんでした: {error}', retry: '再試行', noVideos: '動画はまだありません。',
   copy: 'コピー', copied: 'コピーしました', copyFailed: 'コピー失敗', copyPrompt: 'プロンプトをコピー',
-  copyFailedHelp: 'コピーできませんでした。プロンプトを選択して手動でコピーしてください。',
+  copyFailedHelp: 'コピーできませんでした。テキストを選択して手動でコピーしてください。',
   addedTags: '{names} を追加しました', noTagMatches: '一致するタグがありません', addTagsFirst: '選択できるように、先にタグを追加してください',
   showTagged: '「{name}」のタグが付いたアイテムを表示', removeNamed: '「{name}」を削除', tagPlaceholder: '+ タグ',
   autoTag: '自動タグ付け', tagging: 'タグ付け中…', autoTagHelp: 'プロンプトに基づいて、LLM が既存のタグから選びます',

@@ -107,7 +107,7 @@ export const ru = {
   mute: 'Выключить звук', unmute: 'Включить звук', muteKey: 'Выключить звук (m)', unmuteKey: 'Включить звук (m)', openVideo: 'Открыть сведения о видео',
   showAllVideos: 'Показать все видео', loadVideosError: 'Не удалось загрузить видео: {error}', retry: 'Повторить', noVideos: 'Видео пока нет.',
   copy: 'Копировать', copied: 'Скопировано', copyFailed: 'Не удалось скопировать', copyPrompt: 'Копировать промпт',
-  copyFailedHelp: 'Не удалось скопировать. Выделите промпт и скопируйте его вручную.',
+  copyFailedHelp: 'Не удалось скопировать. Выделите текст и скопируйте его вручную.',
   addedTags: 'Добавлено: {names}', noTagMatches: 'Подходящих тегов нет', addTagsFirst: 'Сначала добавьте теги, чтобы их можно было выбрать',
   showTagged: 'Показать элементы с тегом {name}', removeNamed: 'Убрать {name}', tagPlaceholder: '+ тег',
   autoTag: 'Автотеги', tagging: 'Добавление тегов…', autoTagHelp: 'Позволить LLM выбрать существующие теги по промпту',

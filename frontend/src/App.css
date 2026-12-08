@@ -19,6 +19,7 @@ button:hover:not(:disabled), a.btn:hover { border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
 button.on { background: var(--accent); border-color: var(--accent); color: #0b0d14; }
 button.ghost { background: none; border: none; color: var(--dim); padding: 2px 6px; }
+button.copy { flex: none; align-self: center; }
 button.danger:hover { border-color: var(--bad); color: var(--bad); }
 button.danger.solid { background: var(--bad); border-color: var(--bad); color: #fff; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: #0009; display: grid; place-items: center; }

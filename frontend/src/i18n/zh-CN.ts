@@ -105,7 +105,7 @@ export const zh_CN = {
   mute: '静音', unmute: '取消静音', muteKey: '静音（m）', unmuteKey: '取消静音（m）', openVideo: '打开视频详情',
   showAllVideos: '显示所有视频', loadVideosError: '无法加载视频：{error}', retry: '重试', noVideos: '还没有视频。',
   copy: '复制', copied: '已复制', copyFailed: '复制失败', copyPrompt: '复制提示词',
-  copyFailedHelp: '复制失败。请选中提示词并手动复制。',
+  copyFailedHelp: '复制失败。请选中文本并手动复制。',
   addedTags: '已添加 {names}', noTagMatches: '没有匹配的标签', addTagsFirst: '请先添加标签，之后才能选择',
   showTagged: '显示所有带有 {name} 标签的项目', removeNamed: '移除 {name}', tagPlaceholder: '+ 标签',
   autoTag: '自动标注', tagging: '正在标注…', autoTagHelp: '让 LLM 根据提示词从现有标签中选择',
