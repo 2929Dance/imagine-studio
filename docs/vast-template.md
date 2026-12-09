@@ -1,6 +1,6 @@
 # Imagine Studio Vast.ai Render Template
 
-Set up the local website first. Follow [Web-only setup (local)](setup.md#web-only-setup-local). This template is only the cloud GPU.
+Set up the local website first. Follow [Web-only setup (local)](https://2929dance.github.io/imagine-studio/setup/#web-only-setup-local). This template is only the cloud GPU.
 
 A reusable Vast.ai template for running Imagine Studio's ComfyUI and llama.cpp rendering services, reached securely through an SSH tunnel from the user's computer.
 
