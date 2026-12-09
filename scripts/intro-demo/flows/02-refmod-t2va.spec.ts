@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 import {
   clickGenerate,
   gotoGallery,
@@ -13,7 +13,9 @@ import {
 
 test.describe.configure({ mode: 'serial' })
 
-test('Flow 2 — gallery T2VA with @ character mention', async ({ page }) => {
+test('Flow 2 — gallery T2VA with @ character mention', async ({ page, tabRecordingPath }) => {
+  void tabRecordingPath
+
   await gotoGallery(page)
   await hold(page, 600)
 

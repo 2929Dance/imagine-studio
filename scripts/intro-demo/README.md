@@ -2,11 +2,24 @@
 
 Records three UI flows against a running Studio for a short intro video. Generation is **live** — leave the waits in the capture and time-lapse them in the edit.
 
+## Audio
+
+Playwright’s built-in `recordVideo` **cannot** save sound ([upstream wontfix](https://github.com/microsoft/playwright/issues/4870); ffmpeg is invoked with `-an`).
+
+These flows instead use Chromium’s CDP `Page.startScreenRecording` with `audio: true`, which writes an **AV1 + Opus** `capture.mp4` under `test-results/` (needs **Chrome/Chromium M153+**). Launch also drops Playwright’s default `--mute-audio`.
+
+If recording fails with an unknown CDP method, install current Google Chrome and run:
+
+```bash
+INTRO_BROWSER_CHANNEL=chrome npm run test:headed
+```
+
 ## Prerequisites
 
 1. Local web UI on `http://127.0.0.1:5173` (and a working renderer / Comfy).
-2. At least one RefMod installed (default mention query: `mio` → `mio_refMod`).
-3. A few videos already in the gallery so Flow 3 (Reel) has clips to scroll (run earlier flows first, or seed with `backend/tools/demo.py`).
+2. Chrome/Chromium **M153+** for tab audio in the MP4.
+3. At least one RefMod installed (default mention: `@mi` → click `mio`).
+4. A few videos already in the gallery so Flow 3 (Reel) has clips to scroll (run earlier flows first, or seed with `backend/tools/demo.py`).
 
 ## Setup
 
@@ -31,7 +44,7 @@ npm run test:headed
 npx playwright test flows/01-basic-image-to-video.spec.ts --headed
 ```
 
-Recordings: `test-results/**/*.webm` (and HTML report in `playwright-report/`).
+Recordings: `test-results/**/capture.mp4` (video **with tab audio**). HTML report in `playwright-report/`.
 
 ## Environment
 
@@ -42,6 +55,7 @@ Recordings: `test-results/**/*.webm` (and HTML report in `playwright-report/`).
 | `INTRO_REFMOD_PREFIX` | `mi` | Partial text after `@` before picking (shows the mention list) |
 | `INTRO_REFMOD_LABEL` | `mio` | Character label to click in the popover |
 | `INTRO_OUTPUT_HOLD_MS` | `6000` | Pause after each flow’s result before moving on |
+| `INTRO_BROWSER_CHANNEL` | _(bundled Chromium)_ | Set to `chrome` to use installed Google Chrome (M153+) |
 
 Example:
 

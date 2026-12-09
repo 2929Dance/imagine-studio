@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 import {
   browseGallery,
   clickGenerate,
@@ -14,7 +14,10 @@ import {
 
 test.describe.configure({ mode: 'serial' })
 
-test('Flow 1 — gallery image then Focus video', async ({ page }) => {
+test('Flow 1 — gallery image then Focus video', async ({ page, tabRecordingPath }) => {
+  // Activates Chromium tab capture with Opus audio → test-results/.../capture.mp4
+  void tabRecordingPath
+
   await gotoGallery(page)
   await hold(page, 800)
   await browseGallery(page)
