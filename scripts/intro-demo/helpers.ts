@@ -1,7 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
 export const jobTimeout = () => Number(process.env.INTRO_JOB_TIMEOUT_MS ?? 30 * 60 * 1000)
-export const refmodQuery = () => process.env.INTRO_REFMOD_QUERY ?? 'mio'
+/** Partial text typed after `@` to open the mention list (default `@mi`). */
+export const refmodPrefix = () => process.env.INTRO_REFMOD_PREFIX ?? 'mi'
+/** Label shown in the popover / inserted into the prompt (default `mio`). */
+export const refmodLabel = () => process.env.INTRO_REFMOD_LABEL ?? 'mio'
 
 /** Gallery stays mounted with `display:none` under Focus, so prefer the visible bar only. */
 export const promptBar = (page: Page) => page.locator('form.promptbar').filter({ visible: true })
@@ -26,15 +29,25 @@ export async function fillPrompt(page: Page, text: string) {
   await ta.pressSequentially(text, { delay: 25 })
 }
 
-/** Type `@query` and pick the first mention popover match (e.g. Mio from mio_refMod). */
-export async function pickMention(page: Page, query = refmodQuery()) {
+/**
+ * Type `@` + a short prefix (default `mi`), pause so the mention list is on screen,
+ * then click the matching character (default `mio`).
+ */
+export async function pickMention(
+  page: Page,
+  opts: { prefix?: string; label?: string; pauseMs?: number } = {},
+) {
+  const prefix = opts.prefix ?? refmodPrefix()
+  const label = opts.label ?? refmodLabel()
+  const pauseMs = opts.pauseMs ?? 1200
   const bar = promptBar(page)
   const ta = bar.locator('textarea')
   await ta.click()
   await ta.fill('')
-  await ta.pressSequentially(`@${query}`, { delay: 40 })
-  const option = bar.locator('.popover.mention button').first()
+  await ta.pressSequentially(`@${prefix}`, { delay: 80 })
+  const option = bar.locator('.popover.mention button').filter({ hasText: new RegExp(`@${label}`, 'i') })
   await expect(option).toBeVisible({ timeout: 10_000 })
+  await hold(page, pauseMs)
   await option.click()
 }
 

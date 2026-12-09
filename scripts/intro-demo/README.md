@@ -39,12 +39,13 @@ Recordings: `test-results/**/*.webm` (and HTML report in `playwright-report/`).
 | --- | --- | --- |
 | `INTRO_BASE_URL` | `http://127.0.0.1:5173` | Studio origin |
 | `INTRO_JOB_TIMEOUT_MS` | `1800000` (30 min) | Max wait per Generate |
-| `INTRO_REFMOD_QUERY` | `mio` | Text typed after `@` for Flow 2 |
+| `INTRO_REFMOD_PREFIX` | `mi` | Partial text after `@` before picking (shows the mention list) |
+| `INTRO_REFMOD_LABEL` | `mio` | Character label to click in the popover |
 
 Example:
 
 ```bash
-INTRO_REFMOD_QUERY=runa INTRO_JOB_TIMEOUT_MS=3600000 npm run test:headed
+INTRO_REFMOD_PREFIX=ru INTRO_REFMOD_LABEL=runa INTRO_JOB_TIMEOUT_MS=3600000 npm run test:headed
 ```
 
 ## Flows

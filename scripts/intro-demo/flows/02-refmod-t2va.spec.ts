@@ -4,6 +4,7 @@ import {
   gotoGallery,
   hold,
   pickMention,
+  promptBar,
   setMode,
   stageMedia,
   waitForGalleryJobFocus,
@@ -16,9 +17,10 @@ test('Flow 2 — gallery T2VA with @ character mention', async ({ page }) => {
   await hold(page, 600)
 
   await setMode(page, 'Video')
+  // Type `@mi`, pause on the mention list, click Mio.
   await pickMention(page)
-  // Continue the prompt after the inserted `@Label `.
-  await page.locator('form.promptbar textarea').pressSequentially(
+  // Continue the prompt after the inserted `@mio `.
+  await promptBar(page).locator('textarea').pressSequentially(
     'walks through a field of sunflowers in summer, smiling at the camera',
     { delay: 25 },
   )
