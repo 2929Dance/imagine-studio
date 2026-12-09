@@ -4,6 +4,8 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 
 ![Gallery](docs/screenshots/gallery.jpg)
 
+[![Watch the Imagine Studio intro on YouTube](https://img.youtube.com/vi/Z5bpMB8UJ78/maxresdefault.jpg)](https://www.youtube.com/watch?v=Z5bpMB8UJ78)
+
 [![Support 2929Dance on Ko-fi](docs/kofi-banner.png)](https://ko-fi.com/2929dance)
 
 ## What it includes
