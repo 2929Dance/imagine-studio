@@ -5,9 +5,10 @@ const jobTimeout = Number(process.env.INTRO_JOB_TIMEOUT_MS ?? 30 * 60 * 1000)
 // Prefer installed Google Chrome when set (needs M153+ for tab audio). Else bundled Chromium.
 const channel = process.env.INTRO_BROWSER_CHANNEL // e.g. 'chrome'
 
-const width = Number(process.env.INTRO_CAPTURE_WIDTH ?? 1920)
-const height = Number(process.env.INTRO_CAPTURE_HEIGHT ?? 1080)
-const scale = Number(process.env.INTRO_DEVICE_SCALE ?? 1)
+const width = Number(process.env.INTRO_CAPTURE_WIDTH ?? 1440)
+const height = Number(process.env.INTRO_CAPTURE_HEIGHT ?? 900)
+// 2× DPR so CDP tab capture gets a retina backing store without changing CSS layout.
+const scale = Number(process.env.INTRO_DEVICE_SCALE ?? 2)
 
 export default defineConfig({
   testDir: './flows',
@@ -20,9 +21,9 @@ export default defineConfig({
   outputDir: 'test-results',
   use: {
     baseURL,
-    // Explicit size — do not inherit devices['Desktop Chrome'] 1280×720.
+    // Keep the demo layout at 1440×900; do not inherit Desktop Chrome’s 1280×720.
     viewport: { width, height },
-    deviceScaleFactor: Number.isFinite(scale) && scale > 0 ? scale : 1,
+    deviceScaleFactor: Number.isFinite(scale) && scale > 0 ? scale : 2,
     locale: 'en-US',
     colorScheme: 'dark',
     trace: 'retain-on-failure',

@@ -10,14 +10,14 @@ export type TabRecordingOptions = {
   frameRate?: number
 }
 
+/** Viewport CSS size + CDP encode ceiling (viewport × deviceScaleFactor). */
 export function captureSize() {
-  const width = Number(process.env.INTRO_CAPTURE_WIDTH ?? 1920)
-  const height = Number(process.env.INTRO_CAPTURE_HEIGHT ?? 1080)
-  const scale = Number(process.env.INTRO_DEVICE_SCALE ?? 1)
-  const dsf = Number.isFinite(scale) && scale > 0 ? scale : 1
-  const w = Number.isFinite(width) && width > 0 ? width : 1920
-  const h = Number.isFinite(height) && height > 0 ? height : 1080
-  // CDP max* is the encode ceiling; multiply by DSF so a 2× backing store is not downscaled soft.
+  const width = Number(process.env.INTRO_CAPTURE_WIDTH ?? 1440)
+  const height = Number(process.env.INTRO_CAPTURE_HEIGHT ?? 900)
+  const scale = Number(process.env.INTRO_DEVICE_SCALE ?? 2)
+  const dsf = Number.isFinite(scale) && scale > 0 ? scale : 2
+  const w = Number.isFinite(width) && width > 0 ? width : 1440
+  const h = Number.isFinite(height) && height > 0 ? height : 900
   return {
     width: w,
     height: h,
