@@ -10,7 +10,6 @@ Setup, cloud GPU hosts, configuration, and development notes for Imagine Studio.
 - [Vast.ai rendering host](vast.md)
 - [Vast.ai SSH template](vast-template.md)
 - [Configuration](configuration.md)
-- [Local and split-host usage](usage.md)
 
 ## Using and developing
 
