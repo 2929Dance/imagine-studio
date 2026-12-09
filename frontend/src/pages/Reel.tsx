@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ExternalLink, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, X } from 'lucide-react'
 import { api, fileUrl, thumbUrl } from '../lib/api'
 import type { Asset } from '../lib/api'
@@ -7,6 +7,16 @@ import { useI18n } from '../i18n/I18nProvider'
 
 const BATCH = 20
 
+type ReelJump = { to: number; skip: number }
+/** Clips kept mounted around the current one. The rest stay as empty snap slots. */
+const MOUNT_WINDOW = 2
+
+function releaseVideo(v: HTMLVideoElement) {
+  v.pause()
+  v.removeAttribute('src')
+  v.load()
+}
+
 function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute, onToggleControls, onEnded, onOpen, onTag }: {
   a: Asset; active: boolean; near: boolean; muted: boolean; autoplay: boolean
   onToggleAutoplay: () => void; onToggleMute: () => void; onToggleControls: () => void
@@ -14,6 +24,7 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLVideoElement>(null)
+  const held = useRef(false)
   const [rating, setRating] = useState<-1 | 0 | 1>(a.rating ?? 0)
   const rate = (r: -1 | 1) => {
     const next = rating === r ? 0 : r
@@ -26,6 +37,13 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
   useEffect(() => {
     const v = ref.current
     if (!v) return
+    if (!near) {
+      if (!held.current) return
+      held.current = false
+      releaseVideo(v)
+      return
+    }
+    held.current = true
     if (active) {
       v.currentTime = 0
       v.play().catch(() => {})
@@ -33,7 +51,11 @@ function Clip({ a, active, near, muted, autoplay, onToggleAutoplay, onToggleMute
       v.pause()
       setShowInfo(false)
     }
-  }, [active])
+  }, [active, near])
+  useEffect(() => () => {
+    const v = ref.current
+    if (v && held.current) releaseVideo(v)
+  }, [])
   return (
     <section className="reel-item" data-id={a.id}>
       <video ref={ref} src={near ? fileUrl(a.id) : undefined} poster={thumbUrl(a.id)} loop={!autoplay} onEnded={onEnded} playsInline muted={muted}
@@ -135,15 +157,97 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
     setError(null)
     setFilter(filter)
     setFilterVersion((v) => v + 1)
-    if (box.current) box.current.scrollTop = 0
+    jumpRef.current = null
+    pinIndex.current = null
+    setJump(null)
+    if (box.current) {
+      box.current.style.scrollSnapType = ''
+      box.current.scrollTop = 0
+    }
   }
   const jumpToTag = (t: string) => resetFilter({ tag: t })
+  const jumpRef = useRef<ReelJump | null>(null)
+  const pinIndex = useRef<number | null>(null)
+  const snapRestore = useRef<string | null>(null)
+  const [jump, setJump] = useState<ReelJump | null>(null)
+  const jumpToClip = (i: number) => {
+    const el = box.current
+    if (!el || jumpRef.current) return
+    const from = activeIndex.current
+    if (Math.abs(i - from) <= 1) {
+      el.children[i]?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+    const next = { to: i, skip: from + Math.sign(i - from) }
+    jumpRef.current = next
+    setJump(next)
+  }
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    if (!jump) {
+      if (pinIndex.current == null) return
+      const i = pinIndex.current
+      pinIndex.current = null
+      el.scrollTop = i * el.clientHeight
+      if (snapRestore.current != null) {
+        el.style.scrollSnapType = snapRestore.current
+        snapRestore.current = null
+      }
+      return
+    }
+    const { to, skip } = jump
+    snapRestore.current = el.style.scrollSnapType
+    el.style.scrollSnapType = 'none'
+    if (skip < activeIndex.current) {
+      const current = el.children[activeIndex.current]
+      if (current instanceof HTMLElement) el.scrollTop = current.offsetTop
+    }
+    let timer = 0
+    let frame = 0
+    const finish = () => {
+      if (jumpRef.current?.to !== to) return
+      const node = el.children[to]
+      if (!(node instanceof HTMLElement) || Math.abs(el.scrollTop - node.offsetTop) > 1) {
+        timer = window.setTimeout(finish, 90)
+        return
+      }
+      jumpRef.current = null
+      pinIndex.current = to
+      activeIndex.current = to
+      setActive(to)
+      setControlsShown(false)
+      setJump(null)
+    }
+    const onScroll = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(finish, 90)
+    }
+    frame = requestAnimationFrame(() => {
+      const node = el.children[to]
+      if (node instanceof HTMLElement) el.scrollTo({ top: node.offsetTop, behavior: 'smooth' })
+      timer = window.setTimeout(finish, 700)
+      el.addEventListener('scroll', onScroll, { passive: true })
+      el.addEventListener('scrollend', finish)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', finish)
+      if (pinIndex.current == null && snapRestore.current != null) {
+        el.style.scrollSnapType = snapRestore.current
+        snapRestore.current = null
+      }
+    }
+  }, [jump])
 
   // switch as soon as a clip is more than half in view instead of waiting for the momentum scroll to settle
   useEffect(() => {
     const el = box.current
     if (!el) return
     const onScroll = () => {
+      if (jumpRef.current) return
       const next = Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / el.clientHeight)))
       if (next !== activeIndex.current) {
         activeIndex.current = next
@@ -181,12 +285,14 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
       </div>
       <div className="reel-scroll" ref={box}>
         {clips.map((a, i) => (
-          <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay} onToggleMute={() => setMuted((m) => !m)} onToggleControls={() => setControlsShown((v) => !v)}
-            onEnded={() => {
-              const el = box.current
-              if (el && i < clips.length - 1) el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })
-              else el?.querySelectorAll('video')[i]?.play().catch(() => {})
-            }} onOpen={() => onOpen(a.id)} onTag={jumpToTag} />
+          i !== jump?.skip && Math.abs(i - active) <= MOUNT_WINDOW ? (
+            <Clip key={`${a.id}-${i}`} a={a} active={i === active} near={Math.abs(i - active) <= 1 || i === jump?.to} muted={muted} autoplay={autoplay} onToggleAutoplay={toggleAutoplay} onToggleMute={() => setMuted((m) => !m)} onToggleControls={() => setControlsShown((v) => !v)}
+              onEnded={() => {
+                const el = box.current
+                if (el && i < clips.length - 1) el.scrollBy({ top: el.clientHeight, behavior: 'smooth' })
+                else el?.children[i]?.querySelector('video')?.play().catch(() => {})
+              }} onOpen={() => onOpen(a.id)} onTag={jumpToTag} />
+          ) : <div key={`${a.id}-${i}`} className={`reel-item${i === jump?.skip ? ' skipped' : ''}`} />
         ))}
       </div>
       {clips.length > 0 && (
@@ -195,8 +301,9 @@ export function Reel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: st
             const i = Math.max(0, active - 2) + k
             return (
               <button key={`${a.id}-${i}`} type="button" className={i === active ? 'cur' : i < active ? 'seen' : ''}
-                onClick={() => box.current?.children[i]?.scrollIntoView({ behavior: 'smooth' })}>
+                onClick={() => jumpToClip(i)}>
                 <img src={thumbUrl(a.id)} alt="" />
+                {a.params.duration ? <span className="reel-dur">{t('secondsShort', { count: a.params.duration })}</span> : null}
               </button>
             )
           })}

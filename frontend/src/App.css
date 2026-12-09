@@ -328,6 +328,7 @@ main::-webkit-scrollbar { display: none; }
 .reel-error { position: absolute; z-index: 3; left: 50%; top: 60px; transform: translateX(-50%); padding: 8px; border-radius: 6px; background: var(--panel); color: var(--bad); }
 .reel-scroll { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 .reel-item { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; display: flex; justify-content: center; align-items: center; }
+.reel-scroll > .reel-item.skipped { height: 0; scroll-snap-align: none; scroll-snap-stop: normal; overflow: hidden; }
 .reel-item video { width: 100%; height: 100%; object-fit: contain; background: #000; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .reel-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; background: linear-gradient(transparent, rgba(0,0,0,.75)); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .15s; }
 .reel-caption.shown { visibility: visible; opacity: 1; }
@@ -340,7 +341,8 @@ main::-webkit-scrollbar { display: none; }
 .reel-caption.shown button { pointer-events: auto; }
 .reel-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .reel-strip { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); z-index: 1; display: flex; flex-direction: column; gap: 8px; }
-.reel-strip button { width: 40px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: #111; opacity: .85; }
+.reel-strip button { position: relative; width: 40px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: #111; opacity: .85; }
+.reel-dur { position: absolute; left: 2px; bottom: 2px; padding: 1px 3px; border-radius: 3px; background: #000c; color: #fff; font-size: 10px; line-height: 1.2; pointer-events: none; }
 .reel-strip button.seen { opacity: .4; }
 .reel-strip button.cur { border-color: var(--accent); opacity: 1; }
 .reel-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
