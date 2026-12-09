@@ -7,6 +7,9 @@
 /backend/data/
 /data/
 
+# Docs site build
+/site/
+
 # Python
 __pycache__/
 *.py[cod]

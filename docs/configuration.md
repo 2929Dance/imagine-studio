@@ -107,7 +107,7 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 
 ## Runpod
 
-See [`deploy/runpod/README.md`](../deploy/runpod/README.md). Render-container variables include:
+See [`deploy/runpod/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/runpod/README.md). Render-container variables include:
 
 - `IMAGINE_RENDER_HOST`
 - `IMAGINE_LLAMA_PORT`
@@ -127,4 +127,4 @@ See [`deploy/runpod/README.md`](../deploy/runpod/README.md). Render-container va
 
 ## Vast.ai
 
-See [`deploy/vast/README.md`](../deploy/vast/README.md). Uses the same render image and most of the same variables. Prefer SSH tunneling and leave `IMAGINE_RENDER_TLS_*` unset. Put `IMAGINE_RENDER_TOKEN` (and download tokens) in Vast account environment variables rather than a public template.
+See [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md). Uses the same render image and most of the same variables. Prefer SSH tunneling and leave `IMAGINE_RENDER_TLS_*` unset. Put `IMAGINE_RENDER_TOKEN` (and download tokens) in Vast account environment variables rather than a public template.
