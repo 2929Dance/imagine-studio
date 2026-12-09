@@ -39,10 +39,10 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). The search is already filtered. Maintainers can recreate it from [`deploy/vast/template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json).
 2. Launch mode: **Interactive shell server, SSH**, with direct SSH preferred.
 3. Do **not** add public ports `8080` or `8188`.
-4. Use the On-start command from [`template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json) (runs [`onstart.sh`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/onstart.sh) when present, otherwise starts `/entrypoint.py` directly).
+4. Use the On-start command from [`template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json) (runs [`onstart.sh`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/onstart.sh)).
 5. Set `IMAGINE_RENDER_TOKEN` and any download tokens.
 6. Rent a matching offer, start the instance, and wait for engine setup / model downloads.
-7. On the local computer, open the SSH tunnel from the instance connection dialog.
+7. On the local computer, register an SSH key if needed and open the tunnel. See [Vast.ai rendering host](vast.md#one-time-ssh-key-on-vast).
 8. In Studio **Settings → Rendering servers**, choose **Vast.ai** (local tunnel URLs):
 
 ```text

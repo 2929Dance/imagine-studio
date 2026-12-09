@@ -1,40 +1,26 @@
-# Runpod render host
+# Runpod render host (maintainer notes)
 
-[Create a Runpod account](https://runpod.io?ref=ufa2782o).
+End-user setup (Hub template, proxy URLs, Studio settings, storage): [Runpod rendering host](../../docs/runpod.md).
 
-## Normal setup: Runpod HTTP Proxy
+Template fields and Hub notes: [Runpod template](../../docs/runpod-template.md).
 
-This is the recommended setup for most users. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY` unset; Runpod provides external HTTPS and forwards it to the container.
+## Image
 
-1. Build and push the image.
-2. Start a Pod on an RTX Pro 5000, RTX 5090, or RTX Pro 6000. Use an **80 GB** container disk and a **70 GB** network volume mounted at `/workspace`.
-3. Expose HTTP ports `8080` and `8188`.
-4. Generate a 64-character token in **Studio Settings > Rendering servers**.
-5. Set `IMAGINE_RENDER_TOKEN` to that exact token in Runpod.
-6. The default profile is `nsfw`. Set `CIVITAI_TOKEN` in Runpod. Set `IMAGINE_MODEL_PROFILE=sfw` to use the stock profile instead. Set `HF_TOKEN` for gated Hugging Face repositories. See [Installation and setup](../../docs/setup.md#civitai).
-7. Use the Runpod HTTPS proxy URLs for both servers in Studio Settings, for example:
-   - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
-   - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`
-
-Published images are available from GHCR:
+Published images:
 
 ```text
 ghcr.io/2929dance/imagine-studio-runpod:<tag>
 ```
 
-Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions > Publish Runpod render image > Run workflow**. The published image is public, so a registry login is not required.
+Use `latest` for the newest published GitHub Release, a release version such as `1.2.3`, or a tag selected with **Actions → Publish Runpod render image → Run workflow**. The published image is public, so a registry login is not required. Vast.ai reuses this same image.
 
-Deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o), or create one from [`template.json`](template.json). Attach a **70 GB** network volume at `/workspace`. Downloaded weights stay at `/workspace/models`. Engines and the staged checkpoints stay at `/opt/imagine-engines` on the **80 GB** container disk. See [Runpod template](../../docs/runpod-template.md).
-
-Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires the bearer token. Do not expose raw ports publicly outside Runpod's proxy.
-
-Build from the repository root:
+Build locally from the repository root:
 
 ```bash
 docker build -f deploy/runpod/Dockerfile -t imagine-studio-render .
 ```
 
-Run with a GPU and a persistent `/workspace` volume:
+Local smoke run (GPU + persistent `/workspace`):
 
 ```bash
 docker run --gpus all --network=host \
@@ -52,19 +38,63 @@ docker run --gpus all --network=host \
   imagine-studio-render
 ```
 
-The container:
+The image:
 
 - persists models and setup state under `/workspace`;
-- includes ComfyUI, custom-node source, and llama.cpp in a pruned image seed (no `.git` repositories);
+- includes ComfyUI, custom-node source, and llama.cpp in a pruned seed (no `.git` repositories);
 - runs baked engine source at `/opt/imagine-engines` and installs Python/CUDA dependencies there once;
-- copies the active profile's H3 and Moss checkpoints, encoders and VAEs from `/workspace/models` to ComfyUI's model directory on the 80 GB Pod disk at startup, avoiding repeated legacy-network-volume reads;
+- copies the active profile's checkpoints from `/workspace/models` to ComfyUI's model directory on the container disk at startup;
 - starts ComfyUI and llama.cpp on loopback-only internal ports;
-- exposes bearer-protected ComfyUI and llama.cpp proxies on 8188 and 8080;
-- requires `IMAGINE_RENDER_TOKEN` to match Studio Settings;
-- runs setup on first start and skips app/frontend dependencies;
+- exposes bearer-protected proxies on 8188 and 8080;
 - keeps the launcher supervisor in the foreground;
 - exposes a Docker health check for both rendering services.
 
-Generate a token in **Studio Settings > Rendering servers**, copy it into `IMAGINE_RENDER_TOKEN`, and configure the same token locally. ComfyUI and llama.cpp require `Authorization: Bearer <token>`.
+## Create the template
 
-Runpod's proxy may impose idle-timeout and request-size limits. For direct TCP exposure, this is an advanced non-default mode: set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`, and use `https://` URLs because direct TCP is not TLS-protected otherwise. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
+Use [`template.json`](template.json) as the checklist. Hub template: [Imagine Studio](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o).
+
+| Setting | Value |
+| --- | --- |
+| Image | `ghcr.io/2929dance/imagine-studio-runpod:latest` |
+| CUDA | **13.2** |
+| Disk | **80 GB** container disk |
+| Volume | **70 GB** network volume at `/workspace` |
+| Ports | HTTP **8080** and **8188** (Runpod proxy) |
+| GPU | RTX Pro 5000, RTX 5090, or RTX Pro 6000 (min **24 GB** VRAM) |
+| Env | See [`render.env.example`](render.env.example) |
+
+### Secrets
+
+Template secret refs (fill in Runpod Secrets; do not embed real tokens in a public template):
+
+- `IMAGINE_RENDER_TOKEN` — required (generate in Studio Settings)
+- `CIVITAI_TOKEN` — required when `IMAGINE_MODEL_PROFILE=nsfw` (template default). Set the profile to `sfw` to skip it.
+- `HF_TOKEN` — optional, for gated Hugging Face downloads
+- `IMAGINE_RENDER_TLS_CERT` / `IMAGINE_RENDER_TLS_KEY` — only for direct TCP; leave unset for the HTTP proxy path
+
+Create download keys with [Installation and setup](../../docs/setup.md#download-tokens).
+
+## Verify
+
+With the Pod proxy URLs (or a local tunnel to the container):
+
+```bash
+curl -sS -H "Authorization: Bearer $IMAGINE_RENDER_TOKEN" https://<pod-id>-8080.proxy.runpod.net/health
+curl -sS -H "Authorization: Bearer $IMAGINE_RENDER_TOKEN" https://<pod-id>-8188.proxy.runpod.net/system_stats
+```
+
+Both should return JSON.
+
+## Publish checklist
+
+1. Confirm `deploy/runpod/entrypoint.py` and `nginx.conf` are present after `docker build -f deploy/runpod/Dockerfile`.
+2. Publish with **Actions → Publish Runpod render image**, or by publishing a GitHub Release (same workflow tags `latest` for stable releases). See [development](../../docs/development.md).
+3. On a short-lived Pod from the Hub template: 80 GB disk, 70 GB volume at `/workspace`, ports 8080/8188, secrets set, leave TLS vars unset.
+4. Check both proxy endpoints with the curls above.
+5. In Studio, set the proxy URLs and the same render token, save, and run one short generation.
+6. Stop or destroy the test Pod when finished.
+
+## See also
+
+- [Runpod rendering host](../../docs/runpod.md)
+- [Vast.ai render host](../vast/README.md)
