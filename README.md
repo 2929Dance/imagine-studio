@@ -4,6 +4,8 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 
 ![Gallery](docs/screenshots/gallery.jpg)
 
+[![Support 2929Dance on Ko-fi](docs/kofi-banner.png)](https://ko-fi.com/2929dance)
+
 ## What it includes
 
 - Prompt enhancement and separate prompts for batched image variants
