@@ -98,10 +98,13 @@ export const outputHoldMs = () => {
 export async function showOutput(page: Page, ms = outputHoldMs()) {
   const video = page.locator('.stage-pane video').filter({ visible: true }).first()
   if (await video.count()) {
+    // Click first so unmuted play counts as a user gesture.
+    await video.click({ force: true })
     await video.evaluate(async (el) => {
       const v = el as HTMLVideoElement
-      v.muted = true
-      try { await v.play() } catch { /* autoplay may be blocked; still linger on the frame */ }
+      v.muted = false
+      v.volume = 1
+      try { await v.play() } catch { /* still linger on the frame if play fails */ }
     })
   }
   // Keep the page "alive" for the recorder: tick once near the end.
