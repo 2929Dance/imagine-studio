@@ -3,7 +3,8 @@ import { expect, type Locator, type Page } from '@playwright/test'
 export const jobTimeout = () => Number(process.env.INTRO_JOB_TIMEOUT_MS ?? 30 * 60 * 1000)
 export const refmodQuery = () => process.env.INTRO_REFMOD_QUERY ?? 'mio'
 
-export const promptBar = (page: Page) => page.locator('form.promptbar')
+/** Gallery stays mounted with `display:none` under Focus, so prefer the visible bar only. */
+export const promptBar = (page: Page) => page.locator('form.promptbar').filter({ visible: true })
 
 export async function gotoGallery(page: Page) {
   await page.goto('/#/')
