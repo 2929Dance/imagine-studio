@@ -51,33 +51,10 @@ See [Vast SSH docs](https://docs.vast.ai/guides/instances/connect/ssh).
 You can also open the tunnel by hand. In the Vast instance UI, open the **SSH** / Terminal Connections dialog and copy the host and port, then on your computer:
 
 ```bash
-ssh -p <SSH_PORT> root@<HOST> \
-  -L 8080:127.0.0.1:8080 \
-  -L 8188:127.0.0.1:8188 \
-  -N
+ssh -p <SSH_PORT> root@<HOST> -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -N
 ```
 
 Leave that window open while you use Studio. `-N` means “tunnel only, no remote shell”.
-
-If local 8080 or 8188 is already in use, pick other local ports:
-
-```bash
-ssh -p <SSH_PORT> root@<HOST> \
-  -L 18080:127.0.0.1:8080 \
-  -L 18188:127.0.0.1:8188 \
-  -N
-```
-
-Then use `http://127.0.0.1:18080` and `http://127.0.0.1:18188` in Studio.
-
-Optional keep-alive:
-
-```bash
-ssh -p <SSH_PORT> root@<HOST> \
-  -L 8080:127.0.0.1:8080 \
-  -L 8188:127.0.0.1:8188 \
-  -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes
-```
 
 Template notes: [`vast-template.md`](vast-template.md). Maintainer checklist: [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md).
 
