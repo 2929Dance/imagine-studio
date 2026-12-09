@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+  browseGallery,
   clickGenerate,
   fillPrompt,
   gotoGallery,
@@ -16,6 +17,7 @@ test.describe.configure({ mode: 'serial' })
 test('Flow 1 — gallery image then Focus video', async ({ page }) => {
   await gotoGallery(page)
   await hold(page, 800)
+  await browseGallery(page)
 
   await setMode(page, 'Image')
   await fillPrompt(page, 'a red lighthouse on a cliff at dusk, dramatic clouds')

@@ -18,6 +18,18 @@ export async function gotoGallery(page: Page) {
   await expect(promptBar(page)).toBeVisible()
 }
 
+/** Scroll the gallery main pane down, pause, then back to the top (intro establishing shot). */
+export async function browseGallery(page: Page, opts: { downPx?: number; pauseMs?: number } = {}) {
+  const downPx = opts.downPx ?? 900
+  const pauseMs = opts.pauseMs ?? 1000
+  const main = page.locator('main').filter({ visible: true })
+  await expect(main).toBeVisible()
+  await main.evaluate((el, y) => el.scrollTo({ top: y, behavior: 'smooth' }), downPx)
+  await hold(page, pauseMs)
+  await main.evaluate((el) => el.scrollTo({ top: 0, behavior: 'smooth' }))
+  await hold(page, pauseMs)
+}
+
 export async function setMode(page: Page, mode: 'Image' | 'Video' | 'Edit') {
   await promptBar(page).getByRole('group', { name: 'Mode' }).getByRole('button', { name: mode }).click()
 }
