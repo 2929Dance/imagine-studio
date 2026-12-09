@@ -16,6 +16,20 @@ The web/backend computer stays local and owns the gallery. The GPU instance is d
 
 Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding** so Studio only talks to `127.0.0.1` while SSH encrypts the path to the instance. Do not open public HTTP ports for ComfyUI or llama.cpp.
 
+## One-time: SSH key on Vast
+
+1. Generate a key if you do not already have one:
+
+    ```bash
+    ssh-keygen -t ed25519
+    ```
+
+2. Copy the public key (`id_ed25519.pub`) into **Vast Console → Account → SSH Keys**.
+
+3. New instances created after that can use the key. Existing instances need the key added on the instance SSH dialog.
+
+See [Vast SSH docs](https://docs.vast.ai/guides/instances/connect/ssh).
+
 ## Network (SSH tunnel)
 
 1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080 or 8188.
@@ -26,7 +40,7 @@ Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding*
 
     ![Vast environment variables. IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty and each shows Value cannot be empty.](screenshots/vast-token-settings.png)
 
-3. Start the instance and wait for setup.
+3. Start the instance and wait for setup. Prefer a **direct SSH** offer when available.
 
 4. In Studio **Settings → Rendering servers**, choose **Vast.ai**. That fills `http://127.0.0.1:8080` and `http://127.0.0.1:8188`.
 
@@ -34,7 +48,38 @@ Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding*
 
     ![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080 and 8188.](screenshots/vast-ssh-tunnel.png)
 
-Full walkthrough: [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md). Template notes: [`vast-template.md`](vast-template.md).
+You can also open the tunnel by hand. In the Vast instance UI, open the **SSH** / Terminal Connections dialog and copy the host and port, then on your computer:
+
+```bash
+ssh -p <SSH_PORT> root@<HOST> \
+  -L 8080:127.0.0.1:8080 \
+  -L 8188:127.0.0.1:8188 \
+  -N
+```
+
+Leave that window open while you use Studio. `-N` means “tunnel only, no remote shell”.
+
+If local 8080 or 8188 is already in use, pick other local ports:
+
+```bash
+ssh -p <SSH_PORT> root@<HOST> \
+  -L 18080:127.0.0.1:8080 \
+  -L 18188:127.0.0.1:8188 \
+  -N
+```
+
+Then use `http://127.0.0.1:18080` and `http://127.0.0.1:18188` in Studio.
+
+Optional keep-alive:
+
+```bash
+ssh -p <SSH_PORT> root@<HOST> \
+  -L 8080:127.0.0.1:8080 \
+  -L 8188:127.0.0.1:8188 \
+  -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes
+```
+
+Template notes: [`vast-template.md`](vast-template.md). Maintainer checklist: [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md).
 
 ## Storage and cost
 
