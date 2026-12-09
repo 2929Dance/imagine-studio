@@ -91,8 +91,8 @@ export async function hold(_page: Page, ms: number) {
 
 /** Hold on the finished result so the capture can linger before the next flow. */
 export const outputHoldMs = () => {
-  const n = Number(process.env.INTRO_OUTPUT_HOLD_MS ?? 3000)
-  return Number.isFinite(n) && n > 0 ? n : 3000
+  const n = Number(process.env.INTRO_OUTPUT_HOLD_MS ?? 6000)
+  return Number.isFinite(n) && n > 0 ? n : 6000
 }
 
 export async function showOutput(page: Page, ms = outputHoldMs()) {

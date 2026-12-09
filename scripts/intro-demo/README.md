@@ -41,7 +41,7 @@ Recordings: `test-results/**/*.webm` (and HTML report in `playwright-report/`).
 | `INTRO_JOB_TIMEOUT_MS` | `1800000` (30 min) | Max wait per Generate |
 | `INTRO_REFMOD_PREFIX` | `mi` | Partial text after `@` before picking (shows the mention list) |
 | `INTRO_REFMOD_LABEL` | `mio` | Character label to click in the popover |
-| `INTRO_OUTPUT_HOLD_MS` | `3000` | Pause after each flow’s result before moving on |
+| `INTRO_OUTPUT_HOLD_MS` | `6000` | Pause after each flow’s result before moving on |
 
 Example:
 
