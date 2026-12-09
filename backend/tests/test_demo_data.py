@@ -95,26 +95,39 @@ def test_setup_scripts_initialize_configured_data(tmp_path, platform):
             pytest.skip("Windows setup prerequisites unavailable")
         command = ["powershell", "-NoProfile", "-File", str(scripts / "setup-backends.ps1"), "-SkipComfy", "-SkipLlama"]
     else:
+        # Prefer a PATH stub over `export -f uv`: CI already has a real uv binary, and a
+        # function stub can miss that lookup depending on how bash is invoked.
+        bin_dir = repo / "bin"
+        bin_dir.mkdir()
+        uv = bin_dir / "uv"
+        uv.write_text(
+            "#!/usr/bin/env bash\n"
+            'if [ "$1" = python ] && [ "$2" = install ]; then exit 0; fi\n'
+            'args=("$@")\n'
+            'for i in "${!args[@]}"; do\n'
+            '  if [ "${args[$i]}" = python ]; then\n'
+            '    exec python3 "${args[$((i + 1))]}" "${args[@]:$((i + 2))}"\n'
+            "  fi\n"
+            "done\n"
+            'echo "uv stub: expected a python script argument: $*" >&2\n'
+            "exit 1\n"
+        )
+        uv.chmod(0o755)
+        env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
         if os.name == "nt":
             if not shutil.which("wsl"):
                 pytest.skip("WSL unavailable")
             script = subprocess.check_output(["wsl", "--exec", "wslpath", "-a", str(scripts / "setup-backends.sh")], text=True).strip()
+            bin_wsl = subprocess.check_output(["wsl", "--exec", "wslpath", "-a", str(bin_dir)], text=True).strip()
             command = ["wsl", "--exec", "bash", "-c",
-                       'uv() { if [ "$1" = python ] && [ "$2" = install ]; then return 0; fi; '
-                       'args=("$@"); for i in "${!args[@]}"; do if [ "${args[$i]}" = python ]; then '
-                       'python3 "${args[$((i+1))]}" "${args[@]:$((i+2))}"; return $?; fi; done; return 1; }; '
-                       'export -f uv; export IMAGINE_DATA_DIR=custom-data; bash "$1" --skip-comfy --skip-llama --skip-app',
-                       "_", script]
+                       'export PATH="$1:$PATH" IMAGINE_DATA_DIR=custom-data; bash "$2" --skip-comfy --skip-llama --skip-app',
+                       "_", bin_wsl, script]
         else:
-            command = ["bash", "-c",
-                       'uv() { if [ "$1" = python ] && [ "$2" = install ]; then return 0; fi; '
-                       'args=("$@"); for i in "${!args[@]}"; do if [ "${args[$i]}" = python ]; then '
-                       'python3 "${args[$((i+1))]}" "${args[@]:$((i+2))}"; return $?; fi; done; return 1; }; '
-                       'export -f uv; bash "$1" --skip-comfy --skip-llama --skip-app',
-                       "_", str(scripts / "setup-backends.sh")]
+            command = ["bash", str(scripts / "setup-backends.sh"), "--skip-comfy", "--skip-llama", "--skip-app"]
 
     for _ in range(2):
-        subprocess.run(command, env=env, check=True, capture_output=True, text=True)
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
     dest = repo / "backend" / "custom-data"
     assert (dest / "imagine.db").read_bytes() == (SOURCE / "imagine.db").read_bytes()
     assert len(list((dest / "media").glob("*.mp4"))) == 1
