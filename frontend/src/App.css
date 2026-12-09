@@ -37,6 +37,12 @@ button.primary { background: var(--accent); color: #0b0d14; border: none; font-w
 .settings-notice { max-width: 760px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2, #ffffff08); }
 .settings-notice h3 { margin: 0 0 6px; }
 .settings-notice p { margin: 6px 0 0; color: var(--muted); line-height: 1.45; }
+.settings-about { max-width: 760px; margin: 28px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.45; }
+.settings-about p { margin: 0; }
+.settings-about-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+.settings-about-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; }
+.settings-about-links a:hover { color: var(--text); }
+.settings-about-links svg { width: 15px; height: 15px; flex: none; }
 .settings-servers { display: grid; gap: 14px; max-width: 640px; }
 .settings-servers label { display: grid; gap: 6px; }
 .settings-servers input { width: 100%; box-sizing: border-box; }

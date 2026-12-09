@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Coffee, ExternalLink } from 'lucide-react'
 import { api } from '../lib/api'
 import type { RenderServerHealth, RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
@@ -76,6 +76,17 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
       <div role="tabpanel" id="settings-panel-servers" aria-labelledby="settings-tab-servers" hidden={tab !== 'servers'} tabIndex={0}>
         <ServerSettings />
       </div>
+      <footer className="settings-about" aria-label={t('aboutImagineStudio')}>
+        <p>{t('aboutAuthor')}</p>
+        <p className="settings-about-links">
+          <a href="https://github.com/2929Dance/imagine-studio" target="_blank" rel="noreferrer">
+            <ExternalLink aria-hidden="true" /> {t('githubRepo')}
+          </a>
+          <a href="https://ko-fi.com/2929dance" target="_blank" rel="noreferrer">
+            <Coffee aria-hidden="true" /> {t('supportOnKofi')}
+          </a>
+        </p>
+      </footer>
     </main>
   )
 }
