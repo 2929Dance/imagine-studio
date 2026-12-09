@@ -21,7 +21,7 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 There are two supported layouts. Full steps, prerequisites, and download tokens: [Installation and setup](https://2929dance.github.io/imagine-studio/setup/).
 
 1. **Host everything locally** — Studio, ComfyUI, llama.cpp, and model weights on one NVIDIA GPU computer. See [Option 1](https://2929dance.github.io/imagine-studio/setup/#option-1-host-everything-locally).
-2. **Web local, render remote** — Studio and the gallery stay on your computer; rendering runs on a rented GPU. Cloud hosts: [Vast.ai](https://2929dance.github.io/imagine-studio/vast/) and [Runpod](https://2929dance.github.io/imagine-studio/runpod/). See [Option 2](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote).
+2. **Web local, render remote** — Studio and the gallery stay on your computer; rendering runs on a rented GPU. Cloud hosts: [Vast.ai](https://2929dance.github.io/imagine-studio/vast/) ([template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH))) and [Runpod](https://2929dance.github.io/imagine-studio/runpod/) ([template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o)). See [Option 2](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote).
 
 ## Documentation
 
