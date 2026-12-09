@@ -100,11 +100,17 @@ def test_setup_scripts_initialize_configured_data(tmp_path, platform):
                 pytest.skip("WSL unavailable")
             script = subprocess.check_output(["wsl", "--exec", "wslpath", "-a", str(scripts / "setup-backends.sh")], text=True).strip()
             command = ["wsl", "--exec", "bash", "-c",
-                       'uv() { :; }; export -f uv; export IMAGINE_DATA_DIR=custom-data; bash "$1" --skip-comfy --skip-llama --skip-app',
+                       'uv() { if [ "$1" = python ] && [ "$2" = install ]; then return 0; fi; '
+                       'args=("$@"); for i in "${!args[@]}"; do if [ "${args[$i]}" = python ]; then '
+                       'python3 "${args[$((i+1))]}" "${args[@]:$((i+2))}"; return $?; fi; done; return 1; }; '
+                       'export -f uv; export IMAGINE_DATA_DIR=custom-data; bash "$1" --skip-comfy --skip-llama --skip-app',
                        "_", script]
         else:
             command = ["bash", "-c",
-                       'uv() { :; }; export -f uv; bash "$1" --skip-comfy --skip-llama --skip-app',
+                       'uv() { if [ "$1" = python ] && [ "$2" = install ]; then return 0; fi; '
+                       'args=("$@"); for i in "${!args[@]}"; do if [ "${args[$i]}" = python ]; then '
+                       'python3 "${args[$((i+1))]}" "${args[@]:$((i+2))}"; return $?; fi; done; return 1; }; '
+                       'export -f uv; bash "$1" --skip-comfy --skip-llama --skip-app',
                        "_", str(scripts / "setup-backends.sh")]
 
     for _ in range(2):
