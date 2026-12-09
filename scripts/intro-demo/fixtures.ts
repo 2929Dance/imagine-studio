@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test'
-import { startTabRecording } from './record-tab'
+import { captureSize, startTabRecording } from './record-tab'
 
 type Fixtures = {
   /** MP4 path written when the test ends (viewport + tab audio). */
@@ -14,12 +14,13 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   tabRecordingPath: async ({ page }, use, testInfo) => {
     const outputPath = testInfo.outputPath('capture.mp4')
+    const size = captureSize()
     const rec = await startTabRecording(page, {
       outputPath,
       audio: true,
-      maxWidth: 1440,
-      maxHeight: 900,
-      frameRate: 30,
+      maxWidth: size.maxWidth,
+      maxHeight: size.maxHeight,
+      frameRate: size.frameRate,
     })
     await use(outputPath)
     await rec.stop()

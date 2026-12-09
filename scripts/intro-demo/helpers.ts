@@ -109,7 +109,8 @@ export async function showOutput(page: Page, ms = outputHoldMs()) {
   }
   // Keep the page "alive" for the recorder: tick once near the end.
   await hold(page, Math.max(0, ms - 200))
-  await page.mouse.move(720, 400)
+  const box = page.viewportSize()
+  await page.mouse.move(Math.floor((box?.width ?? 1920) / 2), Math.floor((box?.height ?? 1080) / 2))
   await hold(page, 200)
 }
 

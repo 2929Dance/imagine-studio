@@ -56,6 +56,12 @@ Recordings: `test-results/**/capture.mp4` (video **with tab audio**). HTML repor
 | `INTRO_REFMOD_LABEL` | `mio` | Character label to click in the popover |
 | `INTRO_OUTPUT_HOLD_MS` | `6000` | Pause after each flow’s result before moving on |
 | `INTRO_BROWSER_CHANNEL` | _(bundled Chromium)_ | Set to `chrome` to use installed Google Chrome (M153+) |
+| `INTRO_CAPTURE_WIDTH` | `1920` | Viewport / capture width (CSS px) |
+| `INTRO_CAPTURE_HEIGHT` | `1080` | Viewport / capture height (CSS px) |
+| `INTRO_CAPTURE_FPS` | `60` | Tab recording frame rate |
+| `INTRO_DEVICE_SCALE` | `1` | Device pixel ratio; use `2` for sharper UI (encode ceiling scales with it) |
+
+Capture defaults to **1920×1080 @ 60fps**. Earlier builds inherited Playwright’s `Desktop Chrome` **1280×720** viewport, which made the CDP MP4 look softer than the old `recordVideo` upscale.
 
 Example:
 
