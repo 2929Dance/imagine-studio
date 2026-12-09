@@ -5,6 +5,7 @@ import {
   gotoGallery,
   hold,
   setMode,
+  showOutput,
   stageMedia,
   waitForFocusJobResult,
   waitForGalleryJobFocus,
@@ -35,5 +36,5 @@ test('Flow 1 — gallery image then Focus video', async ({ page }) => {
 
   await waitForFocusJobResult(page)
   await expect(page.locator('.stage-pane video')).toBeVisible({ timeout: 60_000 })
-  await hold(page, 3000)
+  await showOutput(page)
 })

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoGallery, hold, openReel, scrollReelDown } from '../helpers'
+import { gotoGallery, hold, openReel, scrollReelDown, showOutput } from '../helpers'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -12,7 +12,7 @@ test('Flow 3 — Reel vertical scroll', async ({ page }) => {
   await hold(page, 1500)
 
   await scrollReelDown(page, 3)
+  await showOutput(page)
   await page.keyboard.press('Escape')
   await page.waitForURL(/#\/?$/)
-  await hold(page, 800)
 })

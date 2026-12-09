@@ -76,6 +76,13 @@ export async function hold(page: Page, ms: number) {
   await page.waitForTimeout(ms)
 }
 
+/** Hold on the finished result so the capture can linger before the next flow. */
+export const outputHoldMs = () => Number(process.env.INTRO_OUTPUT_HOLD_MS ?? 3000)
+
+export async function showOutput(page: Page, ms = outputHoldMs()) {
+  await hold(page, ms)
+}
+
 export async function openReel(page: Page) {
   await page.getByRole('button', { name: 'Reel' }).click()
   await page.waitForURL(/#\/reel/)
