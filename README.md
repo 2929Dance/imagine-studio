@@ -2,8 +2,6 @@
 
 Imagine Studio is a local-first image and video workspace. It expands rough prompts with a local LLM, renders images with Moss Image or H3 Still, creates I2VA/T2VA videos with MiniMax-H3, and keeps every result and its remix recipe in a searchable gallery.
 
-![Gallery](docs/screenshots/gallery.jpg)
-
 [![Watch the Imagine Studio intro on YouTube](https://img.youtube.com/vi/Z5bpMB8UJ78/maxresdefault.jpg)](https://www.youtube.com/watch?v=Z5bpMB8UJ78)
 
 [![Support 2929Dance on Ko-fi](docs/kofi-banner.png)](https://ko-fi.com/2929dance)
