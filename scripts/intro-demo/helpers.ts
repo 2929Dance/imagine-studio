@@ -84,15 +84,30 @@ export async function waitForFocusJobResult(page: Page) {
   await expect(page.locator('.stage-pane video, .stage-pane img').first()).toBeVisible({ timeout: 60_000 })
 }
 
-export async function hold(page: Page, ms: number) {
-  await page.waitForTimeout(ms)
+/** Wall-clock pause (avoids page.waitForTimeout being a no-op when the page is busy). */
+export async function hold(_page: Page, ms: number) {
+  await new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
 /** Hold on the finished result so the capture can linger before the next flow. */
-export const outputHoldMs = () => Number(process.env.INTRO_OUTPUT_HOLD_MS ?? 3000)
+export const outputHoldMs = () => {
+  const n = Number(process.env.INTRO_OUTPUT_HOLD_MS ?? 3000)
+  return Number.isFinite(n) && n > 0 ? n : 3000
+}
 
 export async function showOutput(page: Page, ms = outputHoldMs()) {
-  await hold(page, ms)
+  const video = page.locator('.stage-pane video').filter({ visible: true }).first()
+  if (await video.count()) {
+    await video.evaluate(async (el) => {
+      const v = el as HTMLVideoElement
+      v.muted = true
+      try { await v.play() } catch { /* autoplay may be blocked; still linger on the frame */ }
+    })
+  }
+  // Keep the page "alive" for the recorder: tick once near the end.
+  await hold(page, Math.max(0, ms - 200))
+  await page.mouse.move(720, 400)
+  await hold(page, 200)
 }
 
 export async function openReel(page: Page) {
