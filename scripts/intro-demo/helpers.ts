@@ -1,0 +1,86 @@
+import { expect, type Locator, type Page } from '@playwright/test'
+
+export const jobTimeout = () => Number(process.env.INTRO_JOB_TIMEOUT_MS ?? 30 * 60 * 1000)
+export const refmodQuery = () => process.env.INTRO_REFMOD_QUERY ?? 'mio'
+
+export const promptBar = (page: Page) => page.locator('form.promptbar')
+
+export async function gotoGallery(page: Page) {
+  await page.goto('/#/')
+  await expect(page.locator('.shell')).toBeVisible()
+  // Desktop keeps the panel open; expand if a narrow viewport hid it.
+  const show = page.getByRole('button', { name: 'Show generation panel' })
+  if (await show.isVisible().catch(() => false)) await show.click()
+  await expect(promptBar(page)).toBeVisible()
+}
+
+export async function setMode(page: Page, mode: 'Image' | 'Video' | 'Edit') {
+  await promptBar(page).getByRole('group', { name: 'Mode' }).getByRole('button', { name: mode }).click()
+}
+
+export async function fillPrompt(page: Page, text: string) {
+  const ta = promptBar(page).locator('textarea')
+  await ta.click()
+  await ta.fill('')
+  await ta.pressSequentially(text, { delay: 25 })
+}
+
+/** Type `@query` and pick the first mention popover match (e.g. Mio from mio_refMod). */
+export async function pickMention(page: Page, query = refmodQuery()) {
+  const bar = promptBar(page)
+  const ta = bar.locator('textarea')
+  await ta.click()
+  await ta.fill('')
+  await ta.pressSequentially(`@${query}`, { delay: 40 })
+  const option = bar.locator('.popover.mention button').first()
+  await expect(option).toBeVisible({ timeout: 10_000 })
+  await option.click()
+}
+
+export async function clickGenerate(page: Page) {
+  const go = promptBar(page).locator('button.primary')
+  await expect(go).toBeEnabled()
+  await go.click()
+}
+
+/** Gallery submit navigates `#/j/<id>` then `#/a/<asset>` when the job finishes. */
+export async function waitForGalleryJobFocus(page: Page) {
+  await page.waitForURL(/#\/j\/[\w-]+/, { timeout: 60_000 })
+  await page.waitForURL(/#\/a\/[\w-]+/, { timeout: jobTimeout() })
+  await expect(page.locator('.focus')).toBeVisible()
+  await expect(page.locator('.stage-pane img, .stage-pane video').first()).toBeVisible({ timeout: 60_000 })
+}
+
+/** Focus submit keeps `#/a/<root>?j=<job>` until the result asset is selected. */
+export async function waitForFocusJobResult(page: Page) {
+  await page.waitForURL(/#\/a\/[\w-]+\?j=[\w-]+/, { timeout: 60_000 })
+  await page.waitForURL((url) => /#\/a\/[\w-]+$/.test(url.hash), { timeout: jobTimeout() })
+  await expect(page.locator('.stage-pane video, .stage-pane img').first()).toBeVisible({ timeout: 60_000 })
+}
+
+export async function hold(page: Page, ms: number) {
+  await page.waitForTimeout(ms)
+}
+
+export async function openReel(page: Page) {
+  await page.getByRole('button', { name: 'Reel' }).click()
+  await page.waitForURL(/#\/reel/)
+  await expect(page.locator('.reel')).toBeVisible()
+}
+
+export async function scrollReelDown(page: Page, steps = 2) {
+  const scroll = page.locator('.reel-scroll')
+  await expect(scroll).toBeVisible()
+  const items = page.locator('.reel-item')
+  await expect(items.first()).toBeVisible({ timeout: 30_000 })
+  for (let i = 0; i < steps; i++) {
+    await hold(page, 1500)
+    await page.keyboard.press('ArrowDown')
+    await hold(page, 800)
+  }
+  await hold(page, 1500)
+}
+
+export async function stageMedia(page: Page): Promise<Locator> {
+  return page.locator('.stage-pane video, .stage-pane img').first()
+}
