@@ -7,7 +7,7 @@ Imagine Studio has two supported layouts. Pick one, then follow that option's st
 
 ## Shared notes
 
-- Install [uv](https://docs.astral.sh/uv/getting-started/installation/). You do not need a separate system Python install: setup and the launcher run through `uv`, and `uv` installs/manages Python 3.12+ for Studio backends and engine venvs.
+- Install [uv](https://docs.astral.sh/uv/getting-started/installation/). You do not need a separate system Python install: setup and the launcher run through `uv`, which installs and pins Python 3.12 even when the distro Python is older (for example Ubuntu 22's `python3` is 3.10).
 - The web UI needs [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm. Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present.
 - Automatic rendering setup supports NVIDIA/CUDA only (`nvidia-smi`). CPU, AMD, and Intel GPUs are not detected.
 - Setup scripts are idempotent. Useful flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `uv run --no-project python scripts/setup_backends.py --help` for the shared CLI. Windows `setup-backends.ps1` skips the web dependency install unless `-WebOnly` is set; `-WebOnly` also skips the GPU engines.

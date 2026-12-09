@@ -2,7 +2,7 @@
 Type=Application
 Name=Imagine Studio
 Comment=Manage generation services and network access
-Exec=python3 -c "import pathlib,runpy,sys; runpy.run_path(str(pathlib.Path(sys.argv.pop()).resolve().parent / 'scripts' / 'launcher.py'), run_name='__main__')" %k
+Exec=bash -c 'exec "$(dirname "$1")/start.sh"' -- %k
 Icon=applications-multimedia
 Terminal=false
 Categories=Graphics;

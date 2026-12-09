@@ -26,11 +26,14 @@ try {
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         throw 'uv was not found. Install uv, then run this launcher again.'
     }
+    # Pin 3.12 so hosts with an older system Python (for example Ubuntu 22's 3.10) do not run the launcher on it.
+    & uv @('python', 'install', '3.12')
+    if ($LASTEXITCODE -ne 0) { throw "uv python install 3.12 failed with code $LASTEXITCODE." }
     $launcher = Join-Path $PSScriptRoot 'launcher.py'
-    $options = @('run', '--no-project', '--offline', 'python', $launcher)
+    $options = @('run', '--no-project', '--python', '3.12', '--offline', 'python', $launcher)
     $directAction = $Start -or $Stop -or $Restart -or $Cancel
     if (-not $directAction) {
-        $check = @('run', '--no-project', '--offline', 'python', (Join-Path $PSScriptRoot 'setup_check.py'))
+        $check = @('run', '--no-project', '--python', '3.12', '--offline', 'python', (Join-Path $PSScriptRoot 'setup_check.py'))
         if ($RenderingOnly) { $check += '--rendering-only' }
         elseif ($Mode) { $check += @('--mode', $Mode) }
         $state = @(& uv @check)

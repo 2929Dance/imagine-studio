@@ -6,6 +6,9 @@ if ! command -v uv >/dev/null 2>&1; then
   echo 'uv was not found. Install uv, then run this launcher again.' >&2
   exit 1
 fi
+# Pin 3.12 so Ubuntu 22 (system python3.10) and similar hosts do not run the launcher on the distro Python.
+uv python install 3.12
+uv_python=(uv run --no-project --python 3.12 --offline python)
 direct_action=0
 check_args=()
 case " $* " in
@@ -22,7 +25,7 @@ for arg in "$@"; do
   esac
 done
 if [ "$direct_action" = 0 ]; then
-  state="$(uv run --no-project --offline python "$ROOT/scripts/setup_check.py" "${check_args[@]}")"
+  state="$("${uv_python[@]}" "$ROOT/scripts/setup_check.py" "${check_args[@]}")"
   mapfile -t lines <<<"$state"
   if [ "${#lines[@]}" -gt 1 ]; then
     printf 'Setup is incomplete for %s mode:\n' "${lines[0]}" >&2
@@ -35,4 +38,4 @@ if [ "$direct_action" = 0 ]; then
     fi
   fi
 fi
-exec uv run --no-project --offline python "$ROOT/scripts/launcher.py" "$@"
+exec "${uv_python[@]}" "$ROOT/scripts/launcher.py" "$@"
