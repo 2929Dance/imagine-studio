@@ -22,6 +22,10 @@ class SetupPowerShellWrapperTest(unittest.TestCase):
             harness.write_text(r"""
 param($Launcher)
 function uv {
+    if ($args[0] -eq 'python' -and $args[1] -eq 'install') {
+        $global:LASTEXITCODE = 0
+        return
+    }
     ConvertTo-Json -Compress @($args)
     $global:LASTEXITCODE = 0
 }
@@ -32,8 +36,8 @@ function uv {
                 check=True, capture_output=True, text=True, timeout=20,
             )
             args = json.loads(result.stdout)
-            self.assertEqual(args[:4], ["run", "--no-project", "--offline", "python"])
-            self.assertTrue(args[4].endswith("setup_backends.py"))
+            self.assertEqual(args[:6], ["run", "--no-project", "--python", "3.12", "--offline", "python"])
+            self.assertTrue(args[6].endswith("setup_backends.py"))
             self.assertTrue({"--web-only", "--update", "--verify", "--skip-app"} <= set(args))
 
 
