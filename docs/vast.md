@@ -19,16 +19,20 @@ Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding*
 ## Network (SSH tunnel)
 
 1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080 or 8188.
+
 2. Click **Edit** on the Imagine Studio Render (SSH) template, then fill the token fields. Vast rejects an empty value. Generate `IMAGINE_RENDER_TOKEN` in Studio Settings. `CIVITAI_TOKEN` is a Civitai Read Only key, and `HF_TOKEN` is a Hugging Face Read token. See [Installation and setup](setup.md#civitai).
 
-![Vast template header for Imagine Studio Render (SSH). The pencil button is Edit.](screenshots/vast-template-edit.png)
+    ![Vast template header for Imagine Studio Render (SSH). The pencil button is Edit.](screenshots/vast-template-edit.png)
 
-![Vast environment variables. IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty and each shows Value cannot be empty.](screenshots/vast-token-settings.png)
+    ![Vast environment variables. IMAGINE_RENDER_TOKEN, CIVITAI_TOKEN, and HF_TOKEN are empty and each shows Value cannot be empty.](screenshots/vast-token-settings.png)
+
 3. Start the instance and wait for setup.
+
 4. In Studio **Settings → Rendering servers**, choose **Vast.ai**. That fills `http://127.0.0.1:8080` and `http://127.0.0.1:8188`.
+
 5. Build the tunnel command there. Paste the Vast SSH line, such as `ssh -p 55555 root@ssh0.vast.ai`, into **Vast SSH host**. Studio splits that into the host and port. You can also type the host and port from the instance connection dialog. **Copy** the command and leave it running in a terminal while you render. Use the same bearer token as `IMAGINE_RENDER_TOKEN`.
 
-![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080 and 8188.](screenshots/vast-ssh-tunnel.png)
+    ![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080 and 8188.](screenshots/vast-ssh-tunnel.png)
 
 Full walkthrough: [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md). Template notes: [`vast-template.md`](vast-template.md).
 
