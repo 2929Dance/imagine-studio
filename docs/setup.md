@@ -94,11 +94,12 @@ The website and gallery stay on your computer. Rendering runs on a cloud GPU. Pr
    ```
 3. Start the launcher (`start.bat` or `./start.sh`), choose **Web only**, and start it.
 4. Open Studio at `http://localhost:5173`.
-5. Deploy a rendering host and leave it running:
+5. In Studio, open **Settings > Rendering servers** and generate `IMAGINE_RENDER_TOKEN` before any cloud deploy. The render host needs that value in its environment at startup. Create `CIVITAI_TOKEN` / `HF_TOKEN` now too if the model profile needs them; see [Download tokens](#download-tokens).
+6. Deploy a rendering host with those tokens in its env, and leave it running:
    - [Vast.ai rendering host](vast.md) (SSH tunnel)
    - [Runpod rendering host](runpod.md)
-6. In Studio, open **Settings > Rendering servers**. Enter that host's ComfyUI and llama.cpp URLs and the shared bearer token (`IMAGINE_RENDER_TOKEN`). For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
-7. Models download on the render host (about 70 GB on first start). Put `CIVITAI_TOKEN` / `HF_TOKEN` on the render host when the profile needs them. See [Download tokens](#download-tokens).
+7. Back in **Settings > Rendering servers**, enter that host's ComfyUI and llama.cpp URLs and the same bearer token. For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
+8. Models download on the render host (about 70 GB on first start).
 
 ## Download tokens
 
