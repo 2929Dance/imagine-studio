@@ -16,51 +16,12 @@ Imagine Studio is a local-first image and video workspace. It expands rough prom
 - Embedded PNG/MP4 metadata for easy remix and Civitai model attribution
 - Local SQLite history and a React/Vite interface
 
-## Quick start
+## Setup
 
-### Web-only setup (local)
+There are two supported layouts. Full steps, prerequisites, and download tokens: [Installation and setup](https://2929dance.github.io/imagine-studio/setup/).
 
-Studio runs on your computer; rendering runs on a rented GPU. No local NVIDIA GPU, Git, or model files required.
-
-```powershell
-# Windows
-scripts\setup-backends.ps1 -WebOnly
-start.bat
-```
-
-```bash
-# Linux
-scripts/setup-backends.sh --web-only
-./start.sh
-```
-
-Choose **Web only** in the launcher. Studio is at `http://localhost:5173`. Full step-by-step: [Web local, render remote](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote).
-
-### Vast.ai (cloud GPU)
-
-Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)), prefer a high download speed (↓ Mbps), and reach the instance through an SSH tunnel. Details and cost notes: [Vast.ai rendering host](https://2929dance.github.io/imagine-studio/vast/).
-
-### Runpod (cloud GPU)
-
-[Create a Runpod account](https://runpod.io?ref=ufa2782o), then deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o). Details: [Runpod rendering host](https://2929dance.github.io/imagine-studio/runpod/).
-
-### Fully local
-
-Needs an NVIDIA GPU (`nvidia-smi`), uv, Git, and Node for the web UI. `uv` manages Python 3.12+.
-
-```powershell
-# Windows
-scripts\setup-backends.ps1
-start.bat
-```
-
-```bash
-# Linux
-scripts/setup-backends.sh
-./start.sh
-```
-
-Then download models from **Settings > Model files** or `scripts/download-models`. Full step-by-step: [Host everything locally](https://2929dance.github.io/imagine-studio/setup/#option-1-host-everything-locally).
+1. **Host everything locally** — Studio, ComfyUI, llama.cpp, and model weights on one NVIDIA GPU computer. See [Option 1](https://2929dance.github.io/imagine-studio/setup/#option-1-host-everything-locally).
+2. **Web local, render remote** — Studio and the gallery stay on your computer; rendering runs on a rented GPU. Cloud hosts: [Vast.ai](https://2929dance.github.io/imagine-studio/vast/) and [Runpod](https://2929dance.github.io/imagine-studio/runpod/). See [Option 2](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote).
 
 ## Documentation
 
