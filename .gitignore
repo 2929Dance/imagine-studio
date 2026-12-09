@@ -23,6 +23,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Playwright intro-demo captures
+scripts/intro-demo/test-results/
+scripts/intro-demo/playwright-report/
+scripts/intro-demo/blob-report/
+scripts/intro-demo/playwright/.cache/
+
 # Secrets, partial downloads, OS and editor files
 .env
 .env.*
