@@ -1,0 +1,41 @@
+site_name: Imagine Studio
+site_description: Local-first image and video workspace documentation
+site_url: https://2929dance.github.io/imagine-studio/
+repo_url: https://github.com/2929Dance/imagine-studio
+repo_name: 2929Dance/imagine-studio
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: mkdocs
+
+nav:
+  - Home: index.md
+  - Setup:
+      - Installation and setup: setup.md
+      - Configuration: configuration.md
+      - Local and split-host usage: usage.md
+  - Cloud GPU:
+      - Runpod rendering host: runpod.md
+      - Runpod template: runpod-template.md
+      - Vast.ai rendering host: vast.md
+      - Vast.ai SSH template: vast-template.md
+  - Reference:
+      - Models and RefMods: models.md
+      - Architecture: architecture.md
+      - API: api.md
+      - Localization: localization.md
+      - Development and testing: development.md
+      - Screenshots: screenshots.md
+      - License: license.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences
+
+plugins:
+  - search

@@ -1,6 +1,6 @@
 # License and notices
 
-The Imagine Studio application code is licensed under the [MIT License](../LICENSE). The bundled `comfy_nodes/imagine_studio` custom node is GPL-3.0 because it links against ComfyUI.
+The Imagine Studio application code is licensed under the [MIT License](https://github.com/2929Dance/imagine-studio/blob/main/LICENSE). The bundled `comfy_nodes/imagine_studio` custom node is GPL-3.0 because it links against ComfyUI.
 
 ComfyUI, llama.cpp, downloaded model weights and third-party custom nodes remain separate projects with their own licenses and terms. Review those terms before redistribution or commercial use.
 

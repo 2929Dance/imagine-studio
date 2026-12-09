@@ -75,4 +75,4 @@ For direct TCP exposure, mount a persistent `/workspace` volume and expose ports
 
 ## Environment
 
-See [`configuration.md`](configuration.md) and [`deploy/runpod/render.env.example`](../deploy/runpod/render.env.example).
+See [`configuration.md`](configuration.md) and [`deploy/runpod/render.env.example`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/runpod/render.env.example).

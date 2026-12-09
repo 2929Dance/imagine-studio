@@ -30,7 +30,7 @@ Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding*
 
 ![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080 and 8188.](screenshots/vast-ssh-tunnel.png)
 
-Full walkthrough: [`deploy/vast/README.md`](../deploy/vast/README.md). Template notes: [`vast-template.md`](vast-template.md).
+Full walkthrough: [`deploy/vast/README.md`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/README.md). Template notes: [`vast-template.md`](vast-template.md).
 
 ## Storage and cost
 
@@ -51,4 +51,4 @@ Stopping the instance stops the GPU charge. The **70 GB volume** in that breakdo
 
 ## Environment
 
-See [`configuration.md`](configuration.md) and [`deploy/vast/render.env.example`](../deploy/vast/render.env.example). Leave `IMAGINE_RENDER_TLS_*` unset — SSH provides transport security.
+See [`configuration.md`](configuration.md) and [`deploy/vast/render.env.example`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/render.env.example). Leave `IMAGINE_RENDER_TLS_*` unset — SSH provides transport security.
