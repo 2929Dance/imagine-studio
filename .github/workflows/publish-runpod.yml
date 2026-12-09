@@ -45,7 +45,19 @@ jobs:
           gh "${args[@]}"
 
   publish:
-    if: github.event_name != 'push'
+    # Tag pushes create the release with GITHUB_TOKEN, which does not re-trigger
+    # workflows, so publish must run in this same run after github-release.
+    # needs + skipped github-release still allows workflow_dispatch / release.
+    needs: github-release
+    if: |
+      always() &&
+      !cancelled() &&
+      (needs.github-release.result == 'success' || needs.github-release.result == 'skipped') &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'release' ||
+        (github.event_name == 'push' && github.ref_type == 'tag')
+      )
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,10 +85,11 @@ jobs:
           tags: |
             type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
             type=raw,value=${{ github.event.release.tag_name }},enable=${{ github.event_name == 'release' }}
-            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
-            type=semver,pattern={{major}},enable=${{ github.event_name == 'release' }}
-            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+            type=raw,value=${{ github.ref_name }},enable=${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' || (github.event_name == 'push' && github.ref_type == 'tag') }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' || (github.event_name == 'push' && github.ref_type == 'tag') }}
+            type=semver,pattern={{major}},enable=${{ github.event_name == 'release' || (github.event_name == 'push' && github.ref_type == 'tag') }}
+            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || (github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')) }}
             type=sha
 
       - name: Build and publish
