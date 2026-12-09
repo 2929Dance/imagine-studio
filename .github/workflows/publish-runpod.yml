@@ -34,11 +34,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          if gh release view "$tag" >/dev/null 2>&1; then
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag already exists"
             exit 0
           fi
-          args=(release create "$tag" --title "$tag" --generate-notes)
+          args=(release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --generate-notes)
           if [[ "$tag" == *-* ]]; then
             args+=(--prerelease)
           fi
