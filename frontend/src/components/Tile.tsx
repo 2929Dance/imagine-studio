@@ -18,8 +18,7 @@ export function PlaceholderTile({ job, pct, onOpen }: { job: Job; pct: number; o
   const running = job.status === 'running'
   const done = job.status === 'done'
   return (
-    <button className={`tile placeholder ${running || done ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}
-      title={job.request.prompt}>
+    <button className={`tile placeholder ${running || done ? 'running' : ''}`} style={{ aspectRatio: ratio(job) }} onClick={() => onOpen(job)}>
       {running && <LivePreview job={job} />}
       <span className="ph-kind">{t(job.request.kind)}</span>
       <span className="ph-prompt">{job.request.prompt || t('noPrompt')}</span>
@@ -44,10 +43,11 @@ export function Tile({ a, onOpen, onOpenJob, selecting, picked, onToggle, previe
   // a stack that is being generated opens on that generation
   const open = () => (selecting ? onToggle(a) : current ? onOpenJob(current) : onOpen(last))
   return (
-    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open} title={a.user_prompt}
+    <button className={`tile ${picked ? 'picked' : ''} ${selecting ? 'selecting' : ''} ${pending ? 'pending' : ''}`} onClick={open}
+      aria-label={t(a.kind)}
       aria-pressed={selecting ? picked : undefined}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <img src={galleryThumbUrl(a.id)} alt={a.user_prompt} loading="lazy" />
+      <img src={galleryThumbUrl(a.id)} alt="" loading="lazy" />
       {current && <LivePreview job={current} />}
       {live && !current && (last.kind === 'video'
         ? <video className="hover-preview" src={fileUrl(last.id)} poster={galleryThumbUrl(last.id)} muted loop autoPlay playsInline />
