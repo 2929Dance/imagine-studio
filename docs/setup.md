@@ -22,62 +22,74 @@ On Windows, install Node yourself. On Linux and macOS, setup runs `nvm install` 
 ## Option 1: Host everything locally
 
 1. Clone this repository and open a terminal in the repo root.
-2. Install backends and the web UI:
 
-   Windows:
+2. Install backends and the web UI.
 
-   ```powershell
-   scripts\setup-backends.ps1
-   ```
+    Windows:
 
-   Linux:
+    ```powershell
+    scripts\setup-backends.ps1
+    ```
 
-   ```bash
-   scripts/setup-backends.sh
-   ```
+    Linux:
 
-   This installs ComfyUI, llama.cpp, custom nodes, and frontend dependencies. It does not download model weights.
+    ```bash
+    scripts/setup-backends.sh
+    ```
+
+    This installs ComfyUI, llama.cpp, custom nodes, and frontend dependencies. It does not download model weights.
+
 3. Start the launcher (`start.bat` or `./start.sh`), choose **Everything**, and start the services.
+
 4. Open Studio at `http://localhost:5173`.
-5. Download models from **Settings > Model files** (SFW or NSFW), or:
 
-   ```powershell
-   scripts\download-models.bat sfw
-   # or
-   scripts\download-models.bat nsfw
-   ```
+5. Download models from **Settings > Model files** (SFW or NSFW), or run:
 
-   ```bash
-   ./scripts/download-models.sh sfw
-   # or
-   ./scripts/download-models.sh nsfw
-   ```
+    ```powershell
+    scripts\download-models.bat sfw
+    # or
+    scripts\download-models.bat nsfw
+    ```
 
-   NSFW needs `CIVITAI_TOKEN`. Gated Hugging Face repos need `HF_TOKEN`. See [Download tokens](#download-tokens). Do not commit tokens.
+    ```bash
+    ./scripts/download-models.sh sfw
+    # or
+    ./scripts/download-models.sh nsfw
+    ```
+
+    NSFW needs `CIVITAI_TOKEN`. Gated Hugging Face repos need `HF_TOKEN`. See [Download tokens](#download-tokens). Do not commit tokens.
 
 ## Option 2: Web local, render remote
 
 1. Clone this repository and open a terminal in the repo root.
-2. Install the web stack only:
 
-   Windows:
+2. Install the web stack only.
 
-   ```powershell
-   scripts\setup-backends.ps1 -WebOnly
-   ```
+    Windows:
 
-   Linux:
+    ```powershell
+    scripts\setup-backends.ps1 -WebOnly
+    ```
 
-   ```bash
-   scripts/setup-backends.sh --web-only
-   ```
+    Linux:
+
+    ```bash
+    scripts/setup-backends.sh --web-only
+    ```
+
 3. Start the launcher (`start.bat` or `./start.sh`), choose **Web only**, and start it.
+
 4. Open Studio at `http://localhost:5173`.
+
 5. In **Settings > Rendering servers**, generate `IMAGINE_RENDER_TOKEN` before any cloud deploy. The render host needs that value in its environment at startup. Create `CIVITAI_TOKEN` / `HF_TOKEN` now too if the model profile needs them; see [Download tokens](#download-tokens).
+
 6. Deploy a rendering host with those tokens in its env, and leave it running:
-   - [Vast.ai rendering host](vast.md) (SSH tunnel)
-   - [Runpod rendering host](runpod.md)
+
+    - [Vast.ai rendering host](vast.md) (SSH tunnel)
+    - [Runpod rendering host](runpod.md)
+
 7. Back in **Settings > Rendering servers**, enter that host's ComfyUI and llama.cpp URLs and the same bearer token. For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
+
 8. Models download on the render host (about 70 GB on first start).
 
 Studio has no application sign-in. Keep its ports on a trusted LAN, VPN, or reverse proxy; do not expose the launcher or Studio directly to the public internet.
