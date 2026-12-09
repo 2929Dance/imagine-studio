@@ -37,6 +37,10 @@ class LauncherEntryTest(unittest.TestCase):
             harness.write_text(r"""
 param($Launcher)
 function uv {
+    if ($args[0] -eq 'python' -and $args[1] -eq 'install') {
+        $global:LASTEXITCODE = 0
+        return
+    }
     ConvertTo-Json -Compress @($args)
     $global:LASTEXITCODE = 0
 }
@@ -48,7 +52,8 @@ function uv {
                 check=True, capture_output=True, text=True, timeout=20,
             )
             self.assertEqual(json.loads(result.stdout), [
-                "run", "--no-project", "--offline", "python", str(root / "scripts" / "launcher.py"),
+                "run", "--no-project", "--python", "3.12", "--offline", "python",
+                str(root / "scripts" / "launcher.py"),
                 "--mode", "render", "--render-host", "0.0.0.0", "--model", "a model.gguf",
                 "--no-browser", "--restart",
             ])
@@ -59,6 +64,10 @@ function uv {
             harness.write_text(r"""
 param($Launcher, $HostOverride)
 function uv {
+    if ($args[0] -eq 'python' -and $args[1] -eq 'install') {
+        $global:LASTEXITCODE = 0
+        return
+    }
     ConvertTo-Json -Compress @($args)
     $global:LASTEXITCODE = 0
 }

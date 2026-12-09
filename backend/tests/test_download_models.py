@@ -22,14 +22,18 @@ class DownloadModelsWrapperTest(unittest.TestCase):
             tool.touch()
             calls = root / "calls"
             uv = root / "bin" / "uv"
-            uv.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$*" > "$CALLS"\n')
+            uv.write_text(
+                '#!/usr/bin/env bash\n'
+                'if [ "$1" = python ] && [ "$2" = install ]; then exit 0; fi\n'
+                'printf "%s\\n" "$*" > "$CALLS"\n'
+            )
             uv.chmod(0o755)
             env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "CALLS": str(calls)}
             subprocess.run(["bash", str(root / "scripts" / "download-models.sh"), "nsfw"],
                            check=True, env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(
                 calls.read_text().strip(),
-                f"run --project {root / 'backend'} python {tool} nsfw",
+                f"run --project {root / 'backend'} --python 3.12 python {tool} nsfw",
             )
 
     @unittest.skipUnless(os.name == "nt", "requires Windows PowerShell")
@@ -43,6 +47,10 @@ class DownloadModelsWrapperTest(unittest.TestCase):
             harness.write_text(r"""
 param($Launcher)
 function uv {
+    if ($args[0] -eq 'python' -and $args[1] -eq 'install') {
+        $global:LASTEXITCODE = 0
+        return
+    }
     ConvertTo-Json -Compress @($args) | Set-Content $env:CALLS
     $global:LASTEXITCODE = 0
 }
@@ -55,6 +63,8 @@ function uv {
             )
             args = calls.read_text().strip()
             self.assertIn('"run"', args)
+            self.assertIn('"--python"', args)
+            self.assertIn('"3.12"', args)
             self.assertTrue(args.endswith('"nsfw"]'))
 
 

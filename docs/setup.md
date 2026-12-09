@@ -1,61 +1,90 @@
 # Installation and setup
 
-## Requirements
+Imagine Studio has two supported layouts. Pick one, then follow that option's steps.
 
-- Windows or Linux
-- NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- Node.js 22.12+ for the web interface
-- Git
-- Approximately 70 GB of disk space for downloaded models
+1. **Host everything locally** — Studio, ComfyUI, llama.cpp, and model weights all run on one NVIDIA GPU computer. Gallery data stays on that machine.
+2. **Web local, render remote** — Studio, SQLite, and media stay on your computer. Rendering runs on a rented GPU (Vast.ai or Runpod).
 
-Automatic rendering setup supports NVIDIA/CUDA only. It checks `nvidia-smi` before installing rendering dependencies. Web-only setup does not require an NVIDIA GPU.
+## What to install
 
-## Local setup
+Install these yourself before running setup. Setup does **not** install a system Python; [uv](https://docs.astral.sh/uv/getting-started/installation/) downloads and manages Python 3.12.
 
-### Windows
+| Software | Option 1 (everything local) | Option 2 (web local, render remote) |
+| --- | --- | --- |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Required | Required |
+| [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23+ with npm | Required | Required |
+| [Git](https://git-scm.com/install/) | Required (clones ComfyUI) | Not required |
+| NVIDIA GPU (`nvidia-smi`) | Required (24 GB VRAM / 32 GB RAM recommended) | Not required |
+| Disk for models (~70 GB) | On this computer | On the cloud render host |
 
-```powershell
-scripts\setup-backends.ps1
-```
+On Windows, install Node yourself. On Linux and macOS, setup runs `nvm install` only if nvm is already present. Local rendering is NVIDIA/CUDA only.
 
-For web-only setup:
+## Option 1: Host everything locally
 
-```powershell
-scripts\setup-backends.ps1 -WebOnly
-```
+1. Clone this repository and open a terminal in the repo root.
+2. Install backends and the web UI:
 
-### Linux
+   Windows:
 
-```bash
-scripts/setup-backends.sh
-```
+   ```powershell
+   scripts\setup-backends.ps1
+   ```
 
-For web-only setup:
+   Linux:
 
-```bash
-scripts/setup-backends.sh --web-only
-```
+   ```bash
+   scripts/setup-backends.sh
+   ```
 
-The setup scripts are idempotent. They install ComfyUI, llama.cpp, required custom nodes and frontend dependencies. Models are downloaded separately through the Settings page or the model downloader.
+   This installs ComfyUI, llama.cpp, custom nodes, and frontend dependencies. It does not download model weights.
+3. Start the launcher (`start.bat` or `./start.sh`), choose **Everything**, and start the services.
+4. Open Studio at `http://localhost:5173`.
+5. Download models from **Settings > Model files** (SFW or NSFW), or:
 
-Useful setup flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `python scripts/setup_backends.py --help` for the shared CLI options.
+   ```powershell
+   scripts\download-models.bat sfw
+   # or
+   scripts\download-models.bat nsfw
+   ```
 
-## Download models
+   ```bash
+   ./scripts/download-models.sh sfw
+   # or
+   ./scripts/download-models.sh nsfw
+   ```
 
-Open **Settings > Model files**, choose an SFW or NSFW profile, and download missing files. The profile is optional:
+   NSFW needs `CIVITAI_TOKEN`. Gated Hugging Face repos need `HF_TOKEN`. See [Download tokens](#download-tokens). Do not commit tokens.
 
-```powershell
-scripts\download-models.bat sfw
-scripts\download-models.bat nsfw
-```
+## Option 2: Web local, render remote
 
-```bash
-./scripts/download-models.sh sfw
-./scripts/download-models.sh nsfw
-```
+1. Clone this repository and open a terminal in the repo root.
+2. Install the web stack only:
 
-Omit the profile to use the saved choice. Interrupted downloads resume. The NSFW profile needs `CIVITAI_TOKEN`. Gated Hugging Face repositories need `HF_TOKEN`. Paste each value into the environment of a local download, or into the same variables on a Runpod or Vast.ai render host. Do not commit the tokens.
+   Windows:
+
+   ```powershell
+   scripts\setup-backends.ps1 -WebOnly
+   ```
+
+   Linux:
+
+   ```bash
+   scripts/setup-backends.sh --web-only
+   ```
+3. Start the launcher (`start.bat` or `./start.sh`), choose **Web only**, and start it.
+4. Open Studio at `http://localhost:5173`.
+5. In **Settings > Rendering servers**, generate `IMAGINE_RENDER_TOKEN` before any cloud deploy. The render host needs that value in its environment at startup. Create `CIVITAI_TOKEN` / `HF_TOKEN` now too if the model profile needs them; see [Download tokens](#download-tokens).
+6. Deploy a rendering host with those tokens in its env, and leave it running:
+   - [Vast.ai rendering host](vast.md) (SSH tunnel)
+   - [Runpod rendering host](runpod.md)
+7. Back in **Settings > Rendering servers**, enter that host's ComfyUI and llama.cpp URLs and the same bearer token. For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
+8. Models download on the render host (about 70 GB on first start).
+
+Studio has no application sign-in. Keep its ports on a trusted LAN, VPN, or reverse proxy; do not expose the launcher or Studio directly to the public internet.
+
+## Download tokens
+
+Paste tokens into the environment of a local download, or into the same variables on a Runpod or Vast.ai render host. Do not commit them.
 
 ### Civitai
 
@@ -81,19 +110,3 @@ Read Only can download models. It cannot run generation jobs or spend Buzz. Pres
 [Create a Read token named Imagine studio](https://huggingface.co/settings/tokens/new?displayName=Imagine+studio&ownUserPermissions=repo.content.read&canReadGatedRepos=true&tokenType=read). That link opens the form with Read already selected, including permission to read gated repositories.
 
 ![Hugging Face Create new Access Token dialog. Token type Read is selected and the name is Imagine studio.](screenshots/huggingface-access-token.png)
-
-## Start Studio
-
-### Windows
-
-```powershell
-start.bat
-```
-
-### Linux
-
-```bash
-./start.sh
-```
-
-Choose Everything, Rendering only or Web only in the launcher, then start the selected services.

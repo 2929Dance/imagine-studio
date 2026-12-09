@@ -15,7 +15,6 @@ nav:
   - Setup:
       - Installation and setup: setup.md
       - Configuration: configuration.md
-      - Local and split-host usage: usage.md
   - Cloud GPU:
       - Runpod rendering host: runpod.md
       - Runpod template: runpod-template.md
