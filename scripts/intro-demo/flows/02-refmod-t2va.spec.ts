@@ -24,7 +24,7 @@ test('Flow 2 — gallery T2VA with @ character mention', async ({ page, tabRecor
   await pickMention(page)
   // Continue the prompt after the inserted `@mio `.
   await promptBar(page).locator('textarea').pressSequentially(
-    'close-up portrait, face filling the frame, walks through sunflowers in summer, smiling at the camera',
+    'close-up portrait, face filling the frame, wearing a white summer dress, walks through sunflowers in summer, smiling at the camera',
     { delay: 25 },
   )
   await hold(page, 800)
