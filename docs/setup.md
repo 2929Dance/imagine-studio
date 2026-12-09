@@ -3,47 +3,67 @@
 ## Requirements
 
 - Windows or Linux
-- NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- Node.js 22.12+ for the web interface
-- Git
+- NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended for fully local rendering
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- [Python 3.12+](https://www.python.org/downloads/)
+- [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm, for the web interface
+- [Git](https://git-scm.com/install/) for fully local rendering setup (used to clone ComfyUI)
 - Approximately 70 GB of disk space for downloaded models
 
-Automatic rendering setup supports NVIDIA/CUDA only. It checks `nvidia-smi` before installing rendering dependencies. Web-only setup does not require an NVIDIA GPU.
+Automatic rendering setup supports NVIDIA/CUDA only. It checks `nvidia-smi` before installing rendering dependencies. CPU, AMD, and Intel GPUs are not detected. Web-only setup does not require an NVIDIA GPU, Git, or the model files. Model weights are downloaded later and are not part of the GPU check.
 
-## Local setup
+Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present. Windows `setup-backends.ps1` also skips the web dependency install unless `-WebOnly` is set, and that switch skips the GPU engines.
+
+## Web-only setup (local)
+
+The Studio website stays on your computer. Rendering runs on a rented GPU.
+
+Windows:
+
+```powershell
+scripts\setup-backends.ps1 -WebOnly
+start.bat
+```
+
+Linux:
+
+```bash
+scripts/setup-backends.sh --web-only
+./start.sh
+```
+
+In the launcher, choose **Web only** and start it. Studio is at `http://localhost:5173`. After the cloud GPU is running, open **Settings > Rendering servers** and enter that host's URLs and the shared bearer token.
+
+Cloud GPU walkthroughs:
+
+- [Vast.ai rendering host](vast.md)
+- [Runpod rendering host](runpod.md)
+
+## Fully local setup
 
 ### Windows
 
 ```powershell
 scripts\setup-backends.ps1
-```
-
-For web-only setup:
-
-```powershell
-scripts\setup-backends.ps1 -WebOnly
+start.bat
 ```
 
 ### Linux
 
 ```bash
 scripts/setup-backends.sh
+./start.sh
 ```
 
-For web-only setup:
-
-```bash
-scripts/setup-backends.sh --web-only
-```
-
-The setup scripts are idempotent. They install ComfyUI, llama.cpp, required custom nodes and frontend dependencies. Models are downloaded separately through the Settings page or the model downloader.
+The setup scripts are idempotent. They install ComfyUI, llama.cpp, required custom nodes and frontend dependencies. They do not download model weights.
 
 Useful setup flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `python scripts/setup_backends.py --help` for the shared CLI options.
 
+Open the launcher, choose **Everything** or the services you need, and start them. The Studio is normally available at `http://localhost:5173`.
+
 ## Download models
 
-Open **Settings > Model files**, choose an SFW or NSFW profile, and download missing files. The profile is optional:
+Open **Settings > Model files**, choose an SFW or NSFW profile, and download missing files. You can also download a profile from the terminal:
 
 ```powershell
 scripts\download-models.bat sfw
@@ -96,4 +116,4 @@ start.bat
 ./start.sh
 ```
 
-Choose Everything, Rendering only or Web only in the launcher, then start the selected services.
+Choose Everything, Rendering only or Web only in the launcher, then start the selected services. See [Usage](usage.md) for launcher modes and split-host networking.
