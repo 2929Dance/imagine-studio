@@ -4,7 +4,7 @@ Setup, cloud GPU hosts, configuration, and development notes for Imagine Studio.
 
 ## Start here
 
-- [Installation and setup](setup.md) (web-only, fully local, model downloads)
+- [Installation and setup](setup.md) (everything local, or web local + remote render)
 - [Runpod rendering host](runpod.md)
 - [Runpod template](runpod-template.md)
 - [Vast.ai rendering host](vast.md)

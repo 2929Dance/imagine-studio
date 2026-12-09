@@ -1,6 +1,6 @@
 # Imagine Studio Runpod Render Pod
 
-Set up the local website first. Follow [Web-only setup (local)](https://2929dance.github.io/imagine-studio/setup/#web-only-setup-local). This template is only the cloud GPU.
+Set up the local website first. Follow [Web local, render remote](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote). This template is only the cloud GPU.
 
 A reusable Runpod Pod template for running Imagine Studio's ComfyUI and llama.cpp rendering services.
 

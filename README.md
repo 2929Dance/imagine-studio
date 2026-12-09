@@ -34,7 +34,7 @@ scripts/setup-backends.sh --web-only
 ./start.sh
 ```
 
-Choose **Web only** in the launcher. Studio is at `http://localhost:5173`. Full prerequisites, Node notes, and Settings steps: [Installation and setup](https://2929dance.github.io/imagine-studio/setup/#web-only-setup-local).
+Choose **Web only** in the launcher. Studio is at `http://localhost:5173`. Full step-by-step: [Web local, render remote](https://2929dance.github.io/imagine-studio/setup/#option-2-web-local-render-remote).
 
 ### Vast.ai (cloud GPU)
 
@@ -60,7 +60,7 @@ scripts/setup-backends.sh
 ./start.sh
 ```
 
-Then download models from **Settings > Model files** or `scripts/download-models`. Full prerequisites and flags: [Installation and setup](https://2929dance.github.io/imagine-studio/setup/#fully-local-setup).
+Then download models from **Settings > Model files** or `scripts/download-models`. Full step-by-step: [Host everything locally](https://2929dance.github.io/imagine-studio/setup/#option-1-host-everything-locally).
 
 ## Documentation
 

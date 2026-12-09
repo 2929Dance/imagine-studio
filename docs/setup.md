@@ -1,81 +1,108 @@
 # Installation and setup
 
-## Requirements
+Imagine Studio has two supported layouts. Pick one, then follow that option's steps.
+
+1. **Host everything locally** — Studio, ComfyUI, llama.cpp, and model weights all run on one NVIDIA GPU computer. Gallery data stays on that machine.
+2. **Web local, render remote** — Studio, SQLite, and media stay on your computer. Rendering runs on a rented GPU (Vast.ai or Runpod). Your computer does not need an NVIDIA GPU, Git, or the model files.
+
+## Shared notes
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Python 3.12+](https://www.python.org/downloads/) are required for both options.
+- The web UI needs [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm. Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present.
+- Automatic rendering setup supports NVIDIA/CUDA only (`nvidia-smi`). CPU, AMD, and Intel GPUs are not detected.
+- Setup scripts are idempotent. Useful flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `python scripts/setup_backends.py --help` for the shared CLI. Windows `setup-backends.ps1` skips the web dependency install unless `-WebOnly` is set; `-WebOnly` also skips the GPU engines.
+- Launcher modes and split-host networking details live in [Usage](usage.md).
+
+## Option 1: Host everything locally
+
+Studio, rendering engines, and model weights run on one computer. Gallery data stays there.
+
+### Requirements
 
 - Windows or Linux
-- NVIDIA GPU with at least 24 GB VRAM and 32 GB system RAM recommended for fully local rendering
-- [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- [Python 3.12+](https://www.python.org/downloads/)
-- [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm, for the web interface
-- [Git](https://git-scm.com/install/) for fully local rendering setup (used to clone ComfyUI)
-- Approximately 70 GB of disk space for downloaded models
+- An NVIDIA GPU that `nvidia-smi` can see (24 GB VRAM and 32 GB system RAM recommended)
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), [Python 3.12+](https://www.python.org/downloads/), [Git](https://git-scm.com/install/), and Node.js as above
+- About 70 GB of disk for downloaded models
 
-Automatic rendering setup supports NVIDIA/CUDA only. It checks `nvidia-smi` before installing rendering dependencies. CPU, AMD, and Intel GPUs are not detected. Web-only setup does not require an NVIDIA GPU, Git, or the model files. Model weights are downloaded later and are not part of the GPU check.
+Rendering setup stops if `nvidia-smi` finds no GPU. [Git](https://git-scm.com/install/) is used to clone ComfyUI. Model weights are downloaded later and are not part of that check.
 
-Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present. Windows `setup-backends.ps1` also skips the web dependency install unless `-WebOnly` is set, and that switch skips the GPU engines.
+### Steps
 
-## Web-only setup (local)
+1. Clone this repository and open a terminal in the repo root.
+2. Install backends and the web UI:
 
-The Studio website stays on your computer. Rendering runs on a rented GPU.
+   Windows:
 
-Windows:
+   ```powershell
+   scripts\setup-backends.ps1
+   ```
 
-```powershell
-scripts\setup-backends.ps1 -WebOnly
-start.bat
-```
+   Linux:
 
-Linux:
+   ```bash
+   scripts/setup-backends.sh
+   ```
 
-```bash
-scripts/setup-backends.sh --web-only
-./start.sh
-```
+   This installs ComfyUI, llama.cpp, required custom nodes, and frontend dependencies. It does not download model weights.
+3. Start the launcher:
 
-In the launcher, choose **Web only** and start it. Studio is at `http://localhost:5173`. After the cloud GPU is running, open **Settings > Rendering servers** and enter that host's URLs and the shared bearer token.
+   Windows: `start.bat`  
+   Linux: `./start.sh`
+4. In the launcher, choose **Everything** (or the services you need) and start them.
+5. Open Studio at `http://localhost:5173`.
+6. Download models from **Settings > Model files** (SFW or NSFW profile), or from the terminal:
 
-Cloud GPU walkthroughs:
+   ```powershell
+   scripts\download-models.bat sfw
+   # or
+   scripts\download-models.bat nsfw
+   ```
 
-- [Vast.ai rendering host](vast.md)
-- [Runpod rendering host](runpod.md)
+   ```bash
+   ./scripts/download-models.sh sfw
+   # or
+   ./scripts/download-models.sh nsfw
+   ```
 
-## Fully local setup
+   Omit the profile to use the saved choice. Interrupted downloads resume. NSFW needs `CIVITAI_TOKEN`. Gated Hugging Face repos need `HF_TOKEN`. See [Download tokens](#download-tokens). Do not commit tokens.
 
-### Windows
+## Option 2: Web local, render remote
 
-```powershell
-scripts\setup-backends.ps1
-start.bat
-```
+The website and gallery stay on your computer. Rendering runs on a cloud GPU. Prefer this when you do not have a suitable local NVIDIA GPU.
 
-### Linux
+### Requirements (local computer)
 
-```bash
-scripts/setup-backends.sh
-./start.sh
-```
+- Windows or Linux
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), [Python 3.12+](https://www.python.org/downloads/), and Node.js as above
+- No local NVIDIA GPU, Git, or model files required on this machine
 
-The setup scripts are idempotent. They install ComfyUI, llama.cpp, required custom nodes and frontend dependencies. They do not download model weights.
+### Steps
 
-Useful setup flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `python scripts/setup_backends.py --help` for the shared CLI options.
+1. Clone this repository and open a terminal in the repo root.
+2. Install the web stack only:
 
-Open the launcher, choose **Everything** or the services you need, and start them. The Studio is normally available at `http://localhost:5173`.
+   Windows:
 
-## Download models
+   ```powershell
+   scripts\setup-backends.ps1 -WebOnly
+   ```
 
-Open **Settings > Model files**, choose an SFW or NSFW profile, and download missing files. You can also download a profile from the terminal:
+   Linux:
 
-```powershell
-scripts\download-models.bat sfw
-scripts\download-models.bat nsfw
-```
+   ```bash
+   scripts/setup-backends.sh --web-only
+   ```
+3. Start the launcher (`start.bat` or `./start.sh`), choose **Web only**, and start it.
+4. Open Studio at `http://localhost:5173`.
+5. Deploy a rendering host and leave it running:
+   - [Vast.ai rendering host](vast.md) (SSH tunnel)
+   - [Runpod rendering host](runpod.md)
+6. In Studio, open **Settings > Rendering servers**. Enter that host's ComfyUI and llama.cpp URLs and the shared bearer token (`IMAGINE_RENDER_TOKEN`). For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
+7. Models download on the render host (about 70 GB on first start). Put `CIVITAI_TOKEN` / `HF_TOKEN` on the render host when the profile needs them. See [Download tokens](#download-tokens).
 
-```bash
-./scripts/download-models.sh sfw
-./scripts/download-models.sh nsfw
-```
+## Download tokens
 
-Omit the profile to use the saved choice. Interrupted downloads resume. The NSFW profile needs `CIVITAI_TOKEN`. Gated Hugging Face repositories need `HF_TOKEN`. Paste each value into the environment of a local download, or into the same variables on a Runpod or Vast.ai render host. Do not commit the tokens.
+Paste tokens into the environment of a local download, or into the same variables on a Runpod or Vast.ai render host. Do not commit them.
 
 ### Civitai
 
@@ -101,19 +128,3 @@ Read Only can download models. It cannot run generation jobs or spend Buzz. Pres
 [Create a Read token named Imagine studio](https://huggingface.co/settings/tokens/new?displayName=Imagine+studio&ownUserPermissions=repo.content.read&canReadGatedRepos=true&tokenType=read). That link opens the form with Read already selected, including permission to read gated repositories.
 
 ![Hugging Face Create new Access Token dialog. Token type Read is selected and the name is Imagine studio.](screenshots/huggingface-access-token.png)
-
-## Start Studio
-
-### Windows
-
-```powershell
-start.bat
-```
-
-### Linux
-
-```bash
-./start.sh
-```
-
-Choose Everything, Rendering only or Web only in the launcher, then start the selected services. See [Usage](usage.md) for launcher modes and split-host networking.
