@@ -7,10 +7,10 @@ Imagine Studio has two supported layouts. Pick one, then follow that option's st
 
 ## Shared notes
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Python 3.12+](https://www.python.org/downloads/) are required for both options.
+- Install [uv](https://docs.astral.sh/uv/getting-started/installation/). You do not need a separate system Python install: setup and the launcher run through `uv`, and `uv` installs/manages Python 3.12+ for Studio backends and engine venvs.
 - The web UI needs [Node.js](https://nodejs.org/en/download) 20.19+, 22.12+, or 23 or newer, with npm. Setup does not install Node on Windows. On Linux and macOS it runs `nvm install` only when nvm is already present.
 - Automatic rendering setup supports NVIDIA/CUDA only (`nvidia-smi`). CPU, AMD, and Intel GPUs are not detected.
-- Setup scripts are idempotent. Useful flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `python scripts/setup_backends.py --help` for the shared CLI. Windows `setup-backends.ps1` skips the web dependency install unless `-WebOnly` is set; `-WebOnly` also skips the GPU engines.
+- Setup scripts are idempotent. Useful flags include `-Update`, `-Verify`, `-SkipComfy`, `-SkipLlama`, `-LlamaTag`, `-LlamaCuda` and `-TorchIndex`. Run `uv run --no-project python scripts/setup_backends.py --help` for the shared CLI. Windows `setup-backends.ps1` skips the web dependency install unless `-WebOnly` is set; `-WebOnly` also skips the GPU engines.
 - Launcher modes and split-host networking details live in [Usage](usage.md).
 
 ## Option 1: Host everything locally
@@ -21,7 +21,7 @@ Studio, rendering engines, and model weights run on one computer. Gallery data s
 
 - Windows or Linux
 - An NVIDIA GPU that `nvidia-smi` can see (24 GB VRAM and 32 GB system RAM recommended)
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), [Python 3.12+](https://www.python.org/downloads/), [Git](https://git-scm.com/install/), and Node.js as above
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), [Git](https://git-scm.com/install/), and Node.js as above
 - About 70 GB of disk for downloaded models
 
 Rendering setup stops if `nvidia-smi` finds no GPU. [Git](https://git-scm.com/install/) is used to clone ComfyUI. Model weights are downloaded later and are not part of that check.
@@ -73,7 +73,7 @@ The website and gallery stay on your computer. Rendering runs on a cloud GPU. Pr
 ### Requirements (local computer)
 
 - Windows or Linux
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), [Python 3.12+](https://www.python.org/downloads/), and Node.js as above
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js as above
 - No local NVIDIA GPU, Git, or model files required on this machine
 
 ### Steps

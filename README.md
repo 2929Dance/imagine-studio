@@ -46,7 +46,7 @@ Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=89
 
 ### Fully local
 
-Needs an NVIDIA GPU (`nvidia-smi`), uv, Python 3.12+, Git, and Node for the web UI.
+Needs an NVIDIA GPU (`nvidia-smi`), uv, Git, and Node for the web UI. `uv` manages Python 3.12+.
 
 ```powershell
 # Windows

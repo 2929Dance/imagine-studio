@@ -2,8 +2,8 @@
 # Open the local service control panel. Choose services and network access in the browser.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if ! command -v python3 >/dev/null 2>&1; then
-  echo 'Imagine Studio needs Python 3.10+ for its launcher. Install Python and run setup first.' >&2
+if ! command -v uv >/dev/null 2>&1; then
+  echo 'uv was not found. Install uv, then run this launcher again.' >&2
   exit 1
 fi
 direct_action=0
@@ -22,7 +22,7 @@ for arg in "$@"; do
   esac
 done
 if [ "$direct_action" = 0 ]; then
-  state="$(python3 "$ROOT/scripts/setup_check.py" "${check_args[@]}")"
+  state="$(uv run --no-project --offline python "$ROOT/scripts/setup_check.py" "${check_args[@]}")"
   mapfile -t lines <<<"$state"
   if [ "${#lines[@]}" -gt 1 ]; then
     printf 'Setup is incomplete for %s mode:\n' "${lines[0]}" >&2
@@ -35,4 +35,4 @@ if [ "$direct_action" = 0 ]; then
     fi
   fi
 fi
-exec python3 "$ROOT/scripts/launcher.py" "$@"
+exec uv run --no-project --offline python "$ROOT/scripts/launcher.py" "$@"
