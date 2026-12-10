@@ -48,6 +48,7 @@ These values accept full HTTP(S) URLs only. Do not use listen addresses such as 
 | `IMAGINE_H3_EVICT_TEXT_ENCODER` | `true` | Force-unload the H3 text encoder after conditioning is built. Set `false` on GPUs with enough VRAM to avoid needless reloads. |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature. |
 | `IMAGINE_AUTO_TAG` | `true` | Auto-tag finished assets from the existing local vocabulary. |
+| `IMAGINE_LOW_VRAM` | `false` | Low VRAM mode: skip enhance∥render overlap and wait for llama.cpp to sleep (unload) before ComfyUI. Persistable from Studio Settings → Rendering servers as `data/generation.json`. On the rendering host, also enable Low VRAM in the launcher so llama.cpp starts with `--sleep-idle-seconds`. |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | RIFE frame-interpolation model file. |
 
 ## llama.cpp runtime
@@ -63,6 +64,7 @@ These are launcher/environment settings; the web backend does not launch llama.c
 | `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
 | `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |
 | `IMAGINE_LLM_UBATCH_SIZE` | `512` | Physical prompt batch size (`-ub`). |
+| `IMAGINE_LLM_SLEEP_IDLE_SECONDS` | `1` when Low VRAM is on | Passed to llama.cpp `--sleep-idle-seconds` by the launcher in Low VRAM mode so the GGUF unloads after enhance. |
 
 Example Runpod/Vulkan settings:
 
@@ -73,6 +75,7 @@ IMAGINE_LLM_CONTEXT_SIZE=3072
 IMAGINE_LLM_THREADS=8
 IMAGINE_LLM_BATCH_SIZE=2048
 IMAGINE_LLM_UBATCH_SIZE=1024
+IMAGINE_LOW_VRAM=true
 ```
 
 The model itself is selected from `models/*.gguf` in the launcher, or with `--model`.
@@ -117,6 +120,8 @@ See [Runpod rendering host](runpod.md). Render-container variables include:
 - `IMAGINE_RENDER_TLS_KEY`
 - `IMAGINE_LLM_GPU_LAYERS`
 - `IMAGINE_LLM_KV_OFFLOAD`
+- `IMAGINE_LOW_VRAM`
+- `IMAGINE_LLM_SLEEP_IDLE_SECONDS`
 - `IMAGINE_LLM_CONTEXT_SIZE`
 - `IMAGINE_LLM_THREADS`
 - `IMAGINE_LLM_BATCH_SIZE`

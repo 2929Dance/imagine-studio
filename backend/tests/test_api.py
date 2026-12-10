@@ -83,18 +83,30 @@ def test_finalize_h3_repeats_music_in_soundscape():
 class FakeLlm:
     def __init__(self):
         self.calls = []
+        self.sleeping = True
 
     async def ok(self):
         return True
 
+    async def props(self):
+        return {"is_sleeping": self.sleeping}
+
+    async def sleeping(self):
+        return self.sleeping
+
+    async def wait_until_sleeping(self, *, timeout: float = 60.0, poll: float = 0.25):
+        return self.sleeping
+
     async def stream(self, system, user, seed, temperature):
         self.calls.append((user, seed))
+        self.sleeping = False
         if "Mode:" in user:
             from app.enhance import H3_KEYS
 
             yield "\n".join(f"{k} v{seed}" for k in H3_KEYS) + "\n[Shot 1] s"
         else:
             yield f"a detailed image prompt, variant seed {seed}"
+        self.sleeping = True
 
     async def aclose(self):
         pass
@@ -1276,6 +1288,34 @@ def test_next_job_is_enhanced_while_rendering(ctx):
     assert c.get(f"/api/jobs/{b}").json()["status"] == "queued" and len(comfy.graphs) == 1
     assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
     assert len(comfy.graphs) == 2 and len(llm.calls) == 2
+
+
+def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
+    monkeypatch.setenv("IMAGINE_WORKFLOWS_DIR", str(Path(__file__).resolve().parents[1] / "comfy_workflows"))
+    llm, comfy = FakeLlm(), FakeComfy()
+    comfy.delay = 0.6
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", low_vram=True)
+    with TestClient(create_app(s, comfy, llm)) as c:
+        a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
+        while not comfy.graphs:
+            time.sleep(0.02)
+        b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
+        time.sleep(0.3)
+        assert len(llm.calls) == 1 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
+        assert c.get(f"/api/jobs/{b}").json()["status"] == "queued"
+        assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
+        assert len(llm.calls) == 2 and len(comfy.graphs) == 2
+
+
+def test_generation_options_persist_low_vram(ctx):
+    c, _, _ = ctx
+    assert c.get("/api/settings/generation").json() == {"low_vram": False}
+    assert c.put("/api/settings/generation", json={"low_vram": True}).json() == {"low_vram": True}
+    assert c.get("/api/settings/generation").json() == {"low_vram": True}
+    assert c.get("/api/capabilities").json()["low_vram"] is True
+    assert json.loads((Path(c.app.state.deps.settings.data_dir) / "generation.json").read_text(encoding="utf8")) == {
+        "low_vram": True
+    }
 
 
 def test_cancel_prefetched_job(ctx):

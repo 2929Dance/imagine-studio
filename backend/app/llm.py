@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
+
+log = logging.getLogger("imagine.llm")
 
 PROMPT_DIR = Path(__file__).parent.parent / "llm_prompts"
 
@@ -40,6 +44,33 @@ class LlmClient:
             return (await self.http.get("/health", timeout=2)).status_code == 200
         except httpx.HTTPError:
             return False
+
+    async def props(self) -> dict:
+        """Read llama-server /props (does not wake a sleeping model)."""
+        r = await self.http.get("/props", timeout=5)
+        r.raise_for_status()
+        data = r.json()
+        return data if isinstance(data, dict) else {}
+
+    async def sleeping(self) -> bool:
+        """True when the model is unloaded via --sleep-idle-seconds."""
+        try:
+            return bool((await self.props()).get("is_sleeping"))
+        except httpx.HTTPError:
+            return False
+
+    async def wait_until_sleeping(self, *, timeout: float = 60.0, poll: float = 0.25) -> bool:
+        """Wait until llama-server has unloaded the model. Returns False on timeout/unreachable."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        while asyncio.get_running_loop().time() < deadline:
+            try:
+                if await self.sleeping():
+                    return True
+            except httpx.HTTPError as e:
+                log.warning("waiting for LLM sleep: %s", e)
+            await asyncio.sleep(poll)
+        log.warning("LLM did not enter sleep within %.1fs; continuing without confirmed unload", timeout)
+        return False
 
     async def stream(self, system: str, user: str, seed: int, temperature: float = 1.0) -> AsyncIterator[str]:
         body = {

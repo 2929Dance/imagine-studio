@@ -229,6 +229,8 @@ def main() -> int:
     ]
     if os.environ.get("IMAGINE_LLM_KV_OFFLOAD", "true").lower() not in ("1", "true", "yes", "on"):
         command.append("--no-llm-kv-offload")
+    if os.environ.get("IMAGINE_LOW_VRAM", "false").lower() in ("1", "true", "yes", "on"):
+        command.append("--low-vram")
 
     proxy = subprocess.Popen(["nginx", "-c", str(nginx_conf), "-g", "daemon off;"], cwd=ROOT)
     process = subprocess.Popen([str(arg) for arg in command], cwd=ROOT)

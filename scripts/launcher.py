@@ -244,7 +244,7 @@ def local_addresses():
 
 
 def valid_config(value: dict) -> dict:
-    keys = {"mode", "render_host", "ui_host", "model", "llm_gpu_layers", "llm_kv_offload"}
+    keys = {"mode", "render_host", "ui_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode"}
     if not isinstance(value, dict) or set(value) != keys:
         raise UserError("Choose a run mode, network access and a model.")
     if value["mode"] not in ("all", "render", "web"):
@@ -265,6 +265,8 @@ def valid_config(value: dict) -> dict:
         raise UserError("LLM GPU layers must be a whole number from 0 to 999.")
     if not isinstance(value["llm_kv_offload"], bool):
         raise UserError("Choose where to keep the LLM KV cache.")
+    if not isinstance(value["low_vram_mode"], bool):
+        raise UserError("Low VRAM mode must be on or off.")
     return {key: value[key] for key in keys}
 
 
@@ -300,7 +302,7 @@ class Manager:
         defaults = {
             "mode": "all", "render_host": "127.0.0.1",
             "ui_host": "0.0.0.0" if (root / ".listen").exists() else "127.0.0.1", "model": DEFAULT_MODEL,
-            "llm_gpu_layers": 999, "llm_kv_offload": True,
+            "llm_gpu_layers": 999, "llm_kv_offload": True, "low_vram_mode": False,
         }
         self.config = valid_config({**defaults, **self._read("settings.json", defaults)})
         self.operation = {"active": False, "message": "Choose what to run, then click Start.", "error": None}
@@ -366,6 +368,10 @@ class Manager:
                        "--slots", "--host", config["render_host"], "--port", str(PORTS[name])]
             if not config["llm_kv_offload"]:
                 command.append("--no-kv-offload")
+            # Unload GGUF (+ KV) after a short idle so ComfyUI can take the GPU; the next enhance reloads it.
+            if config["low_vram_mode"]:
+                idle = os.environ.get("IMAGINE_LLM_SLEEP_IDLE_SECONDS", "1")
+                command.extend(["--sleep-idle-seconds", str(int(idle))])
             directory = root
         elif name == "comfy":
             directory = engines_dir / "ComfyUI"
@@ -375,6 +381,7 @@ class Manager:
         elif name == "backend":
             directory = root / "backend"
             env["IMAGINE_WEB_ONLY"] = "true" if config["mode"] == "web" else "false"
+            env["IMAGINE_LOW_VRAM"] = "true" if config["low_vram_mode"] else "false"
             command = ["uv", "run", "--link-mode=copy", "uvicorn", "app.main:app", "--port", str(PORTS[name])]
         else:
             directory = root / "frontend"
@@ -542,9 +549,10 @@ class Manager:
                                  "managed": managed, "state": "starting" if managed else "stopped",
                                  "changed": managed and any(
                                      self.records[name]["config"].get(key) != self.config[key]
-                                     for key in (("render_host", "model", "llm_gpu_layers", "llm_kv_offload") if name == "llama" else
+                                     for key in (("render_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode")
+                                                 if name == "llama" else
                                                  ("render_host",) if name == "comfy" else
-                                                 ("mode",) if name == "backend" else ("ui_host",))),
+                                                 ("mode", "low_vram_mode") if name == "backend" else ("ui_host",))),
                                  "exit_code": self.processes[name].returncode if name in self.processes else None,
                                  "previous": name in self.records})
         # Do not hold the lifecycle lock during slow HTTP probes.
@@ -799,6 +807,12 @@ def main():
     llm_kv.add_argument("--no-llm-kv-offload", dest="llm_kv_offload", action="store_false",
                         help="Keep the llama.cpp KV cache in system RAM to save VRAM.")
     parser.set_defaults(llm_kv_offload=None)
+    low_vram = parser.add_mutually_exclusive_group()
+    low_vram.add_argument("--low-vram", dest="low_vram_mode", action="store_true",
+                          help="Unload the LLM after each enhance so ComfyUI can use the GPU (disables enhance∥render overlap).")
+    low_vram.add_argument("--no-low-vram", dest="low_vram_mode", action="store_false",
+                          help="Keep the LLM resident between enhance and ComfyUI renders.")
+    parser.set_defaults(low_vram_mode=None)
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--action", choices=("start", "stop", "restart", "cancel"),
                          help="Perform an action directly from the terminal, without opening the browser.")
@@ -831,7 +845,7 @@ def main():
     logging.basicConfig(filename=manager.state_dir / "controller.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     config = dict(manager.config)
-    for key in ("mode", "render_host", "model", "llm_gpu_layers", "llm_kv_offload"):
+    for key in ("mode", "render_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode"):
         if (value := getattr(args, key)) is not None:
             config[key] = value
     if args.llm_gpu_layers is None:
@@ -845,6 +859,10 @@ def main():
         env_kv = os.environ.get("IMAGINE_LLM_KV_OFFLOAD")
         if env_kv is not None:
             config["llm_kv_offload"] = env_kv.lower() in ("1", "true", "yes", "on")
+    if args.low_vram_mode is None:
+        env_low = os.environ.get("IMAGINE_LOW_VRAM")
+        if env_low is not None:
+            config["low_vram_mode"] = env_low.lower() in ("1", "true", "yes", "on")
     if args.listen_all:
         config["ui_host"] = "0.0.0.0"
     config = valid_config(config)
