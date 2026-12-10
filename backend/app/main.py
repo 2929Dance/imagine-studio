@@ -158,7 +158,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             image_models=await choices.options(settings, d.comfy, "image_model"),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
-            setup_profile=inst.profile(), motion_loras=[motion_lora],
+            setup_profile=inst.profile(), motion_loras=[motion_lora], low_vram=settings.low_vram,
         )
 
     # ------------------------------------------------------------ model setup

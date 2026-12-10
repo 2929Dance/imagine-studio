@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     h3_evict_text_encoder: bool = True
     llm_temperature: float = 1.0
     auto_tag: bool = True
+    # Launch option (IMAGINE_LOW_VRAM / launcher Low VRAM): unload LLM between enhance and ComfyUI; skip enhance∥render overlap.
+    low_vram: bool = False
     # Post-processing: RTX Video Super Resolution (KJNodes ImageResizeKJv2 + nvidia-vfx) and ComfyUI's native RIFE.
     interp_model: str = "rife_v4.26.safetensors"  # drop e.g. rife47.pth into ComfyUI/models/frame_interpolation to use it
     # Options of ComfyUI's ResolutionSelector node, which both workflows use.

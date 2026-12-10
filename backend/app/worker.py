@@ -223,11 +223,13 @@ class Worker:
         finally:
             self._prep_task = None
         await self._status(job)
+        await self._release_llm_for_render()
         self._rendering = True
         self._maybe_prefetch()
         n = len(job.renders)
         for r, info in zip(job.renders, ctx["enhanced"]):
             self._check_cancel(job)
+            await self._release_llm_for_render()
             await self._render(job, r, ctx["first_frame"], {**info, "anchor_id": ctx["anchor_id"]}, n)
 
     @staticmethod
@@ -238,8 +240,16 @@ class Worker:
 
     def _maybe_prefetch(self) -> None:
         """While a job renders on ComfyUI, enhance the next queued job's prompts on the LLM."""
+        if self.d.settings.low_vram:
+            return  # Low VRAM mode keeps the LLM unloaded during ComfyUI; no enhance∥render overlap.
         if self._rendering and self._prep is None and self._probe is None:
             self._probe = asyncio.create_task(self._start_prefetch())
+
+    async def _release_llm_for_render(self) -> None:
+        """In Low VRAM mode, wait until llama-server has slept (unloaded) before ComfyUI work."""
+        if not self.d.settings.low_vram:
+            return
+        await self.d.llm.wait_until_sleeping()
 
     async def _start_prefetch(self) -> None:
         try:

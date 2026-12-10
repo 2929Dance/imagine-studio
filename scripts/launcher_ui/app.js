@@ -40,7 +40,7 @@ function formConfig() {
   return {
     mode: $('mode').value, render_host: accessValue('render'), ui_host: accessValue('ui'),
     model: $('model').value.trim(), llm_gpu_layers: Number($('llm-gpu-layers').value),
-    llm_kv_offload: $('llm-kv-offload').checked,
+    llm_kv_offload: $('llm-kv-offload').checked, low_vram_mode: $('low-vram-mode').checked,
   }
 }
 
@@ -53,6 +53,7 @@ function networkHints() {
   $('model').disabled = $('mode').value === 'web'
   $('llm-gpu-layers').disabled = $('mode').value === 'web'
   $('llm-kv-offload').disabled = $('mode').value === 'web'
+  // Low VRAM also tells the Studio API to skip enhance∥render overlap; keep it editable in Web only.
   $('ui-access').disabled = $('mode').value === 'render'
   $('ui-custom').disabled = $('mode').value === 'render'
 }
@@ -62,6 +63,7 @@ function fillForm(config) {
   $('model').value = config.model
   $('llm-gpu-layers').value = config.llm_gpu_layers
   $('llm-kv-offload').checked = config.llm_kv_offload
+  $('low-vram-mode').checked = !!config.low_vram_mode
   for (const [prefix, host] of [['render', config.render_host], ['ui', config.ui_host]]) {
     $(prefix + '-access').value = ['127.0.0.1', '0.0.0.0'].includes(host) ? host : 'custom'
     $(prefix + '-custom').value = host

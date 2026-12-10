@@ -256,17 +256,22 @@ class ControllerTest(unittest.TestCase):
             self.assertEqual(command[command.index("-n") + 1], "2800")
             self.assertEqual(command[command.index("-ngl") + 1], "999")
             self.assertNotIn("--no-kv-offload", command)
-            manager.config.update(llm_gpu_layers=0, llm_kv_offload=False)
+            self.assertNotIn("--sleep-idle-seconds", command)
+            manager.config.update(llm_gpu_layers=0, llm_kv_offload=False, low_vram_mode=True)
             command, cwd, env = manager.command("llama")
             self.assertEqual(command[command.index("-ngl") + 1], "0")
             self.assertIn("--no-kv-offload", command)
+            self.assertEqual(command[command.index("--sleep-idle-seconds") + 1], "1")
             command, cwd, env = manager.command("comfy")
             self.assertEqual(command[command.index("--listen") + 1], "0.0.0.0")
             self.assertIn("utf8", command)
             command, cwd, env = manager.command("backend")
             self.assertEqual(env["IMAGINE_WEB_ONLY"], "true")
+            self.assertEqual(env["IMAGINE_LOW_VRAM"], "true")
             manager.config["mode"] = "all"
+            manager.config["low_vram_mode"] = False
             self.assertEqual(manager.command("backend")[2]["IMAGINE_WEB_ONLY"], "false")
+            self.assertEqual(manager.command("backend")[2]["IMAGINE_LOW_VRAM"], "false")
 
     def test_old_launcher_settings_gain_vram_defaults(self):
         state = self.root / "engines" / "launcher"
@@ -278,6 +283,7 @@ class ControllerTest(unittest.TestCase):
         restored = launcher.Manager(self.root)
         self.assertEqual(restored.config["llm_gpu_layers"], 999)
         self.assertTrue(restored.config["llm_kv_offload"])
+        self.assertFalse(restored.config["low_vram_mode"])
 
     def test_llama_uses_configured_models_directory(self):
         configured = self.root / "volume-models"

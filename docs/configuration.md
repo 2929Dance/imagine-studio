@@ -59,10 +59,12 @@ These are launcher/environment settings; the web backend does not launch llama.c
 | `IMAGINE_LLAMA_PORT` | `8080` | llama.cpp listen/API port. |
 | `IMAGINE_LLM_GPU_LAYERS` | `999` | Model layers offloaded to GPU. `0` CPU-only, `999` full. |
 | `IMAGINE_LLM_KV_OFFLOAD` | `true` | Keep KV cache on GPU. Set `false`/`0`/`no` to use `--no-kv-offload` and save VRAM. |
+| `IMAGINE_LOW_VRAM` | `false` | Launch option (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds`, set the same flag on the Studio API so it skips enhance∥render overlap and waits for unload before ComfyUI. |
 | `IMAGINE_LLM_CONTEXT_SIZE` | `3072` | llama.cpp context size (`-c`). |
 | `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
 | `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |
 | `IMAGINE_LLM_UBATCH_SIZE` | `512` | Physical prompt batch size (`-ub`). |
+| `IMAGINE_LLM_SLEEP_IDLE_SECONDS` | `1` when Low VRAM is on | Passed to llama.cpp `--sleep-idle-seconds` by the launcher in Low VRAM mode so the GGUF unloads after enhance. |
 
 Example Runpod/Vulkan settings:
 
@@ -73,6 +75,7 @@ IMAGINE_LLM_CONTEXT_SIZE=3072
 IMAGINE_LLM_THREADS=8
 IMAGINE_LLM_BATCH_SIZE=2048
 IMAGINE_LLM_UBATCH_SIZE=1024
+IMAGINE_LOW_VRAM=true
 ```
 
 The model itself is selected from `models/*.gguf` in the launcher, or with `--model`.
@@ -117,6 +120,8 @@ See [Runpod rendering host](runpod.md). Render-container variables include:
 - `IMAGINE_RENDER_TLS_KEY`
 - `IMAGINE_LLM_GPU_LAYERS`
 - `IMAGINE_LLM_KV_OFFLOAD`
+- `IMAGINE_LOW_VRAM`
+- `IMAGINE_LLM_SLEEP_IDLE_SECONDS`
 - `IMAGINE_LLM_CONTEXT_SIZE`
 - `IMAGINE_LLM_THREADS`
 - `IMAGINE_LLM_BATCH_SIZE`

@@ -237,6 +237,7 @@ class Capabilities(BaseModel):
     image_model: str = "moss"
     setup_profile: Literal["sfw", "nsfw"] = "sfw"
     motion_loras: list[ModelOption] = []
+    low_vram: bool = False  # launch option: unload LLM during ComfyUI; no enhance∥render overlap
 
 
 # --- SSE events (GET /api/jobs/{id}/events) ---

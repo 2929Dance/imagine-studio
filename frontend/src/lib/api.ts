@@ -78,6 +78,8 @@ export interface Capabilities {
   h3_sampler: string
   image_model: 'moss' | 'h3still'
   setup_profile: SetupProfile
+  /** True when the Studio API was launched with Low VRAM (IMAGINE_LOW_VRAM). */
+  low_vram?: boolean
   motion_loras: ModelOption[]
 }
 
