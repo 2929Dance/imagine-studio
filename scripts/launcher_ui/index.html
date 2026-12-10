@@ -68,7 +68,7 @@
             </span></label>
           </div>
           <label class="checkbox-field"><input id="low-vram-mode" type="checkbox"> <span>Low VRAM mode
-            <span class="hint">Launch option: unload the prompt LLM after each enhance (`--sleep-idle-seconds`) so ComfyUI can use the GPU, tell the Studio API to skip enhancing the next job while the current one renders, and unload ComfyUI models after each render so the LLM can wake again. Restart llama.cpp and the Studio API after changing this.</span>
+            <span class="hint">Launch option: unload the prompt LLM after each enhance (`--sleep-idle-seconds`) so ComfyUI can use the GPU, tell the Studio API to skip enhancing the next job while the current one renders, and unload ComfyUI models after each job (waiting for VRAM to free) so the next enhance does not spill. Auto-tag runs before ComfyUI. Restart llama.cpp and the Studio API after changing this.</span>
           </span></label>
           <p class="hint">GGUF files are in models/. GPU-layer/KV/Low VRAM changes apply when services restart. Rendering-only mode does not need Node.js or the Studio API.</p>
           <div class="actions"><button id="save" type="submit">Save settings</button><span id="save-result" class="hint" role="status"></span></div>
