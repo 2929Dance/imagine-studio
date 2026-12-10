@@ -14,6 +14,7 @@ Setup, cloud GPU hosts, configuration, and development notes for Imagine Studio.
 ## Using and developing
 
 - [Models and RefMods](models.md)
+- [Model files](model-files.md)
 - [Architecture](architecture.md)
 - [API](api.md)
 - [Localization](localization.md)

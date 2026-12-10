@@ -1,5 +1,7 @@
 # Models and RefMods
 
+Downloaded weight names, sources, and paths are listed in [Model files](model-files.md).
+
 ## Image profiles
 
 - `sfw`: stock Moss Image SFT model

@@ -22,6 +22,7 @@ nav:
       - Vast.ai SSH template: vast-template.md
   - Reference:
       - Models and RefMods: models.md
+      - Model files: model-files.md
       - Architecture: architecture.md
       - API: api.md
       - Localization: localization.md
