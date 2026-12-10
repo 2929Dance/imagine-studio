@@ -24,7 +24,7 @@ from . import metadata as md
 from . import enhance as en
 from . import workflows as wf
 from .comfy import ComfyClient
-from .config import GenerationOptions, RenderServers, Settings
+from .config import RenderServers, Settings
 from .db import Database
 from .events import TERMINAL, EventBus
 from .lineage import DeletePlan, plan_delete
@@ -55,7 +55,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     thumbnail_slots = asyncio.Semaphore(3)
     thumbnail_dir = settings.data_dir / "gallery_thumbnails"
     servers_path = settings.data_dir / "render-servers.json"
-    options_path = settings.data_dir / "generation.json"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -63,9 +62,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             saved = RenderServers.model_validate_json(servers_path.read_text(encoding="utf8"))
             settings.comfy_url, settings.llm_url = saved.comfy_url, saved.llm_url
             settings.render_token = saved.render_token
-        if options_path.exists():
-            options = GenerationOptions.model_validate_json(options_path.read_text(encoding="utf8"))
-            settings.low_vram = options.low_vram
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
@@ -143,24 +139,6 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         d.llm.configure(body.llm_url, token)
         settings.comfy_url, settings.llm_url, settings.render_token = body.comfy_url, body.llm_url, token
         return saved
-
-    @app.get("/api/settings/generation", response_model=GenerationOptions)
-    async def generation_options():
-        return GenerationOptions(low_vram=settings.low_vram)
-
-    @app.put("/api/settings/generation", response_model=GenerationOptions)
-    async def save_generation_options(body: GenerationOptions, request: Request):
-        if request.app.state.worker.busy:
-            raise HTTPException(409, "Wait for generation and prompt preparation to finish before changing options")
-        pending = options_path.with_suffix(".tmp")
-        try:
-            pending.write_text(body.model_dump_json(indent=2), encoding="utf8")
-            pending.replace(options_path)
-        except OSError as e:
-            logging.getLogger("imagine.config").exception("Could not save generation options")
-            raise HTTPException(500, "Could not save generation options") from e
-        settings.low_vram = body.low_vram
-        return body
 
     # ------------------------------------------------------------ capabilities
     @app.get("/api/capabilities", response_model=Capabilities)

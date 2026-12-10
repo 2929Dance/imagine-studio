@@ -48,7 +48,6 @@ These values accept full HTTP(S) URLs only. Do not use listen addresses such as 
 | `IMAGINE_H3_EVICT_TEXT_ENCODER` | `true` | Force-unload the H3 text encoder after conditioning is built. Set `false` on GPUs with enough VRAM to avoid needless reloads. |
 | `IMAGINE_LLM_TEMPERATURE` | `1.0` | Prompt-enhancer sampling temperature. |
 | `IMAGINE_AUTO_TAG` | `true` | Auto-tag finished assets from the existing local vocabulary. |
-| `IMAGINE_LOW_VRAM` | `false` | Low VRAM mode: skip enhance∥render overlap and wait for llama.cpp to sleep (unload) before ComfyUI. Persistable from Studio Settings → Rendering servers as `data/generation.json`. On the rendering host, also enable Low VRAM in the launcher so llama.cpp starts with `--sleep-idle-seconds`. |
 | `IMAGINE_INTERP_MODEL` | `rife_v4.26.safetensors` | RIFE frame-interpolation model file. |
 
 ## llama.cpp runtime
@@ -60,6 +59,7 @@ These are launcher/environment settings; the web backend does not launch llama.c
 | `IMAGINE_LLAMA_PORT` | `8080` | llama.cpp listen/API port. |
 | `IMAGINE_LLM_GPU_LAYERS` | `999` | Model layers offloaded to GPU. `0` CPU-only, `999` full. |
 | `IMAGINE_LLM_KV_OFFLOAD` | `true` | Keep KV cache on GPU. Set `false`/`0`/`no` to use `--no-kv-offload` and save VRAM. |
+| `IMAGINE_LOW_VRAM` | `false` | Launch option (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds`, set the same flag on the Studio API so it skips enhance∥render overlap and waits for unload before ComfyUI. |
 | `IMAGINE_LLM_CONTEXT_SIZE` | `3072` | llama.cpp context size (`-c`). |
 | `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
 | `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |

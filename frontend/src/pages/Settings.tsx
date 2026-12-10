@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Coffee, ExternalLink } from 'lucide-react'
 import { api } from '../lib/api'
-import type { GenerationOptions, RenderServerHealth, RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
+import type { RenderServerHealth, RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { CopyButton } from '../components/CopyButton'
 import { useI18n } from '../i18n/I18nProvider'
@@ -94,7 +94,6 @@ export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTa
 function ServerSettings() {
   const { t } = useI18n()
   const [servers, setServers] = useState<RenderServers | null>(null)
-  const [generation, setGeneration] = useState<GenerationOptions | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -106,9 +105,8 @@ function ServerSettings() {
   const [vastHost, setVastHost] = useState('')
   const [vastPort, setVastPort] = useState('')
   useEffect(() => {
-    Promise.all([api.servers(), api.generation()]).then(([value, options]) => {
+    api.servers().then(value => {
       setServers(value)
-      setGeneration(options)
       setRenderLocation(value.comfy_url.includes('.proxy.runpod.net') ? 'runpod' : 'local')
       const match = value.comfy_url.match(/^https:\/\/([a-z0-9_-]+)-8188\.proxy\.runpod\.net$/i)
       if (match) setPodId(match[1])
@@ -120,17 +118,12 @@ function ServerSettings() {
     setSaved(false)
   }
   const save = async () => {
-    if (!servers || !generation) return
+    if (!servers) return
     setBusy(true)
     setError(null)
     setSaved(false)
     try {
-      const [nextServers, nextGeneration] = await Promise.all([
-        api.saveServers(servers),
-        api.saveGeneration(generation),
-      ])
-      setServers(nextServers)
-      setGeneration(nextGeneration)
+      setServers(await api.saveServers(servers))
       setSaved(true)
     } catch (e) {
       setError((e as Error).message)
@@ -155,12 +148,8 @@ function ServerSettings() {
       <h3>{t('servers')}</h3>
       <p className="hint">{t('serversHelp')}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      {servers && generation ? (
+      {servers ? (
         <form className="settings-servers" onSubmit={(e) => { e.preventDefault(); void save() }}>
-          <label className="checkbox-field"><input type="checkbox" checked={generation.low_vram} disabled={busy}
-            onChange={(e) => { setGeneration({ ...generation, low_vram: e.target.checked }); setSaved(false) }} />
-            <span>{t('lowVram')}<span className="hint">{t('lowVramHelp')}</span></span>
-          </label>
           <label>{t('renderLocation')}
             <select value={renderLocation} disabled={busy}
               onChange={(e) => {
@@ -262,7 +251,7 @@ function ServerSettings() {
             </p>}
           </div>
           <button type="submit" disabled={busy}>{t('save')}</button>
-          {saved && <p className="hint" role="status">{t(generation.low_vram ? 'lowVramSaved' : 'serversSaved')}</p>}
+          {saved && <p className="hint" role="status">{t('serversSaved')}</p>}
         </form>
       ) : !error && <p className="hint">{t('loading')}</p>}
     </section>

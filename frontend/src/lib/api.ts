@@ -78,6 +78,7 @@ export interface Capabilities {
   h3_sampler: string
   image_model: 'moss' | 'h3still'
   setup_profile: SetupProfile
+  /** True when the Studio API was launched with Low VRAM (IMAGINE_LOW_VRAM). */
   low_vram?: boolean
   motion_loras: ModelOption[]
 }
@@ -100,7 +101,6 @@ export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
 export interface RenderServers { comfy_url: string; llm_url: string; render_token: string }
 export interface RenderServerHealth { comfy_ok: boolean; llm_ok: boolean }
-export interface GenerationOptions { low_vram: boolean }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
@@ -125,8 +125,6 @@ export const api = {
   servers: () => req<RenderServers>('/settings/servers'),
   saveServers: (body: RenderServers) => req<RenderServers>('/settings/servers', json('PUT', body)),
   serverHealth: () => req<RenderServerHealth>('/settings/servers/health'),
-  generation: () => req<GenerationOptions>('/settings/generation'),
-  saveGeneration: (body: GenerationOptions) => req<GenerationOptions>('/settings/generation', json('PUT', body)),
   setup: (profile?: SetupProfile) => req<SetupStatus>(`/setup${profile ? `?profile=${profile}` : ''}`),
   saveSetupProfile: (profile: SetupProfile) => req<SetupStatus>('/setup/profile', json('PUT', { profile })),
   startSetup: (profile: SetupProfile, civitai_token: string | null) => req<SetupStatus>('/setup/download', json('POST', { profile, civitai_token })),

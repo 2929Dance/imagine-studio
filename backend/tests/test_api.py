@@ -1296,6 +1296,7 @@ def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
     comfy.delay = 0.6
     s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", low_vram=True)
     with TestClient(create_app(s, comfy, llm)) as c:
+        assert c.get("/api/capabilities").json()["low_vram"] is True
         a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
         while not comfy.graphs:
             time.sleep(0.02)
@@ -1305,17 +1306,6 @@ def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
         assert c.get(f"/api/jobs/{b}").json()["status"] == "queued"
         assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
         assert len(llm.calls) == 2 and len(comfy.graphs) == 2
-
-
-def test_generation_options_persist_low_vram(ctx):
-    c, _, _ = ctx
-    assert c.get("/api/settings/generation").json() == {"low_vram": False}
-    assert c.put("/api/settings/generation", json={"low_vram": True}).json() == {"low_vram": True}
-    assert c.get("/api/settings/generation").json() == {"low_vram": True}
-    assert c.get("/api/capabilities").json()["low_vram"] is True
-    assert json.loads((Path(c.app.state.deps.settings.data_dir) / "generation.json").read_text(encoding="utf8")) == {
-        "low_vram": True
-    }
 
 
 def test_cancel_prefetched_job(ctx):

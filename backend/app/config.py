@@ -16,11 +16,6 @@ def default_storage_dir(name: str) -> Path:
     return ROOT_DIR / name
 
 
-class GenerationOptions(BaseModel):
-    """Persisted Studio options that affect the queue (not rendering-server URLs)."""
-    low_vram: bool = False
-
-
 class RenderServers(BaseModel):
     comfy_url: str
     llm_url: str
@@ -70,7 +65,7 @@ class Settings(BaseSettings):
     h3_evict_text_encoder: bool = True
     llm_temperature: float = 1.0
     auto_tag: bool = True
-    # Unload the prompt LLM between enhance and ComfyUI (llama --sleep-idle) and skip enhance∥render overlap.
+    # Launch option (IMAGINE_LOW_VRAM / launcher Low VRAM): unload LLM between enhance and ComfyUI; skip enhance∥render overlap.
     low_vram: bool = False
     # Post-processing: RTX Video Super Resolution (KJNodes ImageResizeKJv2 + nvidia-vfx) and ComfyUI's native RIFE.
     interp_model: str = "rife_v4.26.safetensors"  # drop e.g. rife47.pth into ComfyUI/models/frame_interpolation to use it
