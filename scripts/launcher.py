@@ -562,7 +562,22 @@ class Manager:
                 try:
                     connection.request("GET", HEALTH[service["id"]])
                     response = connection.getresponse()
-                    service["state"] = "ready" if response.status == 200 else "loading"
+                    response.read()
+                    if response.status == 200:
+                        service["state"] = "ready"
+                    elif service["id"] == "llama":
+                        # Sleeping llama-server is still up; some builds report non-200 on /health while unloaded.
+                        props = http.client.HTTPConnection(service["host"], service["port"], timeout=0.4)
+                        try:
+                            props.request("GET", "/props")
+                            payload = json.loads(props.getresponse().read().decode("utf-8", "replace"))
+                            service["state"] = "ready" if isinstance(payload, dict) and payload.get("is_sleeping") else "loading"
+                        except (OSError, http.client.HTTPException, UnicodeError, json.JSONDecodeError, TypeError):
+                            service["state"] = "loading"
+                        finally:
+                            props.close()
+                    else:
+                        service["state"] = "loading"
                 except (OSError, http.client.HTTPException):
                     service["state"] = "starting"
                 finally:

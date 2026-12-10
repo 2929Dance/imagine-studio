@@ -118,6 +118,7 @@ class FakeComfy:
         self.delay = 0.0
         self.refmods: list[str] = []
         self.loras: list[str] = []
+        self.free_calls = 0
 
     async def ok(self):
         return True
@@ -130,6 +131,9 @@ class FakeComfy:
 
     async def interrupt(self):
         pass
+
+    async def free_memory(self, *, unload_models=True, free_memory=True):
+        self.free_calls += 1
 
     schedulers: list[str] | None = None  # what ComfyUI offers; None = cannot be asked
     nodes: dict | None = None  # the node classes ComfyUI has loaded; None = cannot be asked
@@ -1306,6 +1310,7 @@ def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
         assert c.get(f"/api/jobs/{b}").json()["status"] == "queued"
         assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
         assert len(llm.calls) == 2 and len(comfy.graphs) == 2
+        assert comfy.free_calls == 2  # unload Comfy after each render so the LLM can wake
 
 
 def test_cancel_prefetched_job(ctx):

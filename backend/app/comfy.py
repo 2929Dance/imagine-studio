@@ -51,6 +51,15 @@ class ComfyClient:
     async def interrupt(self) -> None:
         await self.http.post("/interrupt")
 
+    async def free_memory(self, *, unload_models: bool = True, free_memory: bool = True) -> None:
+        """Ask ComfyUI to drop loaded models and empty the CUDA cache (POST /free)."""
+        r = await self.http.post(
+            "/free",
+            json={"unload_models": unload_models, "free_memory": free_memory},
+            timeout=120,
+        )
+        r.raise_for_status()
+
     async def has_node(self, name: str) -> bool | None:
         """Whether ComfyUI has loaded a node class, or None when it cannot be asked."""
         try:

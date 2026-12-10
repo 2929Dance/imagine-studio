@@ -251,6 +251,15 @@ class Worker:
             return
         await self.d.llm.wait_until_sleeping()
 
+    async def _release_comfy_for_llm(self) -> None:
+        """In Low VRAM mode, unload ComfyUI models so the LLM can wake without spilling VRAM."""
+        if not self.d.settings.low_vram:
+            return
+        try:
+            await self.d.comfy.free_memory()
+        except Exception:
+            log.warning("ComfyUI free_memory failed", exc_info=True)
+
     async def _start_prefetch(self) -> None:
         try:
             job = await self.d.db.next_queued()
@@ -573,6 +582,8 @@ class Worker:
         names = [x.name for x in req.h3.refmods]
         motion_lora = info.get("motion_lora", req.h3.motion_lora)
         refmod_tags = [en.refmod_label(n) for n in names]
+        # Free Comfy VRAM before waking the LLM for auto-tag (and before the next enhance).
+        await self._release_comfy_for_llm()
         auto_tags = await self._auto_tags(r.enhanced_prompt)
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
