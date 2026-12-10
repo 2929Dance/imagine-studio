@@ -260,7 +260,11 @@ class Worker:
         if not self.d.settings.low_vram:
             return
         try:
-            await self.d.comfy.free_memory(wait=True)
+            ok = await self.d.comfy.free_memory(wait=True)
+            if not ok:
+                # One retry — the first /free can be ignored if the prompt worker was busy.
+                log.warning("ComfyUI unload did not free VRAM; retrying /free")
+                await self.d.comfy.free_memory(wait=True)
         except Exception:
             log.warning("ComfyUI free_memory failed", exc_info=True)
 
@@ -431,7 +435,7 @@ class Worker:
             outputs[wf.H_SAVE_VIDEO] = await self._postprocess(job, r, raw[0], H3_FPS, base, share, sample, 0.35, previews=False)
         timings["render_s"] = round(time.monotonic() - t, 2)
 
-        # --- save
+        # --- save (tags were computed before render; do not wake the LLM here)
         job.stage = Stage.saving
         self._progress(job, r, base, share, sample)
         await self._save_assets(job, r, outputs, timings, info)
@@ -595,9 +599,8 @@ class Worker:
         names = [x.name for x in req.h3.refmods]
         motion_lora = info.get("motion_lora", req.h3.motion_lora)
         refmod_tags = [en.refmod_label(n) for n in names]
-        auto_tags = info.get("auto_tags")
-        if auto_tags is None:
-            auto_tags = await self._auto_tags(r.enhanced_prompt)
+        # Tags are computed in _prepare / _process_post before ComfyUI. Never wake the LLM here.
+        auto_tags = list(info.get("auto_tags") or [])
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
         video_resources = wf.with_motion_lora_resources(video_resources, motion_lora)

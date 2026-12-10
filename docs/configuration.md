@@ -59,7 +59,7 @@ These are launcher/environment settings; the web backend does not launch llama.c
 | `IMAGINE_LLAMA_PORT` | `8080` | llama.cpp listen/API port. |
 | `IMAGINE_LLM_GPU_LAYERS` | `999` | Model layers offloaded to GPU. `0` CPU-only, `999` full. |
 | `IMAGINE_LLM_KV_OFFLOAD` | `true` | Keep KV cache on GPU. Set `false`/`0`/`no` to use `--no-kv-offload` and save VRAM. |
-| `IMAGINE_LOW_VRAM` | `false` | Launch option (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds`, skip enhance∥render overlap, wait for LLM unload before ComfyUI, and free ComfyUI models after each job (waiting until VRAM actually rises) so the next enhance does not spill VRAM. Auto-tag runs after enhance, before ComfyUI. |
+| `IMAGINE_LOW_VRAM` | `false` | Launch option (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds`, skip enhance∥render overlap, wait for LLM unload before ComfyUI, and free ComfyUI models after each job (POST `/free`, wait until VRAM rises or settles). Auto-tag runs after enhance, before ComfyUI — never after render. |
 | `IMAGINE_LLM_CONTEXT_SIZE` | `3072` | llama.cpp context size (`-c`). |
 | `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
 | `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |

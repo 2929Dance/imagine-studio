@@ -139,6 +139,7 @@ class FakeComfy:
 
     async def free_memory(self, *, unload_models=True, free_memory=True, wait=True, timeout=60.0, min_gain=0):
         self.free_calls += 1
+        return True
 
     schedulers: list[str] | None = None  # what ComfyUI offers; None = cannot be asked
     nodes: dict | None = None  # the node classes ComfyUI has loaded; None = cannot be asked
