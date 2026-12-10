@@ -83,6 +83,7 @@ def test_finalize_h3_repeats_music_in_soundscape():
 class FakeLlm:
     def __init__(self):
         self.calls = []
+        self.tag_calls = []
         self.sleeping = True
 
     async def ok(self):
@@ -108,6 +109,10 @@ class FakeLlm:
             yield f"a detailed image prompt, variant seed {seed}"
         self.sleeping = True
 
+    async def complete(self, system, user, seed, temperature=1.0):
+        self.tag_calls.append((user, seed))
+        return "[]"
+
     async def aclose(self):
         pass
 
@@ -132,7 +137,7 @@ class FakeComfy:
     async def interrupt(self):
         pass
 
-    async def free_memory(self, *, unload_models=True, free_memory=True):
+    async def free_memory(self, *, unload_models=True, free_memory=True, wait=True, timeout=60.0, min_gain=0):
         self.free_calls += 1
 
     schedulers: list[str] | None = None  # what ComfyUI offers; None = cannot be asked
@@ -1310,7 +1315,33 @@ def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
         assert c.get(f"/api/jobs/{b}").json()["status"] == "queued"
         assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
         assert len(llm.calls) == 2 and len(comfy.graphs) == 2
-        assert comfy.free_calls == 2  # unload Comfy after each render so the LLM can wake
+        assert comfy.free_calls == 2  # unload Comfy after each job so the next enhance gets a clear GPU
+
+
+def test_auto_tag_runs_before_comfy_render(ctx):
+    c, llm, comfy = ctx
+    # Vocabulary must be non-empty or auto-tag short-circuits without calling the LLM.
+    assert c.post("/api/tags", json={"tag": "seed"}).status_code == 201
+
+    order: list[str] = []
+    orig_complete = llm.complete
+
+    async def complete(system, user, seed, temperature=1.0):
+        order.append("tag")
+        return await orig_complete(system, user, seed, temperature)
+
+    llm.complete = complete
+    orig_run = comfy.run
+
+    async def run(graph):
+        order.append("render")
+        async for ev in orig_run(graph):
+            yield ev
+
+    comfy.run = run
+    assert wait(c, c.post("/api/jobs", json={"kind": "image", "prompt": "tagged first", "variants": 2}).json()["id"])["status"] == "done"
+    assert order == ["tag", "tag", "render", "render"]
+    assert len(llm.tag_calls) == 2
 
 
 def test_cancel_prefetched_job(ctx):

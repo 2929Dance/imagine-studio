@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
+import logging
 import struct
 import uuid
 from collections.abc import AsyncIterator
 
 import httpx
 import websockets
+
+log = logging.getLogger("imagine.comfy")
 
 
 class ComfyError(RuntimeError):
@@ -51,14 +55,52 @@ class ComfyClient:
     async def interrupt(self) -> None:
         await self.http.post("/interrupt")
 
-    async def free_memory(self, *, unload_models: bool = True, free_memory: bool = True) -> None:
-        """Ask ComfyUI to drop loaded models and empty the CUDA cache (POST /free)."""
+    async def cuda_vram_free(self) -> int | None:
+        """Bytes of free CUDA VRAM from /system_stats, or None when unavailable."""
+        try:
+            r = await self.http.get("/system_stats", timeout=5)
+            r.raise_for_status()
+            devices = r.json().get("devices") or []
+            if not devices:
+                return None
+            return int(devices[0].get("vram_free") or 0)
+        except (httpx.HTTPError, TypeError, ValueError, IndexError, KeyError):
+            return None
+
+    async def free_memory(
+        self,
+        *,
+        unload_models: bool = True,
+        free_memory: bool = True,
+        wait: bool = True,
+        timeout: float = 60.0,
+        min_gain: int = 256 * 1024 * 1024,
+    ) -> None:
+        """Ask ComfyUI to drop loaded models and empty the CUDA cache (POST /free).
+
+        ComfyUI only sets queue flags; unload runs asynchronously on the prompt worker.
+        When wait=True, poll /system_stats until free VRAM rises by at least min_gain.
+        """
+        before = await self.cuda_vram_free() if wait else None
         r = await self.http.post(
             "/free",
             json={"unload_models": unload_models, "free_memory": free_memory},
             timeout=120,
         )
         r.raise_for_status()
+        if not wait:
+            return
+        deadline = asyncio.get_running_loop().time() + timeout
+        while asyncio.get_running_loop().time() < deadline:
+            free = await self.cuda_vram_free()
+            if free is not None and (before is None or free >= before + min_gain):
+                return
+            await asyncio.sleep(0.2)
+        log.warning(
+            "ComfyUI /free returned but VRAM did not rise within %.1fs (before=%s)",
+            timeout,
+            before,
+        )
 
     async def has_node(self, name: str) -> bool | None:
         """Whether ComfyUI has loaded a node class, or None when it cannot be asked."""

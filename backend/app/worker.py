@@ -227,10 +227,14 @@ class Worker:
         self._rendering = True
         self._maybe_prefetch()
         n = len(job.renders)
-        for r, info in zip(job.renders, ctx["enhanced"]):
-            self._check_cancel(job)
-            await self._release_llm_for_render()
-            await self._render(job, r, ctx["first_frame"], {**info, "anchor_id": ctx["anchor_id"]}, n)
+        try:
+            for r, info in zip(job.renders, ctx["enhanced"]):
+                self._check_cancel(job)
+                await self._release_llm_for_render()
+                await self._render(job, r, ctx["first_frame"], {**info, "anchor_id": ctx["anchor_id"]}, n)
+        finally:
+            # Unload after the job so the next enhance (or a later auto-tag) gets a clear GPU.
+            await self._release_comfy_for_llm()
 
     @staticmethod
     def _prefetchable(job: Job) -> bool:
@@ -252,11 +256,11 @@ class Worker:
         await self.d.llm.wait_until_sleeping()
 
     async def _release_comfy_for_llm(self) -> None:
-        """In Low VRAM mode, unload ComfyUI models so the LLM can wake without spilling VRAM."""
+        """In Low VRAM mode, unload ComfyUI models and wait until VRAM actually frees."""
         if not self.d.settings.low_vram:
             return
         try:
-            await self.d.comfy.free_memory()
+            await self.d.comfy.free_memory(wait=True)
         except Exception:
             log.warning("ComfyUI free_memory failed", exc_info=True)
 
@@ -311,6 +315,10 @@ class Worker:
         for r in job.renders:
             self._check_cancel(job)
             enhanced.append(await self._enhance(job, r, n, first_frame, source_prompt))
+        # Tag while the LLM is still warm — before ComfyUI render — so Low VRAM does not need a second wake.
+        for r, info in zip(job.renders, enhanced):
+            self._check_cancel(job)
+            info["auto_tags"] = await self._auto_tags(r.enhanced_prompt)
         return {"first_frame": first_frame, "anchor_id": anchor_id, "enhanced": enhanced}
 
     async def _context_prompt(self, image) -> str:
@@ -460,21 +468,26 @@ class Worker:
         thumb = None
         if src.thumbnail:
             thumb = ((self.d.settings.media_dir / src.thumbnail).read_bytes(), src.thumbnail.rsplit(".", 1)[-1])
+        auto_tags = await self._auto_tags(src.enhanced_prompt)
         t = time.monotonic()
-        out = await self._postprocess(job, r, path.read_bytes(), fps, 0.0, 1.0, 0.9, 0.0)
-        job.stage = Stage.saving
-        self._progress(job, r, 0.0, 1.0, 0.9)
-        info = {
-            "timings": {**src.timings, "post_s": round(time.monotonic() - t, 2)}, "sys_hash": src.system_prompt_hash,
-            "attempts": (src.llm or {}).get("attempts", 0), "mode": H3Mode(src.params.get("mode", "T2VA")),
-            "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
-            "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
-            "h3_model": src.params.get("h3_model"),
-            "h3_sampler": src.params.get("h3_sampler"),
-            "motion_lora": src.params.get("motion_lora", 0),
-            "workflow": {"file": "post (RTX VSR + RIFE)"},
-        }
-        await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
+        try:
+            out = await self._postprocess(job, r, path.read_bytes(), fps, 0.0, 1.0, 0.9, 0.0)
+            job.stage = Stage.saving
+            self._progress(job, r, 0.0, 1.0, 0.9)
+            info = {
+                "timings": {**src.timings, "post_s": round(time.monotonic() - t, 2)}, "sys_hash": src.system_prompt_hash,
+                "attempts": (src.llm or {}).get("attempts", 0), "mode": H3Mode(src.params.get("mode", "T2VA")),
+                "anchor_id": src.id, "h3_graph": graph, "base_fps": fps, "thumb": thumb,
+                "prev": (src.params.get("upscale", 1), src.params.get("interpolate", 1)),
+                "h3_model": src.params.get("h3_model"),
+                "h3_sampler": src.params.get("h3_sampler"),
+                "motion_lora": src.params.get("motion_lora", 0),
+                "workflow": {"file": "post (RTX VSR + RIFE)"},
+                "auto_tags": auto_tags,
+            }
+            await self._save_assets(job, r, {wf.H_SAVE_VIDEO: out}, info["timings"], info)
+        finally:
+            await self._release_comfy_for_llm()
 
     async def _exec(self, job, r: Render, graph: dict, base, share, sample, lo, hi, weights, previews: bool = True) -> dict:
         """Run one ComfyUI graph, mapping its sampler progress onto [lo, hi] of the render's sampling share."""
@@ -582,9 +595,9 @@ class Worker:
         names = [x.name for x in req.h3.refmods]
         motion_lora = info.get("motion_lora", req.h3.motion_lora)
         refmod_tags = [en.refmod_label(n) for n in names]
-        # Free Comfy VRAM before waking the LLM for auto-tag (and before the next enhance).
-        await self._release_comfy_for_llm()
-        auto_tags = await self._auto_tags(r.enhanced_prompt)
+        auto_tags = info.get("auto_tags")
+        if auto_tags is None:
+            auto_tags = await self._auto_tags(r.enhanced_prompt)
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
         video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
         video_resources = wf.with_motion_lora_resources(video_resources, motion_lora)
