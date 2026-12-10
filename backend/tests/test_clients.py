@@ -77,6 +77,46 @@ async def test_comfy_scheduler_names_in_both_object_info_formats():
     assert await client(200, json={}).scheduler_names() is None  # an unexpected answer
 
 
+async def test_llm_ok_treats_sleeping_as_up_when_health_is_503():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/health":
+            return httpx.Response(503, json={"error": {"message": "Loading model"}})
+        if req.url.path == "/props":
+            return httpx.Response(200, json={"is_sleeping": True})
+        return httpx.Response(404)
+
+    client = LlmClient()
+    client.http = httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(handler))
+    assert await client.ok()
+
+
+async def test_llm_ok_loading_without_sleep_is_down():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/health":
+            return httpx.Response(503, json={"error": {"message": "Loading model"}})
+        if req.url.path == "/props":
+            return httpx.Response(200, json={"is_sleeping": False})
+        return httpx.Response(404)
+
+    client = LlmClient()
+    client.http = httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(handler))
+    assert not await client.ok()
+
+
+async def test_comfy_free_memory_posts_unload():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["path"] = req.url.path
+        seen["body"] = json.loads(req.content.decode())
+        return httpx.Response(200)
+
+    client = ComfyClient()
+    client.http = httpx.AsyncClient(base_url=client.base, transport=httpx.MockTransport(handler))
+    await client.free_memory()
+    assert seen == {"path": "/free", "body": {"unload_models": True, "free_memory": True}}
+
+
 async def test_llm_stream_skips_noise():
     sse = "\n".join([
         ": keep-alive",

@@ -40,8 +40,19 @@ class LlmClient:
             self.http.headers["Authorization"] = f"Bearer {render_token}"
 
     async def ok(self) -> bool:
+        """True when llama-server is reachable and usable or intentionally sleeping.
+
+        `/health` is 200 when the model is loaded. Some builds also keep `/health` at 200
+        while sleeping; others may report 503 while unloaded. A sleeping server is still
+        "up" for Studio status — the next request wakes it.
+        """
         try:
-            return (await self.http.get("/health", timeout=2)).status_code == 200
+            if (await self.http.get("/health", timeout=2)).status_code == 200:
+                return True
+        except httpx.HTTPError:
+            pass
+        try:
+            return bool((await self.props()).get("is_sleeping"))
         except httpx.HTTPError:
             return False
 
