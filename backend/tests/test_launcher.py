@@ -113,7 +113,7 @@ class ControllerTest(unittest.TestCase):
         self.manager.save_config({**self.manager.config, "mode": "render", "render_host": "0.0.0.0"})
         self.perform("start", "selected")
         self.ready(("llama", "comfy"))
-        self.assertEqual(set(self.manager.records), {"llama", "comfy"})
+        self.assertEqual(set(self.manager.records), {"llama", "comfy", "info"})
         children = [int((self.root / (name + ".child")).read_text()) for name in ("llama", "comfy")]
         self.assertTrue(all(launcher.identity(pid) for pid in children))
         reconnected = self.make_manager()
@@ -272,6 +272,13 @@ class ControllerTest(unittest.TestCase):
             manager.config["low_vram_mode"] = False
             self.assertEqual(manager.command("backend")[2]["IMAGINE_WEB_ONLY"], "false")
             self.assertEqual(manager.command("backend")[2]["IMAGINE_LOW_VRAM"], "false")
+            command, cwd, env = manager.command("info")
+            self.assertEqual(cwd, self.root / "backend")
+            self.assertEqual(command[command.index("--host") + 1], "0.0.0.0")
+            self.assertIn("app.render_info:app", command)
+            self.assertEqual(env["IMAGINE_LOW_VRAM"], "false")
+            manager.config["low_vram_mode"] = True
+            self.assertEqual(manager.command("info")[2]["IMAGINE_LOW_VRAM"], "true")
 
     def test_old_launcher_settings_gain_vram_defaults(self):
         state = self.root / "engines" / "launcher"

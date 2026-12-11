@@ -25,7 +25,7 @@ function parseVastSsh(raw: string): { host: string; port: string } | null {
 function vastTunnelCommand(host: string, port: string) {
   const safeHost = /^[A-Za-z0-9.:_-]+$/.test(host) ? host : 'HOST'
   const safePort = /^\d{1,5}$/.test(port) ? port : 'PORT'
-  return `ssh -p ${safePort} root@${safeHost} -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -N`
+  return `ssh -p ${safePort} root@${safeHost} -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -L 8190:127.0.0.1:8190 -N`
 }
 
 export function Settings({ onClose, onTagsChanged }: { onClose: () => void; onTagsChanged: (change: TagChange) => void }) {
@@ -248,6 +248,7 @@ function ServerSettings() {
             {health && <p className="hint">
               ComfyUI: <b className={health.comfy_ok ? 'ok' : 'bad'}>{t(health.comfy_ok ? 'online' : 'offline')}</b>
               {' · '}llama.cpp: <b className={health.llm_ok ? 'ok' : 'bad'}>{t(health.llm_ok ? 'online' : 'offline')}</b>
+              {' · '}render info: <b className={health.info_ok ? 'ok' : 'bad'}>{t(health.info_ok ? 'online' : 'offline')}</b>
             </p>}
           </div>
           <button type="submit" disabled={busy}>{t('save')}</button>

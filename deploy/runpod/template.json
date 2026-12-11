@@ -6,7 +6,7 @@
     "minVramInGb": 24,
     "recommendedGpuTypeIds": ["NVIDIA RTX PRO 5000", "NVIDIA GeForce RTX 5090", "NVIDIA RTX PRO 6000"]
   },
-  "podHttpPorts": [8080, 8188],
+  "podHttpPorts": [8080, 8188, 8190],
   "podSecretEnv": [
     "IMAGINE_RENDER_TOKEN",
     "CIVITAI_TOKEN",
@@ -20,7 +20,7 @@
     "category": "NVIDIA",
     "allowedCudaVersions": ["13.2"],
     "disk": 80,
-    "ports": ["8188/http", "8080/http"],
+    "ports": ["8188/http", "8080/http", "8190/http"],
     "env": {
       "IMAGINE_ENGINES_DIR": "/opt/imagine-engines",
       "IMAGINE_MODELS_DIR": "/workspace/models",

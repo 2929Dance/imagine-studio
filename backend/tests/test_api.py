@@ -89,6 +89,10 @@ class FakeLlm:
     async def ok(self):
         return True
 
+    def configure(self, base_url, render_token=""):
+        self.base = base_url.rstrip("/")
+        self.render_token = render_token
+
     async def props(self):
         return {"is_sleeping": self.sleeping}
 
@@ -127,6 +131,10 @@ class FakeComfy:
 
     async def ok(self):
         return True
+
+    def configure(self, base_url, render_token=""):
+        self.base = base_url.rstrip("/")
+        self.render_token = render_token
 
     async def upload_image(self, name, data, mime="image/png"):
         if mime == "image/png":
@@ -406,7 +414,7 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
 
 def test_render_server_health_endpoint(ctx):
     c, _, _ = ctx
-    assert c.get("/api/settings/servers/health").json() == {"comfy_ok": True, "llm_ok": True}
+    assert c.get("/api/settings/servers/health").json() == {"comfy_ok": True, "llm_ok": True, "info_ok": False}
 
 
 @pytest.mark.parametrize("url", [
@@ -1298,6 +1306,67 @@ def test_next_job_is_enhanced_while_rendering(ctx):
     assert c.get(f"/api/jobs/{b}").json()["status"] == "queued" and len(comfy.graphs) == 1
     assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
     assert len(comfy.graphs) == 2 and len(llm.calls) == 2
+
+
+class ReportedInfo:
+    """Stand-in for the rendering computer's capability service."""
+
+    def __init__(self, low_vram: bool):
+        self.reported = low_vram
+        self.configured: tuple[str, str] | None = None
+
+    def configure(self, comfy_url: str, render_token: str = "") -> None:
+        self.configured = (comfy_url, render_token)
+
+    def low_vram(self, fallback: bool) -> bool:
+        return fallback if self.reported is None else self.reported
+
+    async def refresh(self):
+        return self.reported
+
+    async def aclose(self):
+        pass
+
+
+def test_render_host_low_vram_overrides_the_web_launch_flag(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    llm, comfy = FakeLlm(), FakeComfy()
+    comfy.delay = 0.6
+    info = ReportedInfo(True)
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", low_vram=False)
+    with TestClient(create_app(s, comfy, llm, render_info=info)) as c:
+        assert c.get("/api/capabilities").json()["low_vram"] is True
+        assert c.get("/api/settings/servers/health").json()["info_ok"] is True
+        saved = c.put("/api/settings/servers", json={
+            "comfy_url": "http://render-box:8188", "llm_url": "http://render-box:8080", "render_token": "t" * 32,
+        }).json()
+        assert info.configured == (saved["comfy_url"], saved["render_token"])
+        a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
+        while not comfy.graphs:
+            time.sleep(0.02)
+        b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
+        time.sleep(0.3)
+        assert len(llm.calls) == 1 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
+        assert c.get(f"/api/jobs/{b}").json()["status"] == "queued"
+        assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
+        assert len(llm.calls) == 2 and comfy.free_calls == 2
+
+
+def test_render_host_can_leave_low_vram_off(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
+    llm, comfy = FakeLlm(), FakeComfy()
+    comfy.delay = 0.6
+    s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models", low_vram=True)
+    with TestClient(create_app(s, comfy, llm, render_info=ReportedInfo(False))) as c:
+        assert c.get("/api/capabilities").json()["low_vram"] is False
+        a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
+        while not comfy.graphs:
+            time.sleep(0.02)
+        b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
+        time.sleep(0.3)
+        assert len(llm.calls) == 2 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
+        assert wait(c, a)["status"] == "done" and wait(c, b)["status"] == "done"
+        assert comfy.free_calls == 0
 
 
 def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
