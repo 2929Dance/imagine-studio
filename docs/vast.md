@@ -14,7 +14,7 @@ Vast.ai GPU instance
 
 The web/backend computer stays local and owns the gallery. The GPU instance is disposable after the queue drains.
 
-Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding** so Studio only talks to `127.0.0.1` while SSH encrypts the path to the instance. Do not open public HTTP ports for ComfyUI or llama.cpp.
+Vast does not offer a Runpod-style HTTPS proxy. Use **SSH local port forwarding** so Studio only talks to `127.0.0.1` while SSH encrypts the path to the instance. Do not open public HTTP ports for ComfyUI, llama.cpp, or Render info.
 
 ## One-time: SSH key on Vast
 
@@ -32,7 +32,7 @@ See [Vast SSH docs](https://docs.vast.ai/guides/instances/connect/ssh).
 
 ## Network (SSH tunnel)
 
-1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080 or 8188.
+1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). It uses **SSH** launch mode and does **not** publish ports 8080, 8188, or 8190.
 
 2. Click **Edit** on the Imagine Studio Render (SSH) template, then fill the token fields. Vast rejects an empty value. Generate `IMAGINE_RENDER_TOKEN` in Studio Settings. `CIVITAI_TOKEN` is a Civitai Read Only key, and `HF_TOKEN` is a Hugging Face Read token. See [Installation and setup](setup.md#civitai).
 
@@ -42,16 +42,16 @@ See [Vast SSH docs](https://docs.vast.ai/guides/instances/connect/ssh).
 
 3. Start the instance and wait for setup. Prefer a **direct SSH** offer when available.
 
-4. In Studio **Settings → Rendering servers**, choose **Vast.ai**. That fills `http://127.0.0.1:8080` and `http://127.0.0.1:8188`.
+4. In Studio **Settings → Rendering servers**, choose **Vast.ai**. That fills `http://127.0.0.1:8080` and `http://127.0.0.1:8188`. The tunnel also forwards port 8190, which Studio uses to read launch options such as Low VRAM.
 
 5. Build the tunnel command there. Paste the Vast SSH line, such as `ssh -p 55555 root@ssh0.vast.ai`, into **Vast SSH host**. Studio splits that into the host and port. You can also type the host and port from the instance connection dialog. **Copy** the command and leave it running in a terminal while you render. Use the same bearer token as `IMAGINE_RENDER_TOKEN`.
 
-    ![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080 and 8188.](screenshots/vast-ssh-tunnel.png)
+    ![Studio Settings. Vast SSH host and port produce the tunnel command ssh -p 55555 root@ssh0.vast.ai with local forwards for ports 8080, 8188, and 8190.](screenshots/vast-ssh-tunnel.png)
 
 You can also open the tunnel by hand. In the Vast instance UI, open the **SSH** / Terminal Connections dialog and copy the host and port, then on your computer:
 
 ```bash
-ssh -p <SSH_PORT> root@<HOST> -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -N
+ssh -p <SSH_PORT> root@<HOST> -L 8080:127.0.0.1:8080 -L 8188:127.0.0.1:8188 -L 8190:127.0.0.1:8190 -N
 ```
 
 Leave that window open while you use Studio. `-N` means “tunnel only, no remote shell”.

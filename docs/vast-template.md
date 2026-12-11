@@ -8,7 +8,7 @@ A reusable Vast.ai template for running Imagine Studio's ComfyUI and llama.cpp r
 
 This template runs the GPU rendering side of Imagine Studio while the web interface, FastAPI backend, SQLite database, and generated gallery remain on the user's local computer. It pulls the published `ghcr.io/2929dance/imagine-studio-runpod` image, installs missing engines, downloads the selected model profile into `/workspace/models`, and protects the ComfyUI and llama.cpp HTTP endpoints with a shared bearer token.
 
-Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template therefore uses **SSH launch mode**, does **not** publish ports 8080/8188, and expects the user to forward those ports locally. The template definition is kept in [`deploy/vast/template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json).
+Unlike Runpod, Vast has no platform HTTPS proxy for app ports. The template therefore uses **SSH launch mode**, does **not** publish ports 8080/8188/8190, and expects the user to forward those ports locally. Port 8190 is Render info. The template definition is kept in [`deploy/vast/template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json).
 
 ## Getting Started
 
@@ -38,7 +38,7 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 
 1. Open the [Imagine Studio Render (SSH) template](https://cloud.vast.ai/?ref_id=899994&creator_id=899994&name=Imagine%20Studio%20Render%20(SSH)). The search is already filtered. Maintainers can recreate it from [`deploy/vast/template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json).
 2. Launch mode: **Interactive shell server, SSH**, with direct SSH preferred.
-3. Do **not** add public ports `8080` or `8188`.
+3. Do **not** add public ports `8080`, `8188`, or `8190`.
 4. Use the On-start command from [`template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/template.json) (runs [`onstart.sh`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/vast/onstart.sh)).
 5. Set `IMAGINE_RENDER_TOKEN` and any download tokens.
 6. Rent a matching offer, start the instance, and wait for engine setup / model downloads.
@@ -49,6 +49,8 @@ ghcr.io/2929dance/imagine-studio-runpod:latest
 http://127.0.0.1:8080
 http://127.0.0.1:8188
 ```
+
+The tunnel command also forwards `127.0.0.1:8190` for Render info. Studio calls that port itself.
 
 Template defaults:
 

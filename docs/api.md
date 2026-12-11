@@ -11,7 +11,8 @@ Interactive documentation is available at `http://localhost:8000/docs` when the 
 | `GET /api/jobs/{id}` | Get job status and progress |
 | `GET /api/jobs/{id}/events` | Stream one job's SSE events |
 | `POST /api/jobs/{id}/cancel` | Cancel a queued or running job |
-| `GET /api/capabilities` | Server limits and available models/RefMods |
+| `GET /api/capabilities` | Server limits and available models/RefMods. `low_vram` follows the rendering computer when it can be asked. |
+| `GET /api/render/info` | On the rendering computer, port 8190: launch options (`low_vram`, and further fields as they are added). Bearer token when `IMAGINE_RENDER_TOKEN` is set. `GET /health` on that port stays open for the launcher. |
 | `GET /api/gallery` | Stacked gallery |
 | `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file` | Download media |

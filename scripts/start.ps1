@@ -19,7 +19,7 @@ param(
     [switch]$Stop,
     [switch]$Restart,
     [switch]$Cancel,
-    [ValidateSet('llama', 'comfy', 'backend', 'frontend', 'selected')][string]$Target
+    [ValidateSet('llama', 'comfy', 'info', 'backend', 'frontend', 'selected')][string]$Target
 )
 $ErrorActionPreference = 'Stop'
 try {

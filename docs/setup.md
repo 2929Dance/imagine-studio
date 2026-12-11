@@ -88,7 +88,7 @@ On Windows, install Node yourself. On Linux and macOS, setup runs `nvm install` 
     - [Vast.ai rendering host](vast.md) (SSH tunnel)
     - [Runpod rendering host](runpod.md)
 
-7. Back in **Settings > Rendering servers**, enter that host's ComfyUI and llama.cpp URLs and the same bearer token. For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command.
+7. Back in **Settings > Rendering servers**, enter that host's ComfyUI and llama.cpp URLs and the same bearer token. Studio asks the same computer on port 8190 whether Low VRAM mode is on; you do not enter that URL. For Vast.ai, choose **Vast.ai** so Studio fills `127.0.0.1` ports and builds the SSH tunnel command, including the forward for port 8190.
 
 8. Models download on the render host (about 70 GB on first start).
 
