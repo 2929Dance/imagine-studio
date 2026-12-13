@@ -42,7 +42,7 @@ These values accept full HTTP(S) URLs only. Do not use listen addresses such as 
 | `IMAGINE_VIDEO_MAX_MEGAPIXELS` | `1.2` | Default server-side video resolution ceiling; a job still cannot exceed this limit. |
 | `IMAGINE_VIDEO_MAX_DURATION` | `20` | UI slider maximum. Direct API duration input is not capped. |
 | `IMAGINE_IMAGE_MODEL` | `moss` | Default image model: `moss` or `h3still`. |
-| `IMAGINE_H3_MODEL` | `motiontie` | Default H3 model key. |
+| `IMAGINE_H3_MODEL` | `motiontie` | Default H3 model key (`motiontie` or `handtie`). |
 | `IMAGINE_H3_SAMPLER` | `default` | `default` uses Euler/simple; `lcm_beta57` uses LCM/beta57. |
 | `IMAGINE_H3_REFMOD_HINTS` | `true` | Read RefMod embedded hints and add them to enhancement context. |
 | `IMAGINE_H3_EVICT_TEXT_ENCODER` | `true` | Force-unload the H3 text encoder after conditioning is built. Set `false` on GPUs with enough VRAM to avoid needless reloads. |

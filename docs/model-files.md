@@ -29,12 +29,13 @@ Moss Image uses the text encoder and VAE below with one base checkpoint. The SFW
 
 ## Video
 
-The supported H3 checkpoint is MotionTie. Video jobs use the Sol video VAE and the MT audio VAE. The NSFW profile can also download the PornMaster fast-motion slider LoRA. `taeh3.safetensors` is the live preview decoder.
+Supported H3 checkpoints are MotionTie (downloaded by setup) and HandTie (drop-in). Video jobs use the Sol video VAE and the MT audio VAE. The NSFW profile can also download the PornMaster fast-motion slider LoRA. `taeh3.safetensors` is the live preview decoder.
 
 | File | Role | Source | On disk | Size in manifest |
 | --- | --- | --- | --- | --- |
 | `qwen3vl_32b_minimax_h3_int4_convrot.safetensors` | H3 text encoder, INT4 | [Merserk/MiniMax-H3-INT4-ConvRot](https://huggingface.co/Merserk/MiniMax-H3-INT4-ConvRot) | `models/text_encoders/` | 15 GB |
 | `motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors` | MotionTie H3 checkpoint, 8-step INT8 | [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid) | `models/diffusion_models/` | 22.5 GB |
+| `handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors` | HandTie H3 checkpoint, anatomy + 8-step INT8 | [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid) | `models/diffusion_models/` | drop-in (~21 GB; not in setup manifest) |
 | `minimax_h3_sol_vae_int8_convrot.safetensors` | H3 Sol video VAE | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) | `models/vae/` | 2 GB |
 | `minimax_h3_video_vae_mt_fp16.safetensors` | H3 Still and edit video VAE | [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT) | `models/vae/` | 5.2 GB |
 | `minimax_h3_audio_vae_mt_fp32.safetensors` | H3 audio VAE | [lovartai/H3-VAE-MT](https://huggingface.co/lovartai/H3-VAE-MT) | `models/vae/` | 0.6 GB |
