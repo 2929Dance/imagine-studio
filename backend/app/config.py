@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     video_max_megapixels: float = 1.2
     video_max_duration: float = 20.0  # duration slider maximum; the request itself is uncapped
     image_model: Literal["moss", "h3still"] = "moss"
-    h3_model: Literal["motiontie"] = "motiontie"
+    h3_model: Literal["motiontie", "handtie"] = "motiontie"
     h3_sampler: Literal["default", "lcm_beta57"] = "default"  # default H3 sampler/scheduler pair, see workflows.H3_SAMPLERS
     h3_refmod_hints: bool = True
     h3_evict_text_encoder: bool = True

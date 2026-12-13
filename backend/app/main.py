@@ -576,9 +576,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if ref or (is_edit and edit_model != "h3still") or p.get("hq") is not None or p.get("snapref") is not None:
             raise HTTPException(409, "This asset has unsupported legacy edit or reference parameters and cannot be remixed.")
         if m.kind is JobKind.video:
-            if p.get("h3_model") != "motiontie":
+            if p.get("h3_model") not in wf.H3_MODELS:
                 raise HTTPException(409, "This asset has unknown H3 model metadata and cannot be remixed.")
-        elif p.get("h3_model") is not None and p.get("h3_model") != "motiontie":
+        elif p.get("h3_model") is not None and p.get("h3_model") not in wf.H3_MODELS:
             raise HTTPException(409, "This asset uses an unsupported H3 model and cannot be remixed.")
         sampler = p.get("h3_sampler")
         if sampler is not None and sampler not in wf.H3_SAMPLERS:

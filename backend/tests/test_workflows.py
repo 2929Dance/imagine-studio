@@ -60,10 +60,11 @@ def test_h3_combinations(ff, refmod, include_hint):
 
 @pytest.mark.parametrize("ff", [None, "a.png"])
 @pytest.mark.parametrize("refmod", [False, True])
-def test_h3_checkpoint_without_loras(ff, refmod):
-    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None)
+@pytest.mark.parametrize("model", ["motiontie", "handtie"])
+def test_h3_checkpoint_without_loras(ff, refmod, model):
+    g = h3(first_frame=ff, refmods=[RefmodRef(name="mio_refMod")] if refmod else None, model=model)
     w.assert_valid(g)
-    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
+    assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS[model]["unet"]
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
     assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (
@@ -71,7 +72,7 @@ def test_h3_checkpoint_without_loras(ff, refmod):
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
     from app import metadata as md
 
-    (air,) = w.h3_resources()
+    (air,) = w.h3_resources(model=model)
     assert md.civitai_resources([air])[0]["type"] == "checkpoint"
     assert (H3["5489"]["inputs"]["vae_name"], H3["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])  # and so does the file
 
@@ -79,7 +80,7 @@ def test_h3_checkpoint_without_loras(ff, refmod):
 def test_checkpoint_resources():
     from app import metadata as md
 
-    assert w.h3_resources() == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]
+    assert w.h3_resources() == w.h3_resources(model="handtie") == ["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]
     resources = w.with_refmod_resources(w.h3_resources(), ["mio_refMod", "runa_refMod", "mio_refMod"])
     assert resources[-2:] == [w.MIO_REFMOD_AIR, w.RUNA_REFMOD_AIR]
     assert resources.count(w.MIO_REFMOD_AIR) == resources.count(w.RUNA_REFMOD_AIR) == 1

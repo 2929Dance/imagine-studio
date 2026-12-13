@@ -416,7 +416,10 @@ class Worker:
         info["h3_still"] = job.request.kind is JobKind.edit or (
             job.request.kind is JobKind.image and (bool(h3.refmods) or (job.request.image.model or self.d.settings.image_model) == "h3still"))
         if (job.request.kind is JobKind.video or info["h3_still"]) and info["h3_model"] not in wf.H3_MODELS:
-            raise ValueError(f"H3 model {info['h3_model']} is no longer available; resubmit with MotionTie")
+            raise ValueError(
+                f"H3 model {info['h3_model']} is no longer available; "
+                f"resubmit with one of: {', '.join(wf.H3_MODELS)}"
+            )
         graph = await self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)

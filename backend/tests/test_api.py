@@ -1001,7 +1001,7 @@ def test_queued_retired_h3_job_fails_with_actionable_error(ctx):
     client.portal.call(client.app.state.worker.wake)
     result = wait(client, job.id)
     assert result["status"] == "failed"
-    assert "silktie" in result["error"] and "resubmit with MotionTie" in result["error"]
+    assert "silktie" in result["error"] and "resubmit with one of:" in result["error"] and "motiontie" in result["error"]
     assert not comfy.graphs
 
 
@@ -1016,7 +1016,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
         caps = c.get("/api/capabilities").json()
         assert (caps["h3_model"], caps["h3_sampler"]) == ("motiontie", "default")
-        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False}
+        assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False, "handtie": False}
         assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no VAEs yet: no video can be made at all
         assert caps["h3_models"][0]["reason"].startswith("motiontie_")  # the checkpoint is named first
         assert not next(o for o in caps["image_models"] if o["id"] == "h3still")["available"]
