@@ -135,9 +135,9 @@ def test_install_spark_downloads_matching_archive(tmp_path):
     with (
         patch.object(setup, "COMFY_DIR", comfy),
         patch.object(setup, "probe_cuda_capability", return_value=(12, 0)),
+        patch.object(setup, "spark_platform_tag", return_value="windows-x86_64"),
         patch.object(setup, "download", side_effect=fake_download),
         patch.object(setup, "run") as run,
-        patch.object(setup.os, "name", "nt"),
     ):
         setup.install_spark(python)
         setup.install_spark(python)  # stamp hit: no second download

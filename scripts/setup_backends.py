@@ -240,6 +240,11 @@ def spark_arch_for(capability: tuple[int, int]) -> str | None:
     return None
 
 
+def spark_platform_tag() -> str:
+    """Release archive OS tag for the current host."""
+    return "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+
+
 def install_spark(python: Path | None, *, update: bool = False) -> None:
     """Install the architecture-specific Spark-H3 ComfyUI node and its kitchen wheels."""
     step("Spark-H3 attention")
@@ -255,7 +260,7 @@ def install_spark(python: Path | None, *, update: bool = False) -> None:
         warn(f"GPU compute capability {capability[0]}.{capability[1]} is unsupported by Spark-H3; "
              "keeping native sparse attention")
         return
-    platform = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+    platform = spark_platform_tag()
     wanted = f"{SPARK_RELEASE}:{platform}:{arch}:cu130"
     directory = COMFY_DIR / "custom_nodes" / SPARK_NODE
     stamp = COMFY_DIR / ".venv" / ".spark-h3.stamp"
@@ -275,7 +280,7 @@ def install_spark(python: Path | None, *, update: bool = False) -> None:
             zipped.extractall(target_parent)
         if not (directory / "install.py").is_file():
             raise RuntimeError(f"Spark-H3 archive did not contain {SPARK_NODE}/install.py")
-    if os.name == "nt":
+    if platform.startswith("windows"):
         # ComfyUI's Windows torch wheels do not bundle Triton; Spark-H3's installer requires it.
         info("installing triton-windows for Spark-H3")
         run(["uv", "pip", "install", "--python", python, "triton-windows<3.9"])
