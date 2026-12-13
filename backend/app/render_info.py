@@ -1,7 +1,7 @@
 """Capability report served by the rendering computer and read by the Studio API.
 
 The render launcher starts this alongside llama.cpp and ComfyUI. Studio asks it for
-launch options that must match the GPU process (Low VRAM today; more fields can be added).
+launch options and model inventory that must match the GPU machine.
 """
 
 from __future__ import annotations
@@ -11,14 +11,17 @@ import logging
 import os
 import re
 import time
-from urllib.parse import urlsplit
+from pathlib import Path
+from urllib.parse import quote, urlsplit
 
 import httpx
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ValidationError
 
+from . import workflows as wf
 from .config import Settings
+from .schemas import RefmodInfo
 
 log = logging.getLogger("imagine.render_info")
 
@@ -28,10 +31,15 @@ _RUNPOD_COMFY = re.compile(r"(https?)://([A-Za-z0-9_-]+)-8188\.proxy\.runpod\.ne
 
 
 class RenderInfo(BaseModel):
-    """What the rendering computer was launched with. Add fields as new launch options appear."""
+    """Launch options and model inventory on the rendering computer."""
 
-    version: int = 1
+    version: int = 2
     low_vram: bool = False
+    h3_unets: list[str] = []
+    vaes: list[str] = []
+    moss_unets: list[str] = []
+    motion_lora: bool = False
+    refmods: list[RefmodInfo] = []
 
 
 def render_info_url(comfy_url: str, port: int = RENDER_INFO_PORT) -> str:
@@ -62,6 +70,43 @@ def _bearer_ok(header: str, token: str) -> bool:
     return hmac.compare_digest(given, expected)
 
 
+def _present(folder: Path, names: list[str]) -> list[str]:
+    return [name for name in names if (folder / name).is_file()]
+
+
+def list_refmods(refmod_dir: Path) -> list[RefmodInfo]:
+    if not refmod_dir.is_dir():
+        return []
+    out = []
+    for path in sorted(refmod_dir.rglob("*.safetensors")):
+        name = path.relative_to(refmod_dir).with_suffix("").as_posix()
+        out.append(RefmodInfo(name=name, has_thumbnail=(refmod_dir / f"{name}.png").is_file()))
+    return out
+
+
+def build_render_info(settings: Settings) -> RenderInfo:
+    models = settings.models_dir
+    h3_names = [spec["unet"] for spec in wf.H3_MODELS.values() if spec.get("unet")]
+    vae_names = sorted({*wf.H3_VAES.values(), *wf.H3_STILL_VAES.values()})
+    return RenderInfo(
+        version=2,
+        low_vram=settings.low_vram,
+        h3_unets=_present(models / "diffusion_models", h3_names),
+        vaes=_present(models / "vae", vae_names),
+        moss_unets=_present(models / "diffusion_models", list(wf.MOSS_MODELS)),
+        motion_lora=(models / "loras" / wf.MOTION_LORA_FILE).is_file(),
+        refmods=list_refmods(settings.refmod_dir),
+    )
+
+
+def refmod_thumbnail_path(refmod_dir: Path, name: str) -> Path | None:
+    thumbnail = (refmod_dir / f"{name}.png").resolve()
+    root = refmod_dir.resolve()
+    if not thumbnail.is_relative_to(root) or not thumbnail.is_file():
+        return None
+    return thumbnail
+
+
 def create_render_info_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="Imagine Studio Render", version="0.1.0")
@@ -79,7 +124,14 @@ def create_render_info_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/render/info", response_model=RenderInfo)
     async def info():
-        return RenderInfo(low_vram=settings.low_vram)
+        return build_render_info(settings)
+
+    @app.get("/api/render/refmods/{name:path}/thumbnail")
+    async def refmod_thumbnail(name: str):
+        path = refmod_thumbnail_path(settings.refmod_dir, name)
+        if path is None:
+            raise HTTPException(404, "no such refmod thumbnail")
+        return FileResponse(path)
 
     return app
 
@@ -88,18 +140,22 @@ class RenderInfoClient:
     """Cached reader used by the Studio API. A miss keeps the last report, or leaves it unknown."""
 
     def __init__(self, comfy_url: str, render_token: str = ""):
-        self.reported: bool | None = None
+        self.info: RenderInfo | None = None
         self._fresh_until = 0.0
         self._warned = False
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(2.0, connect=0.4))
         self.configure(comfy_url, render_token)
+
+    @property
+    def reported(self) -> RenderInfo | None:
+        return self.info
 
     def configure(self, comfy_url: str, render_token: str = "") -> None:
         self.base = render_info_url(comfy_url)
         self.http.headers.pop("Authorization", None)
         if render_token:
             self.http.headers["Authorization"] = f"Bearer {render_token}"
-        self.reported = None
+        self.info = None
         self._fresh_until = 0.0
         self._warned = False
 
@@ -107,31 +163,45 @@ class RenderInfoClient:
         await self.http.aclose()
 
     def low_vram(self, fallback: bool) -> bool:
-        return fallback if self.reported is None else self.reported
+        return fallback if self.info is None else self.info.low_vram
 
-    async def refresh(self) -> bool | None:
+    async def refresh(self) -> RenderInfo | None:
         return await refresh_render_info(self)
 
+    async def fetch_refmod_thumbnail(self, name: str) -> bytes | None:
+        if self.info is None:
+            return None
+        match = next((r for r in self.info.refmods if r.name == name), None)
+        if match is None or not match.has_thumbnail:
+            return None
+        url = f"{self.base.rstrip('/')}/api/render/refmods/{quote(name, safe='/')}/thumbnail"
+        try:
+            response = await self.http.get(url, timeout=httpx.Timeout(5.0, connect=0.4))
+            response.raise_for_status()
+        except httpx.HTTPError:
+            return None
+        return response.content
 
-async def refresh_render_info(client: RenderInfoClient) -> bool | None:
+
+async def refresh_render_info(client: RenderInfoClient) -> RenderInfo | None:
     if time.monotonic() < client._fresh_until:
-        return client.reported
+        return client.info
     try:
         payload = await read_render_info(client.http, client.base)
     except (httpx.HTTPError, ValidationError, ValueError) as exc:
         if not client._warned:
             detail = str(exc).strip() or type(exc).__name__
             log.warning(
-                "Could not read render capabilities at %s (%s). Using the last report or the local Low VRAM setting.",
+                "Could not read render capabilities at %s (%s). Using the last report or local inventory.",
                 client.base, detail,
             )
             client._warned = True
-        client._fresh_until = time.monotonic() + (10.0 if client.reported is not None else 30.0)
-        return client.reported
-    client.reported = payload.low_vram
+        client._fresh_until = time.monotonic() + (10.0 if client.info is not None else 30.0)
+        return client.info
+    client.info = payload
     client._warned = False
     client._fresh_until = time.monotonic() + 10.0
-    return client.reported
+    return client.info
 
 
 async def read_render_info(http: httpx.AsyncClient, base: str) -> RenderInfo:

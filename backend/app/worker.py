@@ -537,7 +537,11 @@ class Worker:
         profile = saved_profile(self.d.settings.data_dir / "setup.json")
         if self.d.settings.web_only and profile is None:
             profile = "sfw"
-        unet = wf.moss_model(self.d.settings.models_dir, profile, remote=self.d.settings.web_only)
+        inventory = self.d.render_info.reported
+        unet = wf.moss_model(
+            self.d.settings.models_dir, profile, remote=self.d.settings.web_only,
+            present=None if inventory is None else inventory.moss_unets,
+        )
         hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods, missing_ok=self.d.settings.web_only)
                  if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
         spark = await self._spark_class() if (req.kind is JobKind.video or info.get("h3_still")

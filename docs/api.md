@@ -11,8 +11,10 @@ Interactive documentation is available at `http://localhost:8000/docs` when the 
 | `GET /api/jobs/{id}` | Get job status and progress |
 | `GET /api/jobs/{id}/events` | Stream one job's SSE events |
 | `POST /api/jobs/{id}/cancel` | Cancel a queued or running job |
-| `GET /api/capabilities` | Server limits and available models/RefMods. `low_vram` follows the rendering computer when it can be asked. |
-| `GET /api/render/info` | On the rendering computer, port 8190: launch options (`low_vram`, and further fields as they are added). Bearer token when `IMAGINE_RENDER_TOKEN` is set. `GET /health` on that port stays open for the launcher. |
+| `GET /api/capabilities` | Server limits and available models/RefMods. When the render report is reachable, checkpoint/VAE/RefMod/motion-LoRA availability and `low_vram` follow that report only (no local∪remote union). |
+| `GET /api/refmods/{name}/thumbnail` | RefMod icon. Proxied from the render host when its inventory report is active; otherwise served from local `models/refmods/`. |
+| `GET /api/render/info` | On the rendering computer, port 8190: launch options and inventory (`version` 2: `low_vram`, `h3_unets`, `vaes`, `moss_unets`, `motion_lora`, `refmods`). Bearer token when `IMAGINE_RENDER_TOKEN` is set. `GET /health` on that port stays open for the launcher. |
+| `GET /api/render/refmods/{name}/thumbnail` | On port 8190: RefMod PNG from the rendering computer's `models/refmods/`. |
 | `GET /api/gallery` | Stacked gallery |
 | `GET /api/assets/{id}` | Asset metadata |
 | `GET /api/assets/{id}/file` | Download media |

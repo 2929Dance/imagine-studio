@@ -312,6 +312,50 @@ def test_refmods_are_discovered_recursively_and_remotely(ctx):
     assert [entry["mod"] for entry in stack if entry["on"]] == ["remote_refMod"]
 
 
+def test_capabilities_follow_render_inventory_without_local_union(ctx, monkeypatch):
+    from app.render_info import RenderInfo
+    from app.schemas import RefmodInfo
+
+    c, _, comfy = ctx
+    settings = c.app.state.deps.settings
+    # Local files that must be ignored while a render report is active.
+    (settings.refmod_dir).mkdir(parents=True, exist_ok=True)
+    (settings.refmod_dir / "local_only.safetensors").touch()
+    (settings.refmod_dir / "local_only.png").touch()
+    (settings.models_dir / "diffusion_models").mkdir(parents=True, exist_ok=True)
+    (settings.models_dir / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]).touch()
+
+    report = RenderInfo(
+        low_vram=True,
+        h3_unets=[w.H3_MODELS["handtie"]["unet"]],
+        vaes=[w.H3_VAES["video"], w.H3_VAES["audio"], w.H3_STILL_VAES["video"]],
+        moss_unets=[w.MOSS_MODELS[1]],
+        motion_lora=True,
+        refmods=[RefmodInfo(name="remote_hero", has_thumbnail=True)],
+    )
+    c.app.state.deps.render_info.info = report
+
+    async def fetch(name):
+        return b"render-thumb" if name == "remote_hero" else None
+
+    monkeypatch.setattr(c.app.state.deps.render_info, "fetch_refmod_thumbnail", fetch)
+
+    caps = c.get("/api/capabilities").json()
+    assert caps["low_vram"] is True
+    assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False, "handtie": True}
+    assert caps["refmods"] == [{"name": "remote_hero", "has_thumbnail": True}]
+    assert "local_only" not in [r["name"] for r in caps["refmods"]]
+    assert c.get("/api/refmods/remote_hero/thumbnail").content == b"render-thumb"
+    assert c.get("/api/refmods/local_only/thumbnail").status_code == 404
+
+    install_vaes(settings.models_dir)  # still needed only when inventory is absent; report already has VAEs
+    r = c.post("/api/jobs", json={"kind": "video", "prompt": "x", "h3": {"model": "handtie"}})
+    assert r.status_code == 202
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == w.H3_MODELS["handtie"]["unet"]
+    assert c.post("/api/jobs", json={"kind": "video", "prompt": "x", "h3": {"model": "motiontie"}}).status_code == 422
+
+
 @pytest.mark.parametrize("spec", [
     [["alpha", "nested/beta"], {}],
     ["LIST", {"options": ["alpha", "nested/beta"]}],
@@ -1343,17 +1387,25 @@ class ReportedInfo:
     """Stand-in for the rendering computer's capability service."""
 
     def __init__(self, low_vram: bool):
-        self.reported = low_vram
+        from app.render_info import RenderInfo
+        self.info = RenderInfo(low_vram=low_vram)
         self.configured: tuple[str, str] | None = None
+
+    @property
+    def reported(self):
+        return self.info
 
     def configure(self, comfy_url: str, render_token: str = "") -> None:
         self.configured = (comfy_url, render_token)
 
     def low_vram(self, fallback: bool) -> bool:
-        return fallback if self.reported is None else self.reported
+        return fallback if self.info is None else self.info.low_vram
 
     async def refresh(self):
-        return self.reported
+        return self.info
+
+    async def fetch_refmod_thumbnail(self, name: str):
+        return None
 
     async def aclose(self):
         pass
