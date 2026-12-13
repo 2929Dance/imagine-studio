@@ -12,7 +12,7 @@ let servicesKey = ''
 const stateLabels = { stopped: 'Stopped', starting: 'Starting', loading: 'Loading', ready: 'Ready', external: 'Started elsewhere', exited: 'Exited' }
 const modeHelp = {
   all: 'This computer runs the image/video engines and the Studio website.',
-  render: 'This computer provides generation for a Studio website running here or on another computer.',
+  render: 'This computer provides generation for a Studio website running here or on another computer. Render info tells that website which launch options are on.',
   web: 'This computer runs the Studio website and stores your gallery. Set the rendering server URLs in Studio Settings.',
 }
 
@@ -53,7 +53,7 @@ function networkHints() {
   $('model').disabled = $('mode').value === 'web'
   $('llm-gpu-layers').disabled = $('mode').value === 'web'
   $('llm-kv-offload').disabled = $('mode').value === 'web'
-  // Low VRAM also tells the Studio API to skip enhance∥render overlap; keep it editable in Web only.
+  // Web only keeps Low VRAM as the fallback used when Render info cannot be reached.
   $('ui-access').disabled = $('mode').value === 'render'
   $('ui-custom').disabled = $('mode').value === 'render'
 }
@@ -121,7 +121,12 @@ function renderAddresses(data) {
   const fragment = document.createDocumentFragment()
   for (const ip of addresses) {
     const row = element('div', undefined, 'address')
-    row.append(element('p', `ComfyUI: http://${ip}:${comfy.port}`, 'url'), element('p', `llama.cpp: http://${ip}:${llama.port}`, 'url'))
+    const info = data.services.find((service) => service.id === 'info')
+    row.append(
+      element('p', `ComfyUI: http://${ip}:${comfy.port}`, 'url'),
+      element('p', `llama.cpp: http://${ip}:${llama.port}`, 'url'),
+      element('p', `Render info: http://${ip}:${info.port}`, 'url'),
+    )
     fragment.append(row)
   }
   const uiHost = data.config.ui_host

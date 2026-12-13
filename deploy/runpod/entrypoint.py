@@ -16,6 +16,8 @@ ENGINE_LOG_FILES = {
     "llama-err": ROOT / "engines/logs/llama.err.log",
     "comfy-out": ROOT / "engines/logs/comfy.out.log",
     "comfy-err": ROOT / "engines/logs/comfy.err.log",
+    "info-out": ROOT / "engines/logs/info.out.log",
+    "info-err": ROOT / "engines/logs/info.err.log",
 }
 
 
@@ -172,10 +174,12 @@ def main() -> int:
             return 2
         tls_listen8080 = "8080 ssl"
         tls_listen8188 = "8188 ssl"
+        tls_listen8190 = "8190 ssl"
         tls_cert_lines = f"ssl_certificate {tls_cert};\n        ssl_certificate_key {tls_key};"
     else:
         tls_listen8080 = "8080"
         tls_listen8188 = "8188"
+        tls_listen8190 = "8190"
         tls_cert_lines = ""
 
     template = ROOT / "deploy/runpod/nginx.conf"
@@ -185,12 +189,14 @@ def main() -> int:
         .replace("__RENDER_TOKEN__", token)
         .replace("__TLS_LISTEN_8080__", tls_listen8080)
         .replace("__TLS_LISTEN_8188__", tls_listen8188)
+        .replace("__TLS_LISTEN_8190__", tls_listen8190)
         .replace("__TLS_CERT_LINES__", tls_cert_lines),
         encoding="utf8",
     )
 
     os.environ["IMAGINE_LLAMA_PORT"] = "18080"
     os.environ["IMAGINE_COMFY_PORT"] = "18188"
+    os.environ["IMAGINE_RENDER_INFO_PORT"] = "18190"
     setup = [
         sys.executable, str(ROOT / "scripts/setup_backends.py"),
         "--skip-app", "--llama-tag", os.environ.get("LLAMA_TAG", "b12359"),

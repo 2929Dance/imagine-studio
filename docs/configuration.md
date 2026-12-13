@@ -59,7 +59,7 @@ These are launcher/environment settings; the web backend does not launch llama.c
 | `IMAGINE_LLAMA_PORT` | `8080` | llama.cpp listen/API port. |
 | `IMAGINE_LLM_GPU_LAYERS` | `999` | Model layers offloaded to GPU. `0` CPU-only, `999` full. |
 | `IMAGINE_LLM_KV_OFFLOAD` | `true` | Keep KV cache on GPU. Set `false`/`0`/`no` to use `--no-kv-offload` and save VRAM. |
-| `IMAGINE_LOW_VRAM` | `false` | Launch option (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds`, skip enhance∥render overlap, wait for LLM unload before ComfyUI, and free ComfyUI models after each job (POST `/free`, wait until VRAM rises or settles). Auto-tag runs after enhance, before ComfyUI — never after render. |
+| `IMAGINE_LOW_VRAM` | `false` | Launch option on the rendering computer (launcher Low VRAM / `--low-vram`): start llama.cpp with `--sleep-idle-seconds` and report `low_vram` from Render info. The Studio API follows that report: skip enhance∥render overlap, wait for LLM unload before ComfyUI, and free ComfyUI models after each job (POST `/free`, wait until VRAM rises or settles). The same variable on the website computer is only the fallback when Render info cannot be reached. Auto-tag runs after enhance, before ComfyUI — never after render. |
 | `IMAGINE_LLM_CONTEXT_SIZE` | `3072` | llama.cpp context size (`-c`). |
 | `IMAGINE_LLM_THREADS` | `8` | llama.cpp generation and batch CPU threads (`-t`/`-tb`). |
 | `IMAGINE_LLM_BATCH_SIZE` | `2048` | Logical prompt batch size (`-b`). |
@@ -85,7 +85,8 @@ The model itself is selected from `models/*.gguf` in the launcher, or with `--mo
 | Variable | Default | Description |
 | --- | --- | --- |
 | `IMAGINE_COMFY_PORT` | `8188` | ComfyUI listen/API port. |
-| `IMAGINE_RENDER_HOST` | `127.0.0.1` | Launcher listen address for llama.cpp and ComfyUI. Use `0.0.0.0` for trusted-LAN access. |
+| `IMAGINE_RENDER_INFO_PORT` | `8190` | Render info listen port on the rendering computer. The Studio API always calls public port 8190 on the ComfyUI host (Runpod: the `-8190` proxy host). The cloud image binds 18190 behind nginx and publishes 8190. |
+| `IMAGINE_RENDER_HOST` | `127.0.0.1` | Launcher listen address for llama.cpp, ComfyUI and Render info. Use `0.0.0.0` for trusted-LAN access. |
 
 ## Website/runtime
 
@@ -115,6 +116,7 @@ See [Runpod rendering host](runpod.md). Render-container variables include:
 - `IMAGINE_RENDER_HOST`
 - `IMAGINE_LLAMA_PORT`
 - `IMAGINE_COMFY_PORT`
+- `IMAGINE_RENDER_INFO_PORT`
 - `IMAGINE_RENDER_TOKEN`
 - `IMAGINE_RENDER_TLS_CERT`
 - `IMAGINE_RENDER_TLS_KEY`

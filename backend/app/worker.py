@@ -21,6 +21,7 @@ from .db import Database
 from .events import EventBus
 from .installer import saved_profile
 from .llm import LlmClient
+from .render_info import RenderInfoClient
 from .tagging import auto_tag
 from .schemas import REQUEST_VERSION, clean_tags, AssetMeta, H3Mode, Job, JobKind, JobStatus, Render, Stage
 
@@ -45,6 +46,7 @@ class Deps:
     bus: EventBus
     comfy: ComfyClient
     llm: LlmClient
+    render_info: RenderInfoClient
 
 
 async def source_image_resources(db, anchor_id: str | None, settings: Settings) -> list:
@@ -202,7 +204,11 @@ class Worker:
         self._emit(job, "error", {"message": message})
         await self._finish(job, JobStatus.failed, message)
 
+    def _low_vram(self) -> bool:
+        return self.d.render_info.low_vram(self.d.settings.low_vram)
+
     async def _process(self, job: Job, prep: asyncio.Task | None = None) -> None:
+        await self.d.render_info.refresh()
         req = job.request
         if job.request_version != REQUEST_VERSION:
             if prep:
@@ -244,20 +250,20 @@ class Worker:
 
     def _maybe_prefetch(self) -> None:
         """While a job renders on ComfyUI, enhance the next queued job's prompts on the LLM."""
-        if self.d.settings.low_vram:
+        if self._low_vram():
             return  # Low VRAM mode keeps the LLM unloaded during ComfyUI; no enhance∥render overlap.
         if self._rendering and self._prep is None and self._probe is None:
             self._probe = asyncio.create_task(self._start_prefetch())
 
     async def _release_llm_for_render(self) -> None:
         """In Low VRAM mode, wait until llama-server has slept (unloaded) before ComfyUI work."""
-        if not self.d.settings.low_vram:
+        if not self._low_vram():
             return
         await self.d.llm.wait_until_sleeping()
 
     async def _release_comfy_for_llm(self) -> None:
         """In Low VRAM mode, unload ComfyUI models and wait until VRAM actually frees."""
-        if not self.d.settings.low_vram:
+        if not self._low_vram():
             return
         try:
             ok = await self.d.comfy.free_memory(wait=True)

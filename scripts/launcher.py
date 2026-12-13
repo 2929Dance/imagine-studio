@@ -25,15 +25,38 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = "gemma-4-31B-it-UD-IQ2_M.gguf"
-NAMES = ("llama", "comfy", "backend", "frontend")
+# info is the capability subset of the Studio API that runs on the rendering computer.
+RENDER_NAMES = ("llama", "comfy", "info")
+WEB_NAMES = ("backend", "frontend")
+NAMES = RENDER_NAMES + WEB_NAMES
 PORTS = dict(zip(NAMES, (
     int(os.environ.get("IMAGINE_LLAMA_PORT", "8080")),
     int(os.environ.get("IMAGINE_COMFY_PORT", "8188")),
+    int(os.environ.get("IMAGINE_RENDER_INFO_PORT", "8190")),
     int(os.environ.get("IMAGINE_BACKEND_PORT", "8000")),
     int(os.environ.get("IMAGINE_FRONTEND_PORT", "5173")),
 )))
-LABELS = dict(zip(NAMES, ("llama.cpp", "ComfyUI", "Studio API", "Studio website")))
-HEALTH = dict(zip(NAMES, ("/health", "/system_stats", "/api/jobs?limit=1", "/")))
+LABELS = dict(zip(NAMES, ("llama.cpp", "ComfyUI", "Render info", "Studio API", "Studio website")))
+HEALTH = dict(zip(NAMES, ("/health", "/system_stats", "/health", "/api/jobs?limit=1", "/")))
+RESTART_KEYS = {
+    "llama": ("render_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode"),
+    "comfy": ("render_host",),
+    "info": ("render_host", "low_vram_mode"),
+    "backend": ("mode", "low_vram_mode"),
+    "frontend": ("ui_host",),
+}
+
+
+def group_names(mode: str) -> tuple[str, ...]:
+    if mode == "all":
+        return NAMES
+    if mode == "render":
+        return RENDER_NAMES
+    if mode == "web":
+        return WEB_NAMES
+    raise UserError("Choose Everything, Rendering only or Web only.")
+
+
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id").read_text().strip() if sys.platform == "linux" else None
 log = logging.getLogger("launcher")
 
@@ -331,11 +354,11 @@ class Manager:
         return config
 
     def names(self):
-        return NAMES if self.config["mode"] == "all" else NAMES[:2] if self.config["mode"] == "render" else NAMES[2:]
+        return group_names(self.config["mode"])
 
     def host(self, name, *, running=True):
         config = self.records.get(name, {}).get("config", self.config) if running else self.config
-        host = config["render_host"] if name in NAMES[:2] else config["ui_host"] if name == "frontend" else "127.0.0.1"
+        host = config["render_host"] if name in RENDER_NAMES else config["ui_host"] if name == "frontend" else "127.0.0.1"
         return "127.0.0.1" if host == "0.0.0.0" else host
 
     def _owned(self, name):
@@ -378,9 +401,15 @@ class Manager:
             python = directory / ".venv" / ("Scripts/python.exe" if windows else "bin/python")
             command = [str(python), "-X", "utf8", "main.py", "--port", str(PORTS[name]),
                        "--listen", config["render_host"], "--disable-auto-launch", "--preview-method", "auto"]
+        elif name == "info":
+            directory = root / "backend"
+            env["IMAGINE_LOW_VRAM"] = "true" if config["low_vram_mode"] else "false"
+            command = ["uv", "run", "--link-mode=copy", "uvicorn", "app.render_info:app",
+                       "--host", config["render_host"], "--port", str(PORTS[name])]
         elif name == "backend":
             directory = root / "backend"
             env["IMAGINE_WEB_ONLY"] = "true" if config["mode"] == "web" else "false"
+            # Fallback only. While Render info answers, the Studio API follows that report.
             env["IMAGINE_LOW_VRAM"] = "true" if config["low_vram_mode"] else "false"
             command = ["uv", "run", "--link-mode=copy", "uvicorn", "app.main:app", "--port", str(PORTS[name])]
         else:
@@ -474,7 +503,7 @@ class Manager:
         with self.lock:
             if self.operation["active"]:
                 raise UserError("Another action is in progress. Wait or cancel it first.")
-            selected = NAMES if mode == "all" else NAMES[:2] if mode == "render" else NAMES[2:] if mode == "web" else self.names()
+            selected = group_names(mode) if mode else self.names()
             names = tuple(selected) if target == "selected" else (target,)
             self.cancel.clear()
             self.operation = {"active": True, "message": "Preparing to " + action + "...", "error": None}
@@ -542,17 +571,14 @@ class Manager:
             for name in NAMES:
                 managed = self._owned(name)
                 host = self.host(name) if managed else self.host(name, running=False)
+                record_config = self.records[name]["config"] if managed else self.config
                 services.append({"id": name, "label": LABELS[name], "port": PORTS[name], "host": host,
-                                 "listen_host": (self.records[name]["config"] if managed else self.config).get(
-                                     "render_host" if name in NAMES[:2] else "ui_host", "127.0.0.1")
-                                     if name != "backend" else "127.0.0.1",
+                                 "listen_host": "127.0.0.1" if name == "backend" else record_config.get(
+                                     "render_host" if name in RENDER_NAMES else "ui_host", "127.0.0.1"),
                                  "managed": managed, "state": "starting" if managed else "stopped",
                                  "changed": managed and any(
                                      self.records[name]["config"].get(key) != self.config[key]
-                                     for key in (("render_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode")
-                                                 if name == "llama" else
-                                                 ("render_host",) if name == "comfy" else
-                                                 ("mode", "low_vram_mode") if name == "backend" else ("ui_host",))),
+                                     for key in RESTART_KEYS[name]),
                                  "exit_code": self.processes[name].returncode if name in self.processes else None,
                                  "previous": name in self.records})
         # Do not hold the lifecycle lock during slow HTTP probes.

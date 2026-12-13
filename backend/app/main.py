@@ -31,6 +31,7 @@ from .lineage import DeletePlan, plan_delete
 from . import choices
 from .installer import Installer, Profile, SetupStatus
 from .llm import LlmClient
+from .render_info import RenderInfoClient
 from .tagging import auto_tag
 from .thumbnails import gallery_thumbnail
 from .schemas import (
@@ -50,7 +51,8 @@ class SetupProfileSelect(BaseModel):
     profile: Profile
 
 
-def create_app(settings: Settings | None = None, comfy=None, llm=None, installer: Installer | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, comfy=None, llm=None, installer: Installer | None = None,
+               render_info: RenderInfoClient | None = None) -> FastAPI:
     settings = settings or Settings()
     thumbnail_slots = asyncio.Semaphore(3)
     thumbnail_dir = settings.data_dir / "gallery_thumbnails"
@@ -62,13 +64,16 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             saved = RenderServers.model_validate_json(servers_path.read_text(encoding="utf8"))
             settings.comfy_url, settings.llm_url = saved.comfy_url, saved.llm_url
             settings.render_token = saved.render_token
+        info = render_info or RenderInfoClient(settings.comfy_url, settings.render_token)
+        info.configure(settings.comfy_url, settings.render_token)
         db = Database(settings.db_path)
         await db.init()
         await db.fail_running("interrupted by server restart")
         settings.media_dir.mkdir(parents=True, exist_ok=True)
         deps = Deps(settings, db, EventBus(),
                     comfy or ComfyClient(settings.comfy_url, settings.render_token),
-                    llm or LlmClient(settings.llm_url, settings.render_token))
+                    llm or LlmClient(settings.llm_url, settings.render_token),
+                    info)
         worker = Worker(deps)
         app.state.deps, app.state.worker = deps, worker
         worker.start()
@@ -77,6 +82,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         await worker.stop()
         await deps.comfy.aclose()
         await deps.llm.aclose()
+        await deps.render_info.aclose()
         await db.close()
 
     app = FastAPI(title="Imagine Studio", version="0.1.0", lifespan=lifespan)
@@ -118,8 +124,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     @app.get("/api/settings/servers/health")
     async def render_servers_health(request: Request):
         d = deps(request)
-        comfy_ok, llm_ok = await asyncio.gather(d.comfy.ok(), d.llm.ok())
-        return {"comfy_ok": comfy_ok, "llm_ok": llm_ok}
+        comfy_ok, llm_ok, _reported = await asyncio.gather(d.comfy.ok(), d.llm.ok(), d.render_info.refresh())
+        return {"comfy_ok": comfy_ok, "llm_ok": llm_ok, "info_ok": d.render_info.reported is not None}
 
     @app.put("/api/settings/servers", response_model=RenderServers)
     async def save_render_servers(body: RenderServers, request: Request):
@@ -137,6 +143,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         d = deps(request)
         d.comfy.configure(body.comfy_url, token)
         d.llm.configure(body.llm_url, token)
+        d.render_info.configure(body.comfy_url, token)
         settings.comfy_url, settings.llm_url, settings.render_token = body.comfy_url, body.llm_url, token
         return saved
 
@@ -146,6 +153,7 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         d = deps(request)
         available_refmods = await refmod_names(d.comfy)
         motion_lora = await motion_lora_option(d.comfy)
+        await d.render_info.refresh()
         return Capabilities(
             llm_ok=await d.llm.ok(),
             comfy_ok=await d.comfy.ok(),
@@ -158,7 +166,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
             image_models=await choices.options(settings, d.comfy, "image_model"),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
-            setup_profile=inst.profile(), motion_loras=[motion_lora], low_vram=settings.low_vram,
+            setup_profile=inst.profile(), motion_loras=[motion_lora],
+            low_vram=d.render_info.low_vram(settings.low_vram),
         )
 
     # ------------------------------------------------------------ model setup

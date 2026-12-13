@@ -25,16 +25,17 @@ This is the recommended path. Leave `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDE
 
 1. Deploy the [Imagine Studio template](https://console.runpod.io/hub/template/gixgley2qd?ref=ufa2782o), or create a Pod from [`template.json`](https://github.com/2929Dance/imagine-studio/blob/main/deploy/runpod/template.json).
 2. Use an RTX Pro 5000, RTX 5090, or RTX Pro 6000 with an **80 GB** container disk and a **70 GB** network volume mounted at `/workspace`.
-3. Expose HTTP ports `8080` and `8188`.
+3. Expose HTTP ports `8080`, `8188`, and `8190`. Port 8190 is Render info. Studio derives its URL from the ComfyUI host; you do not paste it into Settings.
 4. Generate a token in **Studio Settings → Rendering servers**, then set `IMAGINE_RENDER_TOKEN` to that exact value in Runpod.
 5. The default profile is `nsfw`. Set `CIVITAI_TOKEN` in Runpod. Set `IMAGINE_MODEL_PROFILE=sfw` to use the stock profile instead. Set `HF_TOKEN` for gated Hugging Face repositories. See [Installation and setup](setup.md#download-tokens).
 6. In Studio Settings, use the Runpod HTTPS proxy URLs, for example:
    - llama.cpp: `https://<pod-id>-8080.proxy.runpod.net`
    - ComfyUI: `https://<pod-id>-8188.proxy.runpod.net`
+   - Render info: `https://<pod-id>-8190.proxy.runpod.net` (Studio calls this itself)
 
 Runpod terminates HTTPS and sends plain HTTP inside the Pod. The container's reverse proxy then requires `Authorization: Bearer <token>`. Do not expose raw ports publicly outside Runpod's proxy. Proxy requests have Runpod's idle-timeout and body-size limits.
 
-For direct TCP exposure (advanced, non-default): mount a persistent `/workspace` volume, expose ports `8080` and `8188`, set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`, and use `https://` URLs locally. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
+For direct TCP exposure (advanced, non-default): mount a persistent `/workspace` volume, expose ports `8080`, `8188`, and `8190`, set both `IMAGINE_RENDER_TLS_CERT` and `IMAGINE_RENDER_TLS_KEY`, and use `https://` URLs locally. Direct TCP avoids the HTTP proxy idle-timeout trade-off.
 
 ## Storage
 

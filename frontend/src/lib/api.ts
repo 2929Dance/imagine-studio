@@ -78,7 +78,7 @@ export interface Capabilities {
   h3_sampler: string
   image_model: 'moss' | 'h3still'
   setup_profile: SetupProfile
-  /** True when the Studio API was launched with Low VRAM (IMAGINE_LOW_VRAM). */
+  /** True when the rendering computer reported Low VRAM, or the local fallback when it could not be asked. */
   low_vram?: boolean
   motion_loras: ModelOption[]
 }
@@ -100,7 +100,7 @@ export interface DeleteResult { count: number; liked_ids: string[] }
 export interface TagCount { tag: string; count: number }
 export interface TagChange { old: string | null; next: string | null }
 export interface RenderServers { comfy_url: string; llm_url: string; render_token: string }
-export interface RenderServerHealth { comfy_ok: boolean; llm_ok: boolean }
+export interface RenderServerHealth { comfy_ok: boolean; llm_ok: boolean; info_ok: boolean }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${path}`, init)
