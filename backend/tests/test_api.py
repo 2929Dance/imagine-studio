@@ -80,6 +80,38 @@ def test_finalize_h3_repeats_music_in_soundscape():
     assert "overall_soundscape: Background music stays" in finalize_h3(only_music, H3Mode.T2VA)
 
 
+def test_finalize_h3_keeps_typoed_output():
+    # IQ2 often misspells field names; accept the text instead of failing the job.
+    text = "integrated_multimodal_descripton: [Shot 1] a cat\n\noverall_soundscape: Rain.\n\nnon_diegetic_music: N/A"
+    assert finalize_h3(text, H3Mode.T2VA) == text
+    assert finalize_h3(text, H3Mode.I2VA).startswith(I2VA_LINE)
+    assert "descripton" in finalize_h3(text, H3Mode.I2VA)
+
+
+def test_enhance_retry_appends_prompt_suffix():
+    from app.enhance import enhance, finalize_image
+
+    class FlakyLlm:
+        def __init__(self):
+            self.calls = []
+
+        async def stream(self, system, user, seed, temperature):
+            self.calls.append((user, seed))
+            yield "no" if len(self.calls) == 1 else "a long enough image prompt"
+
+    llm = FlakyLlm()
+
+    async def run():
+        return await enhance(
+            llm, kind="image", user_message="a fox", seed=7, temperature=1.0, finalize=finalize_image,
+        )
+
+    result = asyncio.run(run())
+    assert result.attempts == 2 and result.seed == 8
+    assert llm.calls == [("a fox", 7), ("a fox prompt: ", 8)]
+    assert result.prompt == "a long enough image prompt"
+
+
 class FakeLlm:
     def __init__(self):
         self.calls = []

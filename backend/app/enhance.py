@@ -1,4 +1,4 @@
-"""Prompt enhancement: build LLM input, validate output, add the deterministic H3 parts."""
+"""Prompt enhancement: build LLM input, clean output, add the deterministic H3 parts."""
 
 from __future__ import annotations
 
@@ -55,24 +55,27 @@ def _mention_music(body: str, starts: list[int]) -> str:
 
 
 def finalize_h3(text: str, mode: H3Mode) -> str:
-    """Keep the three required fields, drop anything the LLM put before them, add the alignment line."""
+    """Best-effort cleanup: strip preamble and mention music when keys match. Never reject for format —
+    IQ2 models often typo field names, and a near-miss prompt still renders better than a failed job."""
     text = _clean(text)
     start = text.find(H3_KEYS[0])
-    if start < 0:
-        raise EnhanceError(f"missing {H3_KEYS[0]}")
-    body = text[start:]
-    pos = -1
-    starts = []
-    for key in H3_KEYS:
-        found = body.find(key, pos + 1)
-        if found < 0:
-            raise EnhanceError(f"missing or misordered {key}")
-        starts.append(found)
-        pos = found
-    if "[Shot 1]" not in body:
-        raise EnhanceError("missing [Shot 1]")
-    body = _mention_music(body, starts)
-    return f"{I2VA_LINE}\n\n{body}" if mode is H3Mode.I2VA else body
+    if start >= 0:
+        body = text[start:]
+        pos = -1
+        starts: list[int] = []
+        for key in H3_KEYS:
+            found = body.find(key, pos + 1)
+            if found < 0:
+                starts = []
+                break
+            starts.append(found)
+            pos = found
+        if starts and "[Shot 1]" in body:
+            body = _mention_music(body, starts)
+        text = body
+    if mode is H3Mode.I2VA and not text.startswith(I2VA_LINE):
+        return f"{I2VA_LINE}\n\n{text}"
+    return text
 
 
 def h3_direct(text: str, mode: H3Mode) -> str:
@@ -191,8 +194,10 @@ async def enhance(
     last_error = "no attempts"
     for attempt in range(max_attempts):
         attempt_seed = seed + attempt
+        # Same seed+offset alone often repeats a bad refusal; nudge the user text on retry.
+        message = user_message if attempt == 0 else f"{user_message} prompt: "
         chunks: list[str] = []
-        async for chunk in llm.stream(system, user_message, attempt_seed, temperature):
+        async for chunk in llm.stream(system, message, attempt_seed, temperature):
             chunks.append(chunk)
             if on_delta:
                 on_delta(attempt, chunk)
