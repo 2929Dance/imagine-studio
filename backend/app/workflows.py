@@ -109,8 +109,14 @@ def with_motion_lora_resources(resources: list, strength: float) -> list:
     return [*resources, (MOTION_LORA_AIR, strength)] if strength else list(resources)
 
 
-def moss_model(models_dir: Path, profile: str | None = None, remote: bool = False) -> str | None:
+def moss_model(models_dir: Path, profile: str | None = None, remote: bool = False,
+               present: list[str] | None = None) -> str | None:
     names = [MOSS_MODELS[0] if profile == "nsfw" else MOSS_MODELS[1]] if profile else MOSS_MODELS
+    if present is not None:
+        for name in names:
+            if name in present:
+                return name
+        return None
     if remote and profile:
         return names[0]
     for name in names:

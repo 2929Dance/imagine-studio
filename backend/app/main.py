@@ -97,20 +97,30 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             return []
         return sorted(p.relative_to(root).with_suffix("").as_posix() for p in root.rglob("*.safetensors"))
 
-    async def refmod_names(comfy) -> list[str]:
-        return sorted(set(local_refmod_names()) | set(await comfy.refmod_names()))
+    async def refmod_infos(comfy, inventory) -> list[RefmodInfo]:
+        """RefMods from the render report when present; otherwise local disk union Comfy discovery."""
+        if inventory is not None:
+            return list(inventory.refmods)
+        names = sorted(set(local_refmod_names()) | set(await comfy.refmod_names()))
+        return [RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").is_file()) for n in names]
 
-    async def motion_lora_option(comfy) -> ModelOption:
+    async def motion_lora_option(comfy, inventory=None) -> ModelOption:
         profile = inst.profile()
-        available = profile == "nsfw" and (
-            (settings.loras_dir / wf.MOTION_LORA_FILE).is_file()
-            or wf.MOTION_LORA_FILE in await comfy.lora_names()
-        )
         reason = None
         if profile != "nsfw":
+            available = False
             reason = "Switch the model profile to NSFW to use the motion slider."
-        elif not available:
-            reason = f"{wf.MOTION_LORA_FILE} is missing from the rendering computer"
+        elif inventory is not None:
+            available = inventory.motion_lora
+            if not available:
+                reason = f"{wf.MOTION_LORA_FILE} is missing from the rendering computer"
+        else:
+            available = (
+                (settings.loras_dir / wf.MOTION_LORA_FILE).is_file()
+                or wf.MOTION_LORA_FILE in await comfy.lora_names()
+            )
+            if not available:
+                reason = f"{wf.MOTION_LORA_FILE} is missing from the rendering computer"
         return ModelOption(
             id="pornmaster-fast-motion", label="PornMaster fast motion",
             note="Negative values slow motion; positive values make it faster.",
@@ -151,20 +161,19 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
     @app.get("/api/capabilities", response_model=Capabilities)
     async def capabilities(request: Request):
         d = deps(request)
-        available_refmods = await refmod_names(d.comfy)
-        motion_lora = await motion_lora_option(d.comfy)
-        await d.render_info.refresh()
+        inventory = await d.render_info.refresh()
+        refmods = await refmod_infos(d.comfy, inventory)
+        motion_lora = await motion_lora_option(d.comfy, inventory)
         return Capabilities(
             llm_ok=await d.llm.ok(),
             comfy_ok=await d.comfy.ok(),
             video_max_megapixels=settings.video_max_megapixels,
             video_max_duration=settings.video_max_duration,
             aspect_ratios=settings.aspect_ratios,
-            refmods=[RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").is_file())
-                     for n in available_refmods],
-            h3_models=await choices.options(settings, d.comfy, "h3_model"),
-            h3_samplers=await choices.options(settings, d.comfy, "h3_sampler"),
-            image_models=await choices.options(settings, d.comfy, "image_model"),
+            refmods=refmods,
+            h3_models=await choices.options(settings, d.comfy, "h3_model", inventory=inventory),
+            h3_samplers=await choices.options(settings, d.comfy, "h3_sampler", inventory=inventory),
+            image_models=await choices.options(settings, d.comfy, "image_model", inventory=inventory),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
             setup_profile=inst.profile(), motion_loras=[motion_lora],
             low_vram=d.render_info.low_vram(settings.low_vram),
@@ -198,7 +207,17 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         return inst.status()
 
     @app.get("/api/refmods/{name:path}/thumbnail")
-    async def refmod_thumbnail(name: str):
+    async def refmod_thumbnail(name: str, request: Request):
+        d = deps(request)
+        inventory = d.render_info.reported
+        if inventory is None:
+            await d.render_info.refresh()
+            inventory = d.render_info.reported
+        if inventory is not None:
+            data = await d.render_info.fetch_refmod_thumbnail(name)
+            if data is None:
+                raise HTTPException(404, "no such refmod thumbnail")
+            return Response(content=data, media_type="image/png")
         thumbnail = (settings.refmod_dir / f"{name}.png").resolve()
         root = settings.refmod_dir.resolve()
         if not thumbnail.is_relative_to(root) or not thumbnail.is_file():
@@ -214,12 +233,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             v = req.video
             if v.megapixels > settings.video_max_megapixels + 1e-6:
                 raise HTTPException(422, f"video megapixels exceed the limit of {settings.video_max_megapixels}")
+        inventory = await d.render_info.refresh()
         if not req.post_of:
             if req.h3.motion_lora:
-                option = await motion_lora_option(d.comfy)
+                option = await motion_lora_option(d.comfy, inventory)
                 if not option.available:
                     raise HTTPException(422, option.reason)
-            available_refmods = set(await refmod_names(d.comfy))
+            available_refmods = {r.name for r in await refmod_infos(d.comfy, inventory)}
             unknown = [r.name for r in req.h3.refmods if r.name not in available_refmods]
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
@@ -230,7 +250,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if req.kind is not JobKind.image or req.h3.refmods or (req.image.model or settings.image_model) == "h3still":
                 wanted += [("h3_model", req.h3.model), ("h3_sampler", req.h3.sampler)]
         for field, given in wanted:
-            if (why := await choices.refuse(settings, d.comfy, field, given, still=req.kind is not JobKind.video)) is not None:
+            if (why := await choices.refuse(settings, d.comfy, field, given, still=req.kind is not JobKind.video,
+                                           inventory=inventory)) is not None:
                 raise HTTPException(422, why)
         if req.post_of:
             target = await d.db.get_asset(req.post_of)
