@@ -194,7 +194,6 @@ async def enhance(
     last_error = "no attempts"
     for attempt in range(max_attempts):
         attempt_seed = seed + attempt
-        # Same seed+offset alone often repeats a bad refusal; nudge the user text on retry.
         message = user_message if attempt == 0 else f"{user_message} prompt: "
         chunks: list[str] = []
         async for chunk in llm.stream(system, message, attempt_seed, temperature):

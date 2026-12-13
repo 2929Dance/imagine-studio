@@ -131,6 +131,23 @@ def test_motion_lora_patch_and_weights(strength):
     assert h3(sampler="lcm_beta57", model="motiontie", steps=10)["5501"]["inputs"]["steps"] == 10  # independent of model and steps
 
 
+def test_h3_spark_replaces_native_sparse_attention():
+    g = h3(spark="MiniMaxH3SparkAttentionSM120", steps=8)
+    w.assert_valid(g)
+    assert w.H_SPARSE not in g
+    assert g[w.H_ATTN_BACKEND]["inputs"]["model"] == [w.H_PREVIEW, 0]
+    assert g[w.H_CHUNK_FF]["class_type"] == "MiniMaxChunkFeedForward"
+    assert g[w.H_CHUNK_FF]["inputs"]["model"] == [w.H_LOWVRAM, 0]
+    assert g[w.H_SPARK]["class_type"] == "MiniMaxH3SparkAttentionSM120"
+    assert g[w.H_SPARK]["inputs"]["model"] == [w.H_CHUNK_FF, 0]
+    assert g[w.H_SPARK]["inputs"]["warmup_mode"] == "warmup_steps"
+    assert g[w.H_SPARK]["inputs"]["warmup_steps"] == 1
+    assert g[w.H_SPARK]["inputs"]["steps"] == 8
+    assert g[w.H_SIGMA]["inputs"]["model"] == [w.H_SPARK, 0]
+    assert w.H_SPARSE in h3()
+    assert h3(spark="MiniMaxH3SparkAttentionSM89", steps=20)[w.H_SPARK]["inputs"]["warmup_steps"] == 3
+
+
 def test_h3_still_graph():
     g = w.build_h3_still(H3, prompt="p", refmods=[RefmodRef(name="mio_refMod")], include_refmod_hint=True, **COMMON)
     w.assert_valid(g)

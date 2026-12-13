@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 from pathlib import Path
 
@@ -27,6 +28,15 @@ H_UNET = "5509"
 H_VAE_VIDEO, H_VAE_AUDIO = "5489", "5490"
 H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
 H_SAMPLER_ADVANCED = "5504"  # SamplerCustomAdvanced
+# Model chain after the preview override: Sparse -> AttentionBackend -> LowVRAM -> (optional ChunkFF + Spark) -> SigmaShift
+H_SPARSE, H_ATTN_BACKEND, H_LOWVRAM, H_SIGMA = "5597", "5605", "5601", "5495"
+H_CHUNK_FF, H_SPARK = "chunk_ff", "spark_attn"
+# Only the matching SM package is installed; probe ComfyUI for whichever class is present.
+SPARK_CLASSES = (
+    "MiniMaxH3SparkAttentionSM120",
+    "MiniMaxH3SparkAttentionSM89",
+    "MiniMaxH3SparkAttentionSM86",
+)
 # H3 sampler/scheduler pairs selectable with Settings.h3_sampler. beta57 is added to ComfyUI by comfy_nodes/imagine_studio.
 H3_SAMPLERS = {
     "default": dict(sampler="euler", scheduler="simple", label="Euler / simple", note="The workflow's own settings."),
@@ -144,6 +154,53 @@ def build_h3_edit(wf: dict, *, instruction: str, seed: int, megapixels: float, s
     return g
 
 
+def _link_src(value) -> str | None:
+    return value[0] if isinstance(value, list) and len(value) == 2 else None
+
+
+def apply_spark(g: dict, spark_class: str, steps: int) -> None:
+    """Replace native BlockSparseAttention with Spark-H3 + KJNodes Chunk FeedForward.
+
+    Required MODEL order: Low VRAM Attention -> Chunk FeedForward -> Spark Attention -> SigmaShift.
+    Only one attention patch may be active, so the stock sparse node is removed.
+    """
+    if spark_class not in SPARK_CLASSES:
+        raise ValueError(f"unsupported Spark class: {spark_class}")
+    if H_SPARSE in g and H_ATTN_BACKEND in g and _link_src(g[H_ATTN_BACKEND]["inputs"].get("model")) == H_SPARSE:
+        g[H_ATTN_BACKEND]["inputs"]["model"] = g[H_SPARSE]["inputs"]["model"]
+        del g[H_SPARSE]
+    if H_LOWVRAM not in g or H_SIGMA not in g:
+        return
+    if _link_src(g[H_SIGMA]["inputs"].get("model")) != H_LOWVRAM:
+        return
+    warmup = max(1, math.ceil(steps * 0.125))
+
+    g[H_CHUNK_FF] = {"class_type": "MiniMaxChunkFeedForward", "inputs": {
+        "model": [H_LOWVRAM, 0], "chunks": 4, "seq_threshold": 4096,
+    }}
+    g[H_SPARK] = {"class_type": spark_class, "inputs": {
+        "model": [H_CHUNK_FF, 0],
+        "mode": "custom",
+        "steps": steps,
+        "warmup_mode": "warmup_steps",
+        "warmup_ratio": 0.2,
+        "warmup_steps": warmup,
+        "topk_mode": "topk_ratio",
+        "topk_ratio": 0.2,
+        "topk_blocks": 228,
+        "dense_layers": 0,
+        "min_tokens": 12288,
+        "strict": True,
+        "dense_backend": "inherit",
+        "tail_granularity": "query",
+        "reblock_layout": "q_reuse_k",
+        "sparse_scope": "joint-video",
+        "producer_chunk": 16384,
+        "chunk_path": "none",
+    }}
+    g[H_SIGMA]["inputs"]["model"] = [H_SPARK, 0]
+
+
 def build_h3(
     wf: dict,
     *,
@@ -163,6 +220,7 @@ def build_h3(
     motion_lora: float = 0.0,
     resolution_multiple: int = 128,
     evict_text_encoder: bool = True,
+    spark: str | None = None,  # a SPARK_CLASSES entry when ComfyUI has Spark-H3 installed
 ) -> dict:
     g = copy.deepcopy(wf)
     spec = H3_MODELS[model]
@@ -236,6 +294,8 @@ def build_h3(
                 if value == [H_EVICT, 0]:
                     node["inputs"][key] = source
         del g[H_EVICT]
+    if spark:
+        apply_spark(g, spark, steps)
     return g
 
 

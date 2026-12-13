@@ -23,7 +23,7 @@ A rendering computer also runs a small subset of that API, `app.render_info`. It
 
 ## ComfyUI
 
-Workflows live in `backend/comfy_workflows`. Execution uses API-format workflow JSON. Bundled custom nodes provide H3 Still support, VRAM staging and additional sampler behavior.
+Workflows live in `backend/comfy_workflows`. Execution uses API-format workflow JSON. Bundled custom nodes provide H3 Still support, VRAM staging and additional sampler behavior. Setup installs architecture-specific Spark-H3 attention when the GPU is SM86, SM89, or SM120; H3 graphs then prefer Spark over native block-sparse attention.
 
 ## llama.cpp
 

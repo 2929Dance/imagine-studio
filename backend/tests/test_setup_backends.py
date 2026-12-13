@@ -94,3 +94,57 @@ def test_baked_repository_skips_clone_and_git_update(tmp_path):
     with patch.object(setup, "run") as run:
         setup.ensure_repo("https://example.invalid/repo.git", repository, None, update=True)
     run.assert_not_called()
+
+
+def test_spark_arch_for_supported_gpus():
+    assert setup.spark_arch_for((8, 6)) == "sm86"
+    assert setup.spark_arch_for((8, 9)) == "sm89"
+    assert setup.spark_arch_for((12, 0)) == "sm120"
+    assert setup.spark_arch_for((12, 1)) == "sm120"
+    assert setup.spark_arch_for((7, 5)) is None
+
+
+def test_install_spark_skips_without_python_or_gpu(tmp_path):
+    setup.install_spark(None)
+    with (
+        patch.object(setup, "COMFY_DIR", tmp_path / "ComfyUI"),
+        patch.object(setup, "probe_cuda_capability", return_value=None),
+        patch.object(setup, "download", side_effect=AssertionError("should not download")),
+    ):
+        setup.install_spark(tmp_path / "python.exe")
+
+
+def test_install_spark_downloads_matching_archive(tmp_path):
+    import io
+    import zipfile
+
+    comfy = tmp_path / "ComfyUI"
+    (comfy / ".venv").mkdir(parents=True)
+    python = tmp_path / "python.exe"
+    python.write_text("", encoding="utf8")
+    downloaded = []
+    payload = io.BytesIO()
+    with zipfile.ZipFile(payload, "w") as zipped:
+        zipped.writestr(f"{setup.SPARK_NODE}/install.py", "# spark\n")
+    archive_bytes = payload.getvalue()
+
+    def fake_download(url, destination):
+        downloaded.append(url)
+        destination.write_bytes(archive_bytes)
+
+    with (
+        patch.object(setup, "COMFY_DIR", comfy),
+        patch.object(setup, "probe_cuda_capability", return_value=(12, 0)),
+        patch.object(setup, "download", side_effect=fake_download),
+        patch.object(setup, "run") as run,
+        patch.object(setup.os, "name", "nt"),
+    ):
+        setup.install_spark(python)
+        setup.install_spark(python)  # stamp hit: no second download
+    assert len(downloaded) == 1
+    assert "ComfyUI-Spark-H3-0.2.1-windows-x86_64-sm120-cu130.zip" in downloaded[0]
+    assert (comfy / "custom_nodes" / setup.SPARK_NODE / "install.py").is_file()
+    assert (comfy / ".venv" / ".spark-h3.stamp").read_text(encoding="utf8").startswith("comfyui-v0.2.1:")
+    # triton-windows then install.py
+    assert run.call_count == 2
+    assert "triton-windows<3.9" in run.call_args_list[0].args[0]
