@@ -37,7 +37,7 @@ On Windows, install Node yourself. On Linux and macOS, setup runs `nvm install` 
     scripts/setup-backends.sh
     ```
 
-    This installs ComfyUI, llama.cpp, custom nodes, and frontend dependencies. It does not download model weights.
+    This installs ComfyUI, llama.cpp, custom nodes (including Spark-H3 attention on supported NVIDIA GPUs), and frontend dependencies. It does not download model weights.
 
 3. Start the launcher (`start.bat` or `./start.sh`), choose **Everything**, and start the services.
 

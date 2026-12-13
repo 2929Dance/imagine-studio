@@ -31,6 +31,11 @@ CUSTOM_NODES = {
     "minimax-h3-hybrid-cond": "https://github.com/kitsune123150/minimax-h3-hybrid-cond",
     "ComfyUI-Fizgig-H3-Still": "https://github.com/shootthesound/ComfyUI-Fizgig-H3-Still",
 }
+# Architecture-specific Spark-H3 wheels (https://github.com/zechengtang/Spark-H3).
+SPARK_RELEASE = "comfyui-v0.2.1"
+SPARK_VERSION = "0.2.1"
+SPARK_NODE = "ComfyUI-Spark-H3"
+SPARK_ARCH = {(8, 6): "sm86", (8, 9): "sm89", (12, 0): "sm120"}
 IGNORES = (
     "__pycache__/", "*.py[cod]", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/",
     ".tox/", ".nox/", ".coverage", "htmlcov/", ".cache/", "node_modules/", ".venv/", "venv/",
@@ -201,6 +206,90 @@ def install_requirements(python: Path, requirements: Path, stamp_name: str) -> N
     stamp.write_text(fingerprint, encoding="ascii")
 
 
+def probe_cuda_capability(python: Path) -> tuple[int, int] | None:
+    """Return (major, minor) for the first CUDA GPU, or None when it cannot be read."""
+    try:
+        text = output([
+            python, "-c",
+            "import torch; print(*torch.cuda.get_device_capability()) if torch.cuda.is_available() else print()",
+        ]).strip()
+        if text:
+            major, minor = text.split()
+            return int(major), int(minor)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    result = subprocess.run(
+        ["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        return None
+    try:
+        major, minor = result.stdout.strip().splitlines()[0].strip().split(".")
+        return int(major), int(minor)
+    except (IndexError, ValueError):
+        return None
+
+
+def spark_arch_for(capability: tuple[int, int]) -> str | None:
+    """Map a CUDA compute capability to a Spark-H3 release archive arch tag."""
+    if capability in SPARK_ARCH:
+        return SPARK_ARCH[capability]
+    if capability[0] == 12:  # Blackwell family beyond the exact 12.0 tag
+        return "sm120"
+    return None
+
+
+def spark_platform_tag() -> str:
+    """Release archive OS tag for the current host."""
+    return "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+
+
+def install_spark(python: Path | None, *, update: bool = False) -> None:
+    """Install the architecture-specific Spark-H3 ComfyUI node and its kitchen wheels."""
+    step("Spark-H3 attention")
+    if python is None:
+        info("skipping (Python deps skipped)")
+        return
+    capability = probe_cuda_capability(python)
+    if capability is None:
+        warn("no CUDA GPU available; skipping Spark-H3 (native sparse attention stays)")
+        return
+    arch = spark_arch_for(capability)
+    if arch is None:
+        warn(f"GPU compute capability {capability[0]}.{capability[1]} is unsupported by Spark-H3; "
+             "keeping native sparse attention")
+        return
+    platform = spark_platform_tag()
+    wanted = f"{SPARK_RELEASE}:{platform}:{arch}:cu130"
+    directory = COMFY_DIR / "custom_nodes" / SPARK_NODE
+    stamp = COMFY_DIR / ".venv" / ".spark-h3.stamp"
+    if (directory / "install.py").is_file() and stamp.is_file() and stamp.read_text(encoding="utf8").strip() == wanted and not update:
+        info(f"Spark-H3 {wanted} already installed")
+        return
+    archive_name = f"ComfyUI-Spark-H3-{SPARK_VERSION}-{platform}-{arch}-cu130.zip"
+    url = f"https://github.com/zechengtang/Spark-H3/releases/download/{SPARK_RELEASE}/{archive_name}"
+    with tempfile.TemporaryDirectory(prefix="imagine-spark-") as temporary:
+        archive = Path(temporary) / archive_name
+        download(url, archive)
+        target_parent = COMFY_DIR / "custom_nodes"
+        target_parent.mkdir(parents=True, exist_ok=True)
+        if directory.exists():
+            shutil.rmtree(directory)
+        with zipfile.ZipFile(archive) as zipped:
+            zipped.extractall(target_parent)
+        if not (directory / "install.py").is_file():
+            raise RuntimeError(f"Spark-H3 archive did not contain {SPARK_NODE}/install.py")
+    if platform.startswith("windows"):
+        # ComfyUI's Windows torch wheels do not bundle Triton; Spark-H3's installer requires it.
+        info("installing triton-windows for Spark-H3")
+        run(["uv", "pip", "install", "--python", python, "triton-windows<3.9"])
+    info(f"running Spark-H3 installer ({arch})")
+    run([python, directory / "install.py"], cwd=directory)
+    stamp.write_text(wanted, encoding="utf8")
+    info(f"Spark-H3 {wanted} ready")
+
+
 def setup_comfy(args: argparse.Namespace) -> None:
     step("ComfyUI")
     ensure_repo("https://github.com/comfyanonymous/ComfyUI", COMFY_DIR, "comfyanonymous/ComfyUI", args.update)
@@ -231,6 +320,7 @@ def setup_comfy(args: argparse.Namespace) -> None:
         requirements = directory / "requirements.txt"
         if requirements.is_file() and python is not None:
             install_requirements(python, requirements, f".{name}-requirements.sha256")
+    install_spark(python, update=args.update)
     step("Model paths")
     write_model_paths()
 

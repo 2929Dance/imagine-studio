@@ -81,7 +81,6 @@ def test_finalize_h3_repeats_music_in_soundscape():
 
 
 def test_finalize_h3_keeps_typoed_output():
-    # IQ2 often misspells field names; accept the text instead of failing the job.
     text = "integrated_multimodal_descripton: [Shot 1] a cat\n\noverall_soundscape: Rain.\n\nnon_diegetic_music: N/A"
     assert finalize_h3(text, H3Mode.T2VA) == text
     assert finalize_h3(text, H3Mode.I2VA).startswith(I2VA_LINE)

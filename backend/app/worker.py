@@ -417,7 +417,7 @@ class Worker:
             job.request.kind is JobKind.image and (bool(h3.refmods) or (job.request.image.model or self.d.settings.image_model) == "h3still"))
         if (job.request.kind is JobKind.video or info["h3_still"]) and info["h3_model"] not in wf.H3_MODELS:
             raise ValueError(f"H3 model {info['h3_model']} is no longer available; resubmit with MotionTie")
-        graph = self._graph(job, r, first_frame, info)
+        graph = await self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
         if post:
@@ -521,7 +521,14 @@ class Worker:
                 outputs = ev["outputs"]
         return outputs
 
-    def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
+    async def _spark_class(self) -> str | None:
+        """The Spark-H3 node class ComfyUI has loaded, if setup installed one for this GPU."""
+        for name in wf.SPARK_CLASSES:
+            if await self.d.comfy.has_node(name):
+                return name
+        return None
+
+    async def _graph(self, job: Job, r: Render, first_frame: str | None, info: dict) -> dict:
         req = job.request
         prefix = wf.sanitize_prefix(f"imagine/{job.id}/{r.index}")
         profile = saved_profile(self.d.settings.data_dir / "setup.json")
@@ -530,18 +537,20 @@ class Worker:
         unet = wf.moss_model(self.d.settings.models_dir, profile, remote=self.d.settings.web_only)
         hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods, missing_ok=self.d.settings.web_only)
                  if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
+        spark = await self._spark_class() if (req.kind is JobKind.video or info.get("h3_still")
+                                              or req.kind is JobKind.edit) else None
         if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
                                  include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                                  model=info["h3_model"], sampler=info["h3_sampler"],
-                                 evict_text_encoder=self.d.settings.h3_evict_text_encoder)
+                                 evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         elif info["h3_still"]:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
                                   refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                                   model=info["h3_model"], sampler=info["h3_sampler"],
-                                  evict_text_encoder=self.d.settings.h3_evict_text_encoder)
+                                  evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         elif req.kind is JobKind.image:
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
@@ -552,7 +561,7 @@ class Worker:
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
                             include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
                             model=info["h3_model"], sampler=info["h3_sampler"], motion_lora=req.h3.motion_lora,
-                            evict_text_encoder=self.d.settings.h3_evict_text_encoder)
+                            evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         wf.assert_valid(g)
         return g
 
