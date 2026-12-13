@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Coffee, ExternalLink } from 'lucide-react'
 import { api } from '../lib/api'
 import type { RenderServerHealth, RenderServers, SetupItem, SetupProfile, SetupStatus, TagChange, TagCount } from '../lib/api'
+import {
+  DEFAULT_COMFY_PORT, DEFAULT_LLM_PORT, DEFAULT_RENDER_INFO_PORT,
+  buildServerUrls, parseHostInput, parseStoredServers,
+} from '../lib/renderHost'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { CopyButton } from '../components/CopyButton'
 import { useI18n } from '../i18n/I18nProvider'
@@ -104,26 +108,68 @@ function ServerSettings() {
   const [checkingHealth, setCheckingHealth] = useState(false)
   const [vastHost, setVastHost] = useState('')
   const [vastPort, setVastPort] = useState('')
+  const [hostBase, setHostBase] = useState('http://127.0.0.1')
+  const [llmBase, setLlmBase] = useState('http://127.0.0.1')
+  const [comfyPort, setComfyPort] = useState(DEFAULT_COMFY_PORT)
+  const [llmPort, setLlmPort] = useState(DEFAULT_LLM_PORT)
+  const [customPorts, setCustomPorts] = useState(false)
+  const [splitHosts, setSplitHosts] = useState(false)
   useEffect(() => {
     api.servers().then(value => {
       setServers(value)
-      setRenderLocation(value.comfy_url.includes('.proxy.runpod.net') ? 'runpod' : 'local')
+      const runpod = value.comfy_url.includes('.proxy.runpod.net')
+      const vast = value.comfy_url === VAST_COMFY_URL && value.llm_url === VAST_LLM_URL
+      setRenderLocation(runpod ? 'runpod' : vast ? 'vast' : 'local')
       const match = value.comfy_url.match(/^https:\/\/([a-z0-9_-]+)-8188\.proxy\.runpod\.net$/i)
       if (match) setPodId(match[1])
+      const parts = parseStoredServers(value.comfy_url, value.llm_url)
+      setHostBase(parts.base)
+      setLlmBase(parts.llmBase)
+      setComfyPort(parts.comfyPort)
+      setLlmPort(parts.llmPort)
+      setCustomPorts(parts.customPorts)
+      setSplitHosts(parts.splitHosts)
     }).catch((e) => setError((e as Error).message))
   }, [])
   const applyVastUrls = () => {
     if (!servers) return
     setServers({ ...servers, llm_url: VAST_LLM_URL, comfy_url: VAST_COMFY_URL })
+    setHostBase('http://127.0.0.1')
+    setLlmBase('http://127.0.0.1')
+    setComfyPort(DEFAULT_COMFY_PORT)
+    setLlmPort(DEFAULT_LLM_PORT)
+    setCustomPorts(false)
+    setSplitHosts(false)
     setSaved(false)
+  }
+  const applyHostToServers = (next: RenderServers): RenderServers | null => {
+    if (renderLocation !== 'local') return next
+    const built = buildServerUrls({
+      base: hostBase, llmBase, comfyPort, llmPort, customPorts, splitHosts,
+    })
+    if (!built) return null
+    return { ...next, ...built }
   }
   const save = async () => {
     if (!servers) return
+    const payload = applyHostToServers(servers)
+    if (!payload) {
+      setError(t('invalidRenderHost'))
+      return
+    }
     setBusy(true)
     setError(null)
     setSaved(false)
     try {
-      setServers(await api.saveServers(servers))
+      const savedServers = await api.saveServers(payload)
+      setServers(savedServers)
+      const parts = parseStoredServers(savedServers.comfy_url, savedServers.llm_url)
+      setHostBase(parts.base)
+      setLlmBase(parts.llmBase)
+      setComfyPort(parts.comfyPort)
+      setLlmPort(parts.llmPort)
+      setCustomPorts(parts.customPorts)
+      setSplitHosts(parts.splitHosts)
       setSaved(true)
     } catch (e) {
       setError((e as Error).message)
@@ -156,6 +202,15 @@ function ServerSettings() {
                 const next = e.target.value as RenderLocation
                 setRenderLocation(next)
                 if (next === 'vast') applyVastUrls()
+                else if (next === 'local' && servers) {
+                  const parts = parseStoredServers(servers.comfy_url, servers.llm_url)
+                  setHostBase(parts.base)
+                  setLlmBase(parts.llmBase)
+                  setComfyPort(parts.comfyPort)
+                  setLlmPort(parts.llmPort)
+                  setCustomPorts(parts.customPorts)
+                  setSplitHosts(parts.splitHosts)
+                }
               }}>
               <option value="local">{t('localRendering')}</option>
               <option value="runpod">{t('runpodRendering')}</option>
@@ -213,16 +268,65 @@ function ServerSettings() {
             </label>
           )}
           {renderLocation === 'local' && <>
-            <label>{t('comfyUrl')}
-              <input type="url" required value={servers.comfy_url} disabled={busy}
-                placeholder="http://192.168.1.50:8188"
-                onChange={(e) => { setServers({ ...servers, comfy_url: e.target.value }); setSaved(false) }} />
+            <label>{t('renderHostUrl')}
+              <input type="url" required value={hostBase} disabled={busy}
+                placeholder={t('renderHostUrlPlaceholder')}
+                onChange={(e) => {
+                  const parsed = parseHostInput(e.target.value)
+                  if (parsed) {
+                    setHostBase(parsed.base)
+                    if (parsed.port && parsed.port !== '80' && parsed.port !== '443'
+                      && parsed.port !== DEFAULT_COMFY_PORT) {
+                      setComfyPort(parsed.port)
+                      setCustomPorts(true)
+                    }
+                  } else {
+                    setHostBase(e.target.value)
+                  }
+                  setSaved(false)
+                }} />
             </label>
-            <label>{t('llmUrl')}
-              <input type="url" required value={servers.llm_url} disabled={busy}
-                placeholder="http://192.168.1.50:8080"
-                onChange={(e) => { setServers({ ...servers, llm_url: e.target.value }); setSaved(false) }} />
+            {!customPorts && (
+              <p className="hint">{t('derivedPortsHint', {
+                comfy: DEFAULT_COMFY_PORT, llm: DEFAULT_LLM_PORT, info: DEFAULT_RENDER_INFO_PORT,
+              })}</p>
+            )}
+            <label className="settings-check">
+              <input type="checkbox" checked={customPorts} disabled={busy}
+                onChange={(e) => {
+                  const on = e.target.checked
+                  setCustomPorts(on)
+                  if (!on) {
+                    setComfyPort(DEFAULT_COMFY_PORT)
+                    setLlmPort(DEFAULT_LLM_PORT)
+                    setSplitHosts(false)
+                    setLlmBase(hostBase)
+                  }
+                  setSaved(false)
+                }} />
+              <span>{t('customizePorts')}</span>
             </label>
+            {customPorts && <>
+              <label>{t('comfyPort')}
+                <input inputMode="numeric" pattern="[0-9]*" required value={comfyPort} disabled={busy}
+                  onChange={(e) => { setComfyPort(e.target.value.replace(/\D/g, '').slice(0, 5)); setSaved(false) }} />
+              </label>
+              <label>{t('llmPort')}
+                <input inputMode="numeric" pattern="[0-9]*" required value={llmPort} disabled={busy}
+                  onChange={(e) => { setLlmPort(e.target.value.replace(/\D/g, '').slice(0, 5)); setSaved(false) }} />
+              </label>
+              {splitHosts && (
+                <label>{t('llmHostUrl')}
+                  <input type="url" required value={llmBase} disabled={busy}
+                    placeholder={t('renderHostUrlPlaceholder')}
+                    onChange={(e) => {
+                      const parsed = parseHostInput(e.target.value)
+                      setLlmBase(parsed ? parsed.base : e.target.value)
+                      setSaved(false)
+                    }} />
+                </label>
+              )}
+            </>}
           </>}
           <label>{t('renderToken')}
             <div style={{ display: 'flex', gap: 8 }}>
