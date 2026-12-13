@@ -46,7 +46,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const tooBig = (mp: number) => isVideo && mp > maxMp + 1e-6
 
   const [choices, remember] = useChoices()
-  const h3Model = caps?.h3_model
+  const h3Model = req.h3.model ?? choices.h3_model ?? caps?.h3_model
   const h3Sampler = req.h3.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
   // "@name" selects a refmod for video, editing, or a new H3 Still image.
   const isNewImage = req.kind === 'image'
@@ -381,7 +381,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               {(isVideo || h3still) && (
                 <>
                   <Menu label={t('model')} display={shown(caps.h3_models, h3Model)} value={h3Model ?? ''}
-                    onChange={(v) => setH3({ model: v })} options={asOptions(caps.h3_models)} />
+                    onChange={(v) => { setH3({ model: v }); remember({ h3_model: v }) }} options={asOptions(caps.h3_models)} />
                   <Menu label={t('sampler')} display={shown(caps.h3_samplers, h3Sampler)} value={h3Sampler ?? ''}
                     onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>

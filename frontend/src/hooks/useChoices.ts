@@ -4,7 +4,7 @@ const KEY = 'imagine.generationChoices'
 
 /** The last sampler and refmod copies picked in the generation options. */
 export interface Choices {
-  h3_sampler?: string; ref_copies?: number; image_model?: 'moss' | 'h3still'
+  h3_model?: string; h3_sampler?: string; ref_copies?: number; image_model?: 'moss' | 'h3still'
 }
 
 const read = (): Choices => {
