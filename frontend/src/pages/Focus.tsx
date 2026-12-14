@@ -7,7 +7,7 @@ import { JobCard } from '../components/JobCard'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { BulkDeleteModal } from '../components/BulkDeleteModal'
 import { TagEditor } from '../components/TagEditor'
-import { countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
+import { aspectFromFrame, countDescendants, flattenTree, frameFor, jobPrompt, promptWithMentions, sourceFor, videoLabel } from '../lib/presets'
 import { PromptBar } from '../components/PromptBar'
 import { PromptPanel } from '../components/PromptPanel'
 import { ZoomImage } from '../components/ZoomImage'
@@ -103,11 +103,24 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
   }, [cur.type, cur.id, rootId])
   const source = root ? sourceFor(root, cur.type === 'asset' ? cur.id : null) : null
   const frame = root ? frameFor(root, source?.id ?? null) : null
-  // default the video's aspect ratio to the first frame's, so the picture is not cropped or stretched
-  const frameAspect = (frame ?? source)?.params.aspect_ratio as string | undefined
+  // default video/image aspect to the first frame's shape (walk past edits that may store a stale request aspect)
+  const assetById = useMemo(() => {
+    const map = new Map(rows.map((r) => [r.node.id, r.node as Asset]))
+    return (id: string) => map.get(id) ?? null
+  }, [rows])
+  const frameAspect = aspectFromFrame(frame ?? source, assetById)
   useEffect(() => {
     if (!frameAspect || !caps?.aspect_ratios.includes(frameAspect)) return
-    setReq((r) => (r.video.aspect_ratio === frameAspect ? r : { ...r, video: { ...r.video, aspect_ratio: frameAspect } }))
+    setReq((r) => {
+      const videoOk = r.video.aspect_ratio === frameAspect
+      const imageOk = r.image.aspect_ratio === frameAspect
+      if (videoOk && imageOk) return r
+      return {
+        ...r,
+        video: videoOk ? r.video : { ...r.video, aspect_ratio: frameAspect },
+        image: imageOk ? r.image : { ...r.image, aspect_ratio: frameAspect },
+      }
+    })
   }, [frameAspect, caps])
   // Images and root videos (poster as the frame) can be edited; derived videos still edit via their image ancestor.
   const canEdit = source?.kind === 'image' || source?.kind === 'video'

@@ -687,6 +687,7 @@ class Worker:
         for main, thumb in files:
             asset_id = uuid.uuid4().hex[:12]
             data, ext = main
+            size = (0, 0)
             if ext == "png" and not is_video and data[:8] == b"\x89PNG\r\n\x1a\n":
                 size, graph = md.png_info(data)
                 details = md.graph_details(graph or {})
@@ -721,7 +722,16 @@ class Worker:
                 (media / thumb_name).write_bytes(thumb[0])
 
             p = req.video if is_video else req.image
-            params = {"seed": r.seed, "aspect_ratio": p.aspect_ratio, "megapixels": p.megapixels}
+            aspect = p.aspect_ratio
+            if req.kind is JobKind.edit:
+                # Edits keep the source picture's shape (GetImageSize); the request's image aspect is unused.
+                matched = md.closest_aspect(size[0], size[1], s.aspect_ratios)
+                if matched:
+                    aspect = matched
+                elif anchor_id and (src := await self.d.db.get_asset(anchor_id)):
+                    if ar := src.params.get("aspect_ratio"):
+                        aspect = ar
+            params = {"seed": r.seed, "aspect_ratio": aspect, "megapixels": p.megapixels}
             if not is_video and req.kind is not JobKind.edit:
                 params["image_model"] = "h3still" if info.get("h3_still") else "moss"
                 if params["image_model"] == "moss":

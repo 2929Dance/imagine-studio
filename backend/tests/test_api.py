@@ -1897,17 +1897,25 @@ def test_edit_job(ctx):
 
 def test_edit_accepts_root_video_poster(ctx):
     c, _, comfy = ctx
-    assert wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "solo take"}).json()["id"])["status"] == "done"
+    wide = "16:9 (Widescreen)"
+    assert wait(c, c.post("/api/jobs", json={
+        "kind": "video", "prompt": "solo take", "video": {"aspect_ratio": wide, "megapixels": 0.4},
+    }).json()["id"])["status"] == "done"
     root = next(a for a in c.get("/api/assets").json() if a["kind"] == "video" and not a["source_asset_id"])
-    assert root["thumbnail"]
+    assert root["thumbnail"] and root["params"]["aspect_ratio"] == wide
     blocked = c.post("/api/jobs", json={"kind": "edit", "prompt": "make it blue", "source_asset_id": "missing"})
     assert blocked.status_code == 422
-    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "make it blue", "source_asset_id": root["id"]})
+    # Edit request keeps the default image aspect; the saved edit must inherit the source shape.
+    r = c.post("/api/jobs", json={
+        "kind": "edit", "prompt": "make it blue", "source_asset_id": root["id"],
+        "image": {"aspect_ratio": "2:3 (Portrait Photo)", "megapixels": 1},
+    })
     assert r.status_code == 202, r.text
     assert wait(c, r.json()["id"])["status"] == "done"
     assert comfy.uploaded[-1] == b"p.png"  # poster of the root video
     edit = next(a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit")
     assert edit["kind"] == "image" and edit["source_asset_id"] == root["id"]
+    assert edit["params"]["aspect_ratio"] == wide
     # A derived video still rewrites to the original image, not the poster.
     image = _asset(c, kind="image", prompt="base")
     derived = _asset(c, kind="video", prompt="move", source_asset_id=image)
@@ -1918,6 +1926,19 @@ def test_edit_accepts_root_video_poster(ctx):
     child = next(a for a in c.get("/api/assets").json()
                  if a["params"].get("op") == "edit" and a["id"] != edit["id"])
     assert child["source_asset_id"] == image
+
+
+def test_closest_aspect_matches_pixel_ratio():
+    from app import metadata as md
+
+    labels = [
+        "1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "16:9 (Widescreen)", "9:16 (Portrait Widescreen)",
+    ]
+    assert md.closest_aspect(1920, 1080, labels) == "16:9 (Widescreen)"
+    assert md.closest_aspect(768, 1152, labels) == "2:3 (Portrait Photo)"
+    assert md.closest_aspect(512, 512, labels) == "1:1 (Square)"
+    assert md.closest_aspect(0, 100, labels) is None
+    assert md.closest_aspect(100, 100, []) is None
 
 
 def test_parse_tags_keeps_only_known():

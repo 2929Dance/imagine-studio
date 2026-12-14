@@ -100,6 +100,23 @@ def png_info(data: bytes) -> tuple[tuple[int, int], dict | None]:
     return size, graph
 
 
+def closest_aspect(width: int, height: int, labels: list[str]) -> str | None:
+    """Pick the ResolutionSelector label whose W:H ratio is closest to width/height."""
+    if width <= 0 or height <= 0 or not labels:
+        return None
+    target = width / height
+    best, best_d = None, float("inf")
+    for label in labels:
+        m = re.match(r"^(\d+):(\d+)", label)
+        if not m:
+            continue
+        aw, ah = int(m[1]), int(m[2])
+        d = abs(aw / ah - target)
+        if d < best_d:
+            best, best_d = label, d
+    return best
+
+
 def _chunk(t: bytes, body: bytes) -> bytes:
     return struct.pack(">I", len(body)) + t + body + struct.pack(">I", zlib.crc32(t + body))
 
