@@ -358,7 +358,18 @@ class Worker:
         s, req = self.d.settings, job.request
         is_video = req.kind is JobKind.video
         mode = H3Mode.I2VA if first_frame else H3Mode.T2VA
-        prompt = en.replace_refmod_mentions(req.prompt, req.h3.refmods)
+        subject_hints: dict[str, str] = {}
+        subject_refs: list = []
+        if req.h3.refmods:
+            # pose_motion → inline prompt text; identity/voice → subject hints / character framing.
+            need_meta = s.h3_refmod_hints and req.enhance and req.kind is not JobKind.edit
+            prompt, subject_hints, subject_refs = en.prepare_refmod_prompt(
+                s.refmod_dir, req.prompt, req.h3.refmods, missing_ok=s.web_only, require_meta=need_meta,
+            )
+            if not s.h3_refmod_hints:
+                subject_hints = {}
+        else:
+            prompt = req.prompt
         sys_hash, attempts = None, 0
 
         job.stage = Stage.enhancing
@@ -372,13 +383,12 @@ class Worker:
             r.enhanced_prompt = en.h3_direct(text, mode) if is_video else text
         elif req.enhance and req.kind is not JobKind.edit:
             request = prompt.strip() or (source_prompt or "")
-            hints = (en.refmod_hints(s.refmod_dir, req.h3.refmods, missing_ok=s.web_only)
-                     if s.h3_refmod_hints and req.h3.refmods else {})
+            hints = subject_hints if s.h3_refmod_hints else {}
             if is_video:
-                user = en.h3_user_message(request, mode, req.video.duration, req.h3.refmods, source_prompt, hints)
+                user = en.h3_user_message(request, mode, req.video.duration, subject_refs, source_prompt, hints)
                 finalize = lambda text: en.finalize_h3(text, mode)  # noqa: E731
-            elif req.h3.refmods:
-                user, finalize = en.image_ref_user_message(request, req.h3.refmods, hints), en.finalize_image
+            elif subject_refs:
+                user, finalize = en.image_ref_user_message(request, subject_refs, hints), en.finalize_image
             else:
                 user, finalize = request, en.finalize_image
 
@@ -556,20 +566,39 @@ class Worker:
             present=None if inventory is None else inventory.moss_unets,
             preferred=req.image.moss_model if req.kind is JobKind.image else None,
         )
-        hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods, missing_ok=self.d.settings.web_only)
-                 if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
+        subject_hints = None
+        include_hint = bool(self.d.settings.h3_refmod_hints and req.h3.refmods)
+        if include_hint:
+            active = [r for r in req.h3.refmods if r.strength > 0]
+            # Multi-refmod static hints must read every file (same failure mode as before).
+            members = en.refmod_members(
+                self.d.settings.refmod_dir, req.h3.refmods,
+                missing_ok=self.d.settings.web_only, soft=len(active) <= 1,
+            )
+            parsed = en.subject_refmod_hints(members)
+            motion_only = {
+                name for name, parts in members.items()
+                if parts and all(ctype in en.MOTION_CONCEPT_TYPES for ctype, _ in parts)
+            }
+            # Readable identity/voice → static subject block when multiple (or mixed with motion).
+            # Unreadable stubs / single identity → Comfy loader hint (legacy RegexReplace path).
+            if parsed and (len(active) > 1 or motion_only):
+                subject_hints = parsed
+                include_hint = bool(parsed)
+            elif not parsed and motion_only and {r.name for r in active} <= motion_only:
+                include_hint = False  # pose_motion already folded into the prompt text
         spark = await self._spark_class() if (req.kind is JobKind.video or info.get("h3_still")
                                               or req.kind is JobKind.edit) else None
         if req.kind is JobKind.edit:  # an edit by H3: the source is <Picture 1>
             g = wf.build_h3_edit(self._flows[JobKind.video][0], instruction=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                  megapixels=req.image.megapixels, source=first_frame, steps=req.h3.steps, refmods=req.h3.refmods,
-                                 include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
+                                 include_refmod_hint=include_hint, refmod_hints=subject_hints,
                                  model=info["h3_model"], sampler=info["h3_sampler"],
                                  evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         elif info["h3_still"]:
             g = wf.build_h3_still(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                                   aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, steps=req.h3.steps,
-                                  refmods=req.h3.refmods, include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
+                                  refmods=req.h3.refmods, include_refmod_hint=include_hint, refmod_hints=subject_hints,
                                   model=info["h3_model"], sampler=info["h3_sampler"],
                                   evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         elif req.kind is JobKind.image:
@@ -581,7 +610,7 @@ class Worker:
             g = wf.build_h3(self._flows[JobKind.video][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                             aspect_ratio=v.aspect_ratio, megapixels=v.megapixels, duration=v.duration,
                             first_frame=first_frame, refmods=req.h3.refmods, steps=req.h3.steps,
-                            include_refmod_hint=self.d.settings.h3_refmod_hints, refmod_hints=hints,
+                            include_refmod_hint=include_hint, refmod_hints=subject_hints,
                             model=info["h3_model"], sampler=info["h3_sampler"], motion_lora=req.h3.motion_lora,
                             evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         wf.assert_valid(g)

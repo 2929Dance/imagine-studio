@@ -84,14 +84,118 @@ def h3_direct(text: str, mode: H3Mode) -> str:
     return f"{I2VA_LINE}\n\n{body}" if mode is H3Mode.I2VA else body
 
 
+# Embedded RefMod concept_types that describe action/pose; fold into the prompt, not <Subject N>.
+MOTION_CONCEPT_TYPES = frozenset({"pose_motion"})
+
+
 def refmod_label(name: str) -> str:
     return re.sub(r"_?refmod$", "", name, flags=re.IGNORECASE) or name
 
 
-def replace_refmod_mentions(prompt: str, refmods: list[RefmodRef]) -> str:
+def _read_refmod_members(path: Path) -> list[tuple[str, str]]:
+    """[(concept_type, description), ...] from a RefMod safetensors header."""
+    with path.open("rb") as f:
+        size = f.read(8)
+        if len(size) != 8:
+            raise ValueError("incomplete safetensors header")
+        length = struct.unpack("<Q", size)[0]
+        if length > 100_000_000:
+            raise ValueError("safetensors header is too large")
+        header_bytes = f.read(length)
+        if len(header_bytes) != length:
+            raise ValueError("incomplete safetensors header")
+    header = json.loads(header_bytes)
+    if not isinstance(header, dict) or not isinstance(header.get("__metadata__", {}), dict):
+        raise ValueError("invalid safetensors metadata")
+    embedded = header.get("__metadata__", {})
+    raw = embedded.get("refmod_meta", embedded.get("audio_refmod_meta"))
+    if raw is None:
+        raise ValueError("missing embedded refmod metadata")
+    meta = json.loads(raw)
+    if not isinstance(meta, dict):
+        raise ValueError("invalid refmod metadata")
+    members = meta.get("members") if meta.get("kind") == "bundle" else [meta]
+    if not isinstance(members, list) or not members or not all(isinstance(m, dict) for m in members):
+        raise ValueError("invalid refmod members")
+    out = []
+    for m in members:
+        desc = m.get("description")
+        if not desc:
+            continue
+        out.append((str(m.get("concept_type") or "generic"), str(desc)))
+    return out
+
+
+def refmod_members(directory: Path, refmods: list[RefmodRef], *, missing_ok: bool = False,
+                   soft: bool = False) -> dict[str, list[tuple[str, str]]]:
+    """Per-refmod member list of (concept_type, description).
+
+    soft=True skips unreadable files (empty stubs); otherwise raises like the old hint reader.
+    """
+    out: dict[str, list[tuple[str, str]]] = {}
+    for ref in refmods:
+        if ref.strength <= 0:
+            continue
+        path = directory / f"{ref.name}.safetensors"
+        if missing_ok and not path.is_file():
+            continue
+        try:
+            members = _read_refmod_members(path)
+        except (OSError, ValueError, TypeError, UnicodeError) as e:
+            if soft:
+                continue
+            raise ValueError(f"Cannot read refmod hint for {ref.name}: {e}") from e
+        if members:
+            out[ref.name] = members
+    return out
+
+
+def subject_refmod_hints(members: dict[str, list[tuple[str, str]]]) -> dict[str, str]:
+    """Identity/voice-style hints for the Comfy <Subject N> block (excludes pose_motion)."""
+    hints = {}
+    for name, parts in members.items():
+        subject = [f"{ctype}: {desc}" for ctype, desc in parts if ctype not in MOTION_CONCEPT_TYPES]
+        if subject:
+            hints[name] = "; ".join(subject)
+    return hints
+
+
+def motion_refmod_texts(members: dict[str, list[tuple[str, str]]], refmods: list[RefmodRef]) -> list[tuple[str, str]]:
+    """(label, description) for pose_motion members, in selection order."""
+    texts = []
+    for ref in refmods:
+        for ctype, desc in members.get(ref.name, []):
+            if ctype in MOTION_CONCEPT_TYPES:
+                texts.append((refmod_label(ref.name), desc))
+    return texts
+
+
+def embed_motion_inline(prompt: str, motions: list[tuple[str, str]]) -> str:
+    """Replace @motion mentions with their description; append any unused motion text."""
+    text = prompt
+    pending: list[str] = []
+    for label, desc in motions:
+        pattern = re.compile(rf"(^|\s)@{re.escape(label)}\b", re.ASCII | re.IGNORECASE)
+        if pattern.search(text):
+            text = pattern.sub(lambda m, d=desc: f"{m.group(1)}{d}", text)
+        elif desc not in text:
+            pending.append(desc)
+    if pending:
+        extra = " ".join(pending)
+        text = f"{text} {extra}".strip() if text.strip() else extra
+    return text
+
+
+def replace_refmod_mentions(prompt: str, refmods: list[RefmodRef],
+                            *, subject_names: set[str] | None = None) -> str:
+    """Map @labels to <Subject N> for character RefMods. Motion refs are left for embed_motion_inline."""
     subjects = {}
-    for i, ref in enumerate(refmods, 1):
-        subjects.setdefault(refmod_label(ref.name).lower(), f"<Subject {i}>")
+    index = 0
+    for ref in refmods:
+        if subject_names is not None and ref.name not in subject_names:
+            continue
+        index += 1
+        subjects.setdefault(refmod_label(ref.name).lower(), f"<Subject {index}>")
     return re.sub(r"(^|\s)@([\w-]+)", lambda m: m.group(1) + subjects.get(m.group(2).lower(), "@" + m.group(2)),
                   prompt, flags=re.ASCII)
 
@@ -106,43 +210,33 @@ def prompt_with_mentions(prompt: str, refmods: list[RefmodRef]) -> str:
 def refmod_hints(directory: Path, refmods: list[RefmodRef], *, missing_ok: bool = False) -> dict[str, str]:
     """Read the descriptions used by the ComfyUI refmod loader without loading tensors."""
     hints = {}
-    for ref in refmods:
-        if ref.strength <= 0:
-            continue
-        path = directory / f"{ref.name}.safetensors"
-        if missing_ok and not path.is_file():
-            continue
-        try:
-            with path.open("rb") as f:
-                size = f.read(8)
-                if len(size) != 8:
-                    raise ValueError("incomplete safetensors header")
-                length = struct.unpack("<Q", size)[0]
-                if length > 100_000_000:
-                    raise ValueError("safetensors header is too large")
-                header_bytes = f.read(length)
-                if len(header_bytes) != length:
-                    raise ValueError("incomplete safetensors header")
-            header = json.loads(header_bytes)
-            if not isinstance(header, dict) or not isinstance(header.get("__metadata__", {}), dict):
-                raise ValueError("invalid safetensors metadata")
-            embedded = header.get("__metadata__", {})
-            raw = embedded.get("refmod_meta", embedded.get("audio_refmod_meta"))
-            if raw is None:
-                raise ValueError("missing embedded refmod metadata")
-            meta = json.loads(raw)
-            if not isinstance(meta, dict):
-                raise ValueError("invalid refmod metadata")
-            members = meta.get("members") if meta.get("kind") == "bundle" else [meta]
-            if not isinstance(members, list) or not members or not all(isinstance(m, dict) for m in members):
-                raise ValueError("invalid refmod members")
-            parts = [f"{m.get('concept_type') or 'generic'}: {m['description']}"
-                     for m in members if m.get("description")]
-            if parts:
-                hints[ref.name] = "; ".join(parts)
-        except (OSError, ValueError, TypeError, UnicodeError) as e:
-            raise ValueError(f"Cannot read refmod hint for {ref.name}: {e}") from e
+    for name, parts in refmod_members(directory, refmods, missing_ok=missing_ok).items():
+        hints[name] = "; ".join(f"{ctype}: {desc}" for ctype, desc in parts)
     return hints
+
+
+def prepare_refmod_prompt(directory: Path, prompt: str, refmods: list[RefmodRef], *,
+                          missing_ok: bool = False, require_meta: bool = False,
+                          ) -> tuple[str, dict[str, str], list[RefmodRef]]:
+    """Expand mentions, fold pose_motion into the prompt, and return subject-only hints/refs for enhance.
+
+    require_meta=True fails on corrupt headers (enhancement with hints on). Otherwise stubs are
+    treated as legacy character RefMods with no description.
+    """
+    members = (
+        refmod_members(directory, refmods, missing_ok=missing_ok, soft=not require_meta)
+        if refmods else {}
+    )
+    subject_hints = subject_refmod_hints(members)
+    motions = motion_refmod_texts(members, refmods)
+    motion_only = {
+        name for name, parts in members.items()
+        if parts and all(ctype in MOTION_CONCEPT_TYPES for ctype, _ in parts)
+    }
+    subject_refs = [r for r in refmods if r.strength > 0 and r.name not in motion_only]
+    text = replace_refmod_mentions(prompt, refmods, subject_names={r.name for r in subject_refs})
+    text = embed_motion_inline(text, motions)
+    return text, subject_hints, subject_refs
 
 
 def _refmod_subjects(refmods: list[RefmodRef], hints: dict[str, str]) -> str:
