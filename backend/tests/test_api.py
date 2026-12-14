@@ -107,8 +107,48 @@ def test_enhance_retry_appends_prompt_suffix():
 
     result = asyncio.run(run())
     assert result.attempts == 2 and result.seed == 8
-    assert llm.calls == [("a fox", 7), ("a fox prompt: ", 8)]
+    assert llm.calls == [("a fox\n\nFull-length prompt:", 7), ("a fox prompt: ", 8)]
     assert result.prompt == "a long enough image prompt"
+
+
+def test_enhance_retries_on_cannot_fulfill():
+    from app.enhance import H3Mode, enhance, finalize_h3, finalize_image
+
+    class RefusingThenOk:
+        def __init__(self):
+            self.calls = []
+
+        async def stream(self, system, user, seed, temperature):
+            self.calls.append((user, seed))
+            if len(self.calls) == 1:
+                yield "I cannot fulfill this request."
+            else:
+                yield "a long enough image prompt"
+
+    llm = RefusingThenOk()
+    result = asyncio.run(enhance(
+        llm, kind="image", user_message="a fox", seed=1, temperature=1.0, finalize=finalize_image,
+    ))
+    assert result.attempts == 2 and result.prompt == "a long enough image prompt"
+
+    class RefusingH3:
+        def __init__(self):
+            self.n = 0
+
+        async def stream(self, system, user, seed, temperature):
+            self.n += 1
+            if self.n == 1:
+                yield "Sorry — I cannot fulfill that."
+            else:
+                from app.enhance import H3_KEYS
+                yield "\n".join(f"{k} ok" for k in H3_KEYS) + "\n[Shot 1] scene"
+
+    h3 = RefusingH3()
+    out = asyncio.run(enhance(
+        h3, kind="video", user_message="dance", seed=3, temperature=1.0,
+        finalize=lambda text: finalize_h3(text, H3Mode.T2VA),
+    ))
+    assert out.attempts == 2 and "integrated_multimodal_description:" in out.prompt
 
 
 class FakeLlm:
@@ -1751,7 +1791,9 @@ def test_refmod_mention_matching():
 
 
 def test_refmod_hint_metadata_formats_and_errors(tmp_path):
-    from app.enhance import refmod_hints
+    from app.enhance import (
+        embed_motion_inline, prepare_refmod_prompt, refmod_hints, subject_refmod_hints, refmod_members,
+    )
     from app.schemas import RefmodRef
 
     ref = RefmodRef(name="character")
@@ -1765,6 +1807,31 @@ def test_refmod_hint_metadata_formats_and_errors(tmp_path):
     with pytest.raises(ValueError, match="header is too large"):
         refmod_hints(tmp_path, [ref])
     assert refmod_hints(tmp_path, [RefmodRef(name="character", strength=0)]) == {}
+
+    motion = tmp_path / "pussyjob.safetensors"
+    write_refmod(motion, {"kind": "video", "description": "rubbing motion", "concept_type": "pose_motion"})
+    identity = tmp_path / "mio_refMod.safetensors"
+    write_refmod(identity, {"kind": "video", "description": "Mio face", "concept_type": "identity"})
+    refs = [RefmodRef(name="pussyjob"), RefmodRef(name="mio_refMod")]
+    members = refmod_members(tmp_path, refs)
+    assert subject_refmod_hints(members) == {"mio_refMod": "identity: Mio face"}
+    assert embed_motion_inline("@pussyjob with @mio", [("pussyjob", "rubbing motion")]) == (
+        "rubbing motion with @mio")
+    prompt, hints, subjects = prepare_refmod_prompt(tmp_path, "@pussyjob with @mio", refs)
+    assert prompt == "rubbing motion with <Subject 1>"
+    assert hints == {"mio_refMod": "identity: Mio face"}
+    assert [r.name for r in subjects] == ["mio_refMod"]
+    assert prepare_refmod_prompt(tmp_path, "solo", [RefmodRef(name="pussyjob")])[0] == "solo rubbing motion"
+
+    # Web-only: no local file, but render inventory still classifies pose_motion.
+    remote = [{"name": "pussyjob", "has_thumbnail": False, "members": [
+        {"concept_type": "pose_motion", "description": "remote motion"},
+    ]}]
+    text, hints, subjects = prepare_refmod_prompt(
+        tmp_path / "empty", "@pussyjob now", [RefmodRef(name="pussyjob")],
+        missing_ok=True, inventory=remote,
+    )
+    assert text == "remote motion now" and hints == {} and subjects == []
 
 
 def test_remix_and_events_replay(ctx):

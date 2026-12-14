@@ -389,11 +389,15 @@ def build_h3(
             g[H_REQUIRE_REFMODS] = {"class_type": "ImagineRequireRefMods", "inputs": {"mods": [H_REFMOD_LOADER, 0]}}
             g[H_REFMOD_APPLY]["inputs"]["mods"] = [H_REQUIRE_REFMODS, 0]
         if include_refmod_hint:
-            if len(refmods) > 1 and refmod_hints:
-                hint = "\n".join(f"<Subject {i}>: {refmod_hints[r.name]}" for i, r in enumerate(refmods, 1)
-                                 if r.name in refmod_hints)
-                if not hint:
-                    hint = [H_REFMOD_LOADER, 1]
+            # Subject-style block for identity/voice. pose_motion is folded into the prompt text instead.
+            if refmod_hints is not None:
+                lines, index = [], 0
+                for r in refmods:
+                    if r.name not in refmod_hints:
+                        continue
+                    index += 1
+                    lines.append(f"<Subject {index}>: {refmod_hints[r.name]}")
+                hint = "\n".join(lines) if lines else [H_REFMOD_LOADER, 1]
             elif len(refmods) == 1:
                 hint = [H_REFMOD_LOADER, 1]
                 g[H_SUBJECT_HINT] = {"class_type": "RegexReplace", "inputs": {

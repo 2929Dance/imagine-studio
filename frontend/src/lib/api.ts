@@ -70,7 +70,7 @@ export interface Capabilities {
   video_max_megapixels: number
   video_max_duration: number
   aspect_ratios: string[]
-  refmods: { name: string; has_thumbnail: boolean }[]
+  refmods: { name: string; has_thumbnail: boolean; members?: { concept_type: string; description: string }[] }[]
   h3_models: ModelOption[]
   h3_samplers: ModelOption[]
   image_models: ModelOption[]

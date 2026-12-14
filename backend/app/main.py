@@ -101,8 +101,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         """RefMods from the render report when present; otherwise local disk union Comfy discovery."""
         if inventory is not None:
             return list(inventory.refmods)
+        from .render_info import list_refmods
+        by_name = {r.name: r for r in list_refmods(settings.refmod_dir)}
         names = sorted(set(local_refmod_names()) | set(await comfy.refmod_names()))
-        return [RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").is_file()) for n in names]
+        return [
+            by_name.get(n) or RefmodInfo(name=n, has_thumbnail=(settings.refmod_dir / f"{n}.png").is_file())
+            for n in names
+        ]
 
     async def motion_lora_option(comfy, inventory=None) -> ModelOption:
         profile = inst.profile()

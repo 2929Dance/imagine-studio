@@ -206,9 +206,17 @@ class AssetNode(AssetMeta):
     activity: datetime | None = None  # roots only: newest created_at in the whole tree (the paging cursor)
 
 
+class RefmodMemberInfo(BaseModel):
+    """One concept inside a RefMod bundle (identity, voice, pose_motion, …)."""
+    concept_type: str = "generic"
+    description: str = ""
+
+
 class RefmodInfo(BaseModel):
     name: str
     has_thumbnail: bool
+    # From embedded safetensors metadata on the render host (empty when unread/unavailable).
+    members: list[RefmodMemberInfo] = Field(default_factory=list)
 
 
 class ModelOption(BaseModel):

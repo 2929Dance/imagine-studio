@@ -199,10 +199,17 @@ def test_multiple_refmods_keep_order_settings_and_individual_hints(kind):
 def test_multiple_refmods_skip_disabled_hints_and_fall_back_to_loader_hint():
     refs = [RefmodRef(name="runa_refMod", strength=0), RefmodRef(name="mio_refMod")]
     g = h3(refmods=refs, refmod_hints={"mio_refMod": "identity: Mio"})
-    assert g["refmod_prompt"]["inputs"]["string_a"] == "<Subject 2>: identity: Mio"
+    assert g["refmod_prompt"]["inputs"]["string_a"] == "<Subject 1>: identity: Mio"
     assert "require_refmods" in g
     assert h3(refmods=refs)["refmod_prompt"]["inputs"]["string_a"] == ["5647", 1]
     assert "refmod_prompt" not in h3(refmods=refs, include_refmod_hint=False)
+
+
+def test_subject_hints_skip_motion_and_motion_only_skips_hint_block():
+    refs = [RefmodRef(name="pussyjob"), RefmodRef(name="mio_refMod")]
+    g = h3(refmods=refs, refmod_hints={"mio_refMod": "identity: Mio"})
+    assert g["refmod_prompt"]["inputs"]["string_a"] == "<Subject 1>: identity: Mio"
+    assert "refmod_prompt" not in h3(refmods=[RefmodRef(name="pussyjob")], include_refmod_hint=False)
 
 
 def test_zero_strength_refmod_can_be_disabled():
