@@ -7,7 +7,9 @@ Downloaded weight names, sources, and paths are listed in [Model files](model-fi
 - `sfw`: stock Moss Image SFT model
 - `nsfw`: Moody Moss Mix V6 plus the optional PornMaster fast-motion LoRA
 
-Profiles are selected in **Settings > Model files**. Both profiles include the MotionTie H3 resources and Mio/Runa RefMods when the setup profile makes them available. HandTie is selectable when its checkpoint is present under `models/diffusion_models/`.
+Profiles are selected in **Settings > Model files**. Both profiles include the MotionTie H3 resources and Mio/Runa RefMods when the setup profile makes them available. HandTie is selectable when its checkpoint is present under `models/diffusion_models/h3/`.
+
+Drop-in diffusion checkpoints are selectable too: put extra `.safetensors` files in `models/diffusion_models/h3/` (video / H3 Still) or `models/diffusion_models/moss/` (Moss Image). They appear in the Model menu with the file stem as the label.
 
 ## RefMods
 
@@ -30,4 +32,4 @@ H3 enhancement reads embedded RefMod descriptions and associates them with `<Sub
 
 H3 videos support the Motion LoRA slider from the NSFW profile. H3 Still requires the Fizgig H3 Still ComfyUI node.
 
-Supported H3 checkpoints are MotionTie (default) and HandTie. H3 uses Sol VAEs for video and the compatible MT video/audio VAEs for H3 Still and video conditioning.
+Supported H3 checkpoints are MotionTie (default), HandTie, and any drop-ins under `diffusion_models/h3/`. H3 uses Sol VAEs for video and the compatible MT video/audio VAEs for H3 Still and video conditioning.

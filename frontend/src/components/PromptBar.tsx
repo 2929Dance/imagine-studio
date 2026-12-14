@@ -48,6 +48,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const [choices, remember] = useChoices()
   const h3Model = req.h3.model ?? choices.h3_model ?? caps?.h3_model
   const h3Sampler = req.h3.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
+  const mossModel = req.image.moss_model ?? choices.moss_model ?? caps?.moss_model ?? undefined
   // "@name" selects a refmod for video, editing, or a new H3 Still image.
   const isNewImage = req.kind === 'image'
   const h3Edit = isEdit
@@ -74,7 +75,12 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
       ...r, ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}), ...(r.name === name ? patch : {}),
     })) })
   const withChoices = (r: JobCreate): JobCreate =>
-    ({ ...r, image: { ...r.image, model: r.kind === 'image' ? (r.h3.refmods.length ? 'h3still' : imageModel) : r.image.model },
+    ({ ...r, image: {
+      ...r.image,
+      model: r.kind === 'image' ? (r.h3.refmods.length ? 'h3still' : imageModel) : r.image.model,
+      moss_model: r.kind === 'image' && !(r.h3.refmods.length) && imageModel === 'moss'
+        ? (mossModel ?? null) : r.image.moss_model,
+    },
       h3: { ...r.h3, model: h3Model ?? null, sampler: h3Sampler ?? null } })
 
   const taRef = useRef<HTMLTextAreaElement>(null)
@@ -283,6 +289,11 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             onChange={(v) => { if (v === 'moss' || v === 'h3still') { setParams({ model: v }); remember({ image_model: v }) } }}
             options={asOptions(caps.image_models).map((o) => hasRef && o.value === 'moss'
               ? { ...o, disabled: true, title: t('refsRequireH3') } : o)} />
+        )}
+        {isNewImage && !hasRef && activeImageModel === 'moss' && caps && (caps.moss_models?.length ?? 0) > 0 && (
+          <Menu label={t('model')} display={shown(caps.moss_models, mossModel)} value={mossModel ?? ''}
+            onChange={(v) => { setParams({ moss_model: v }); remember({ moss_model: v }) }}
+            options={asOptions(caps.moss_models)} />
         )}
         {isVideo ? (
           <>

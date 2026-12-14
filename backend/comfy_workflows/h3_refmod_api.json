@@ -1,7 +1,7 @@
 {
   "5488": {
     "inputs": {
-      "clip_name": "qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
+      "clip_name": "h3/qwen3vl_32b_minimax_h3_int4_convrot.safetensors",
       "type": "minimax",
       "device": "default"
     },
@@ -14,7 +14,7 @@
   },
   "5489": {
     "inputs": {
-      "vae_name": "minimax_h3_sol_vae_int8_convrot.safetensors"
+      "vae_name": "h3/minimax_h3_sol_vae_int8_convrot.safetensors"
     },
     "class_type": "VAELoader",
     "_meta": {
@@ -25,7 +25,7 @@
   },
   "5490": {
     "inputs": {
-      "vae_name": "minimax_h3_audio_vae_mt_fp32.safetensors"
+      "vae_name": "h3/minimax_h3_audio_vae_mt_fp32.safetensors"
     },
     "class_type": "VAELoader",
     "_meta": {
@@ -203,7 +203,7 @@
       "suppress_default_preview": true,
       "preview_frames": 24,
       "preview_fps": 12,
-      "tiny_vae": "taeh3.safetensors",
+      "tiny_vae": "h3/taeh3.safetensors",
       "model": [
         "5651",
         0

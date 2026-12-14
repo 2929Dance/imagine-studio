@@ -73,6 +73,8 @@ def test_pod_local_model_paths_select_profile(monkeypatch):
     sfw = entrypoint.pod_local_model_paths("sfw")
     nsfw = entrypoint.pod_local_model_paths("nsfw")
 
-    assert Path("diffusion_models/moss_image_sft_int8_convrot.safetensors") in sfw
-    assert Path("diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors") in nsfw
-    assert Path("diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors") in sfw
+    assert Path("diffusion_models/moss/moss_image_sft_int8_convrot.safetensors") in sfw
+    assert Path("diffusion_models/moss/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors") in nsfw
+    assert Path("diffusion_models/h3/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors") in sfw
+    assert Path("text_encoders/h3/qwen3vl_32b_minimax_h3_int4_convrot.safetensors") in sfw
+    assert Path("vae/moss/flux2-vae_small.safetensors") in sfw

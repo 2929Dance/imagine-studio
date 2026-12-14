@@ -164,12 +164,13 @@ async def test_token_is_sent_to_civitai(tmp_path, monkeypatch):
 
 def test_h3_vae_manifest():
     manifest = json.loads((Path(__file__).parent.parent / "models.json").read_text(encoding="utf8"))
-    vaes = {item["dest"]: item for item in manifest if item["dest"].startswith("vae/minimax_h3_")}
-    sol = "vae/minimax_h3_sol_vae_int8_convrot.safetensors"
-    still = "vae/minimax_h3_video_vae_mt_fp16.safetensors"
-    audio = "vae/minimax_h3_audio_vae_mt_fp32.safetensors"
+    vaes = {item["dest"]: item for item in manifest if "/h3/minimax_h3_" in item["dest"]}
+    sol = "vae/h3/minimax_h3_sol_vae_int8_convrot.safetensors"
+    still = "vae/h3/minimax_h3_video_vae_mt_fp16.safetensors"
+    audio = "vae/h3/minimax_h3_audio_vae_mt_fp32.safetensors"
     assert set(vaes) == {sol, still, audio}
-    assert vaes[sol]["repo"] == "Comfy-Org/MiniMax-H3" and vaes[sol]["file"] == sol
+    assert vaes[sol]["repo"] == "Comfy-Org/MiniMax-H3"
+    assert vaes[sol]["file"] == "vae/minimax_h3_sol_vae_int8_convrot.safetensors"
     assert vaes[audio]["repo"] == "lovartai/H3-VAE-MT"
     assert vaes[still]["repo"] == "lovartai/H3-VAE-MT"
     assert vaes[still]["file"] == "comfy/minimax_h3_video_vae_mt_fp16.safetensors"
@@ -178,7 +179,7 @@ def test_h3_vae_manifest():
 
 def test_model_credit_pages_are_separate_from_download_urls():
     items = {item.dest: item for item in load_items(Path(__file__).parent.parent / "models.json")}
-    motion = items["loras/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"]
+    motion = items["loras/h3/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"]
     assert motion.url == "https://civitai.com/api/download/models/3408385"
     assert motion.civitai
     assert motion.credit_url == (
@@ -204,11 +205,12 @@ async def test_motiontie_is_installed_for_both_profiles(tmp_path, monkeypatch, p
     assert len(models) == 1
     item = models[0]
     assert item["repo"] == "sandpies/cleantie-v2Sing-hybrid"
-    assert item["file"] == item["dest"] == f"diffusion_models/{filename}"
+    assert item["file"] == f"diffusion_models/{filename}"
+    assert item["dest"] == f"diffusion_models/h3/{filename}"
     assert "profile" not in item
     motion_loras = [item for item in manifest if item["dest"].startswith("loras/")]
     assert len(motion_loras) == 1 and motion_loras[0]["profile"] == "nsfw"
-    assert motion_loras[0]["dest"].endswith("PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors")
+    assert motion_loras[0]["dest"] == "loras/h3/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"
     assert motion_loras[0]["url"] == "https://civitai.com/api/download/models/3408385"
     manifest_path = tmp_path / "models.json"
     manifest_path.write_text(json.dumps(models), encoding="utf8")

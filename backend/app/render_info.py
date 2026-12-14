@@ -86,14 +86,13 @@ def list_refmods(refmod_dir: Path) -> list[RefmodInfo]:
 
 def build_render_info(settings: Settings) -> RenderInfo:
     models = settings.models_dir
-    h3_names = [spec["unet"] for spec in wf.H3_MODELS.values() if spec.get("unet")]
     vae_names = sorted({*wf.H3_VAES.values(), *wf.H3_STILL_VAES.values()})
     return RenderInfo(
         version=2,
         low_vram=settings.low_vram,
-        h3_unets=_present(models / "diffusion_models", h3_names),
+        h3_unets=wf.list_family_unets(models, "h3"),
         vaes=_present(models / "vae", vae_names),
-        moss_unets=_present(models / "diffusion_models", list(wf.MOSS_MODELS)),
+        moss_unets=wf.list_family_unets(models, "moss"),
         motion_lora=(models / "loras" / wf.MOTION_LORA_FILE).is_file(),
         refmods=list_refmods(settings.refmod_dir),
     )
@@ -107,8 +106,11 @@ def refmod_thumbnail_path(refmod_dir: Path, name: str) -> Path | None:
     return thumbnail
 
 
-def create_render_info_app(settings: Settings | None = None) -> FastAPI:
+def create_render_info_app(settings: Settings | None = None, *, migrate: bool = True) -> FastAPI:
     settings = settings or Settings()
+    if migrate:
+        from .models_layout import ensure_model_layout
+        ensure_model_layout(settings.models_dir)
     app = FastAPI(title="Imagine Studio Render", version="0.1.0")
 
     @app.middleware("http")
@@ -210,4 +212,14 @@ async def read_render_info(http: httpx.AsyncClient, base: str) -> RenderInfo:
     return RenderInfo.model_validate(response.json())
 
 
-app = create_render_info_app()
+# Lazy so Studio imports of RenderInfoClient do not run layout migration.
+_app: FastAPI | None = None
+
+
+def __getattr__(name: str):
+    global _app
+    if name == "app":
+        if _app is None:
+            _app = create_render_info_app()
+        return _app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

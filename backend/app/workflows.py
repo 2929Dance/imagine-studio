@@ -22,9 +22,10 @@ H_LENGTH_NODE = "5508"  # output 1 = frame count
 H_SCHEDULER = "5501"
 H_LORA, H_PREVIEW = "5651", "5525"  # the first LoRA loader (the rest chain after it) and the node that takes the final model for previews
 MOTION_LORA = "motion_lora"
-MOTION_LORA_FILE = "PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"
+MOTION_LORA_FILE = "h3/PornMaster_MMH3_Fast_motion_slider_V2_blocks30.safetensors"
 MOTION_LORA_AIR = "urn:air:minimaxh3:lora:civitai:2948513@3408385+3300137"
 H_UNET = "5509"
+H_CLIP = "5488"
 H_VAE_VIDEO, H_VAE_AUDIO = "5489", "5490"
 H_SAMPLER = "5496"  # KSamplerSelect; the scheduler is H_SCHEDULER
 H_SAMPLER_ADVANCED = "5504"  # SamplerCustomAdvanced
@@ -43,19 +44,22 @@ H3_SAMPLERS = {
     "lcm_beta57": dict(sampler="lcm", scheduler="beta57", label="LCM / beta57",
                        note="The pair MotionTie recommends: bigger early steps, finer ones near the end."),
 }
-# H3 videos use the Sol video VAE and the MT audio VAE (files in models/vae).
-H3_VAES = dict(video="minimax_h3_sol_vae_int8_convrot.safetensors", audio="minimax_h3_audio_vae_mt_fp32.safetensors")
+# Paths are relative to each ComfyUI type root (models/vae/h3/… → vae_name "h3/…").
+H3_CLIP = "h3/qwen3vl_32b_minimax_h3_int4_convrot.safetensors"
+H3_TINY_VAE = "h3/taeh3.safetensors"
+# H3 videos use the Sol video VAE and the MT audio VAE.
+H3_VAES = dict(video="h3/minimax_h3_sol_vae_int8_convrot.safetensors", audio="h3/minimax_h3_audio_vae_mt_fp32.safetensors")
 # Fizgig's single-frame decoder needs the MT video VAE, not Sol's decoder interface.
-H3_STILL_VAES = {**H3_VAES, "video": "minimax_h3_video_vae_mt_fp16.safetensors"}
+H3_STILL_VAES = {**H3_VAES, "video": "h3/minimax_h3_video_vae_mt_fp16.safetensors"}
 MIO_REFMOD_AIR = "urn:air:minimaxh3:unknown:civitai:3020701@3429772+3414213"
 RUNA_REFMOD_AIR = "urn:air:minimaxh3:lora:civitai:3073354@3501538+3414211"
 REFMOD_RESOURCES = {"mio": MIO_REFMOD_AIR, "runa": RUNA_REFMOD_AIR}
 # CleanTie-family turbo INT8 merges: already baked, so do not stack turbo/anatomy LoRAs.
 H3_MODELS = {
-    "motiontie": dict(unet="motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
+    "motiontie": dict(unet="h3/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors", label="MotionTie",
                       note="Sharper motion & close-ups on the HandTie anatomy spine. Recommended sampler: lcm / beta57.",
                       resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]),
-    "handtie": dict(unet="handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors", label="HandTie",
+    "handtie": dict(unet="h3/handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors", label="HandTie",
                     note="Classic anatomy spine with LoRA headroom (0.2–0.6). Same 8-step turbo bake as MotionTie.",
                     resources=["urn:air:minimaxh3:checkpoint:civitai:3061357@3484189+3405533"]),
 }
@@ -74,12 +78,62 @@ H_MODELS = [
     "urn:air:minimaxh3:diffusionmodel:civitai:2821932@3216500+3086408",  # ref2va pruned int8
 ]
 # Moss base models, best first. The SFT checkpoint is the stock one the setup script downloads for the SFW profile.
-MOSS_MODELS = ["Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "moss_image_sft_int8_convrot.safetensors"]
-M_UNET = "18:1"
+MOSS_MODELS = ["moss/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors", "moss/moss_image_sft_int8_convrot.safetensors"]
+MOSS_MODEL_INFO = {
+    MOSS_MODELS[0]: dict(label="Moody Moss Mix", note="NSFW Moss Image base checkpoint (Moody Moss Mix V6.0)."),
+    MOSS_MODELS[1]: dict(label="Moss SFT", note="Stock Moss Image SFT checkpoint."),
+}
+MOSS_CLIP = "moss/qwen3.5_9b_w4a8_gptq.safetensors"
+MOSS_VAE = "moss/flux2-vae_small.safetensors"
+M_UNET, M_CLIP, M_VAE = "18:1", "18:2", "18:3"
 IMAGE_MODELS = {
     "moss": dict(label="MOSS Image · Quality", note="MOSS Image text-to-image generation."),
     "h3still": dict(label="H3 Still · Fast", note="MiniMax H3 renders a single frame.", node="FizgigH3StillLatent"),
 }
+
+
+def list_family_unets(models_dir: Path, family: str) -> list[str]:
+    """Comfy-relative paths under diffusion_models/<family>/ (e.g. h3/foo.safetensors)."""
+    root = models_dir / "diffusion_models" / family
+    if not root.is_dir():
+        return []
+    out = []
+    for path in sorted(root.rglob("*.safetensors")):
+        if path.is_file():
+            out.append((Path(family) / path.relative_to(root)).as_posix())
+    return out
+
+
+def is_family_unet(name: str, family: str) -> bool:
+    """True for a safe Comfy-relative unet path in the family folder."""
+    if ".." in name or not name.startswith(f"{family}/") or not name.endswith(".safetensors"):
+        return False
+    return Path(name).as_posix() == name
+
+
+def diffusion_unet_path(models_dir: Path, comfy_rel: str) -> Path:
+    return models_dir / "diffusion_models" / comfy_rel
+
+
+def disk_rel(type_root: str, comfy_rel: str) -> str:
+    """Path under IMAGINE_MODELS_DIR for a Comfy-relative name in a type folder."""
+    return f"{type_root}/{comfy_rel}"
+
+
+def pod_bundle_paths(profile: str) -> list[str]:
+    """Default relative paths Runpod stages onto the Pod-disk ComfyUI models tree."""
+    moss = MOSS_MODELS[0] if profile == "nsfw" else MOSS_MODELS[1]
+    return [
+        disk_rel("text_encoders", H3_CLIP),
+        disk_rel("text_encoders", MOSS_CLIP),
+        disk_rel("diffusion_models", H3_MODELS["motiontie"]["unet"]),
+        disk_rel("vae", H3_VAES["video"]),
+        disk_rel("vae", H3_STILL_VAES["video"]),
+        disk_rel("vae", H3_VAES["audio"]),
+        disk_rel("vae_approx", H3_TINY_VAE),
+        disk_rel("vae", MOSS_VAE),
+        disk_rel("diffusion_models", moss),
+    ]
 
 
 def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
@@ -87,11 +141,31 @@ def available_loras(loras_dir: Path) -> list[tuple[str, float, str]]:
     return [x for x in H_LORAS if (loras_dir / x[0]).exists() or x[0] not in OPTIONAL_LORAS]
 
 
-def h3_resources(loras: list[tuple[str, float, str]] | None = None, model: str = "motiontie") -> list:
+def _dropin_spec(unet: str, family: str, note: str) -> dict:
+    return dict(unet=unet, label=Path(unet).stem, note=note, resources=[])
+
+
+def h3_spec(model: str) -> dict:
+    """Catalog entry or drop-in under diffusion_models/h3/."""
+    if model in H3_MODELS:
+        return H3_MODELS[model]
+    if is_family_unet(model, "h3"):
+        return _dropin_spec(model, "h3", "Drop-in H3 checkpoint.")
+    raise ValueError(f"unsupported H3 model: {model}")
+
+
+def h3_resources(model: str = "motiontie") -> list:
     """Credit the active H3 checkpoint."""
-    if model not in H3_MODELS:
-        raise ValueError(f"unsupported H3 model: {model}")
-    return list(H3_MODELS[model]["resources"])
+    return list(h3_spec(model).get("resources") or [])
+
+
+def moss_spec(unet: str) -> dict:
+    """Known Moss checkpoint metadata or a drop-in under diffusion_models/moss/."""
+    if unet in MOSS_MODEL_INFO:
+        return {"unet": unet, **MOSS_MODEL_INFO[unet]}
+    if is_family_unet(unet, "moss"):
+        return _dropin_spec(unet, "moss", "Drop-in Moss checkpoint.")
+    raise ValueError(f"unsupported Moss model: {unet}")
 
 
 def with_refmod_resources(resources: list, names: list[str]) -> list:
@@ -110,19 +184,27 @@ def with_motion_lora_resources(resources: list, strength: float) -> list:
 
 
 def moss_model(models_dir: Path, profile: str | None = None, remote: bool = False,
-               present: list[str] | None = None) -> str | None:
-    names = [MOSS_MODELS[0] if profile == "nsfw" else MOSS_MODELS[1]] if profile else MOSS_MODELS
+               present: list[str] | None = None, preferred: str | None = None) -> str | None:
+    if preferred is not None:
+        if not is_family_unet(preferred, "moss"):
+            return None
+        if present is not None:
+            return preferred if preferred in present else None
+        return preferred if diffusion_unet_path(models_dir, preferred).is_file() else None
+    names = [MOSS_MODELS[0] if profile == "nsfw" else MOSS_MODELS[1]] if profile else list(MOSS_MODELS)
     if present is not None:
         for name in names:
             if name in present:
                 return name
-        return None
+        return next((name for name in present if is_family_unet(name, "moss")), None)
     if remote and profile:
         return names[0]
     for name in names:
-        if (models_dir / "diffusion_models" / name).exists():
+        if diffusion_unet_path(models_dir, name).is_file():
             return name
-    return None
+    found = list_family_unets(models_dir, "moss")
+    return found[0] if found else None
+
 
 def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf8"))
@@ -130,8 +212,9 @@ def load(path: Path) -> dict:
 
 def build_moss(wf: dict, *, prompt: str, seed: int, aspect_ratio: str, megapixels: float, prefix: str, unet: str | None = None) -> dict:
     g = copy.deepcopy(wf)
-    if unet:
-        g[M_UNET]["inputs"]["unet_name"] = unet
+    g[M_UNET]["inputs"]["unet_name"] = unet or MOSS_MODELS[0]
+    g[M_CLIP]["inputs"]["clip_name"] = MOSS_CLIP
+    g[M_VAE]["inputs"]["vae_name"] = MOSS_VAE
     g[M_PROMPT]["inputs"]["value"] = prompt
     g[M_ENHANCE_SWITCH]["inputs"]["switch"] = False  # enhancement is done by llama.cpp
     g[M_LATENT]["inputs"]["batch_size"] = 1
@@ -232,12 +315,14 @@ def build_h3(
     spark: str | None = None,  # a SPARK_CLASSES entry when ComfyUI has Spark-H3 installed
 ) -> dict:
     g = copy.deepcopy(wf)
-    spec = H3_MODELS[model]
+    spec = h3_spec(model)
     g[H_SAMPLER]["inputs"]["sampler_name"] = H3_SAMPLERS[sampler]["sampler"]
     g[H_SCHEDULER]["inputs"]["scheduler"] = H3_SAMPLERS[sampler]["scheduler"]
+    g[H_CLIP]["inputs"]["clip_name"] = H3_CLIP
     g[H_VAE_VIDEO]["inputs"]["vae_name"] = H3_VAES["video"]
     g[H_VAE_AUDIO]["inputs"]["vae_name"] = H3_VAES["audio"]
     g[H_UNET]["inputs"]["unet_name"] = spec["unet"]
+    g[H_PREVIEW]["inputs"]["tiny_vae"] = H3_TINY_VAE
     del g[H_LORA]
     g[H_PREVIEW]["inputs"]["model"] = [H_UNET, 0]
     if motion_lora:

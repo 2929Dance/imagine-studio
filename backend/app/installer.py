@@ -75,6 +75,9 @@ def load_items(manifest: Path) -> list[Item]:
 class Installer:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         self.settings = settings
+        if not settings.web_only:
+            from .models_layout import ensure_model_layout
+            ensure_model_layout(settings.models_dir)
         self.items = load_items(settings.models_manifest) if (
             not settings.web_only or settings.models_manifest.is_file()
         ) else []

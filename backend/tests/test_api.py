@@ -219,9 +219,10 @@ class FakeComfy:
 
 def install_vaes(models):
     """Every H3 generation needs the VAEs; the fake models folder gets empty stand-ins."""
-    (models / "vae").mkdir(parents=True, exist_ok=True)
     for name in set(w.H3_VAES.values()) | set(w.H3_STILL_VAES.values()):
-        (models / "vae" / name).touch()
+        path = models / "vae" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
 
 
 def write_refmod(path, metadata=None):
@@ -239,7 +240,7 @@ def ctx(tmp_path, monkeypatch):
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     install_vaes(tmp_path / "models")
     unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
-    unet.parent.mkdir(parents=True)
+    unet.parent.mkdir(parents=True, exist_ok=True)
     unet.touch()
     s = Settings(data_dir=tmp_path / "data", models_dir=tmp_path / "models")
     llm, comfy = FakeLlm(), FakeComfy()
@@ -322,8 +323,9 @@ def test_capabilities_follow_render_inventory_without_local_union(ctx, monkeypat
     (settings.refmod_dir).mkdir(parents=True, exist_ok=True)
     (settings.refmod_dir / "local_only.safetensors").touch()
     (settings.refmod_dir / "local_only.png").touch()
-    (settings.models_dir / "diffusion_models").mkdir(parents=True, exist_ok=True)
-    (settings.models_dir / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]).touch()
+    unet = settings.models_dir / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+    unet.parent.mkdir(parents=True, exist_ok=True)
+    unet.touch()
 
     report = RenderInfo(
         low_vram=True,
@@ -643,8 +645,7 @@ def test_text_to_image_model_and_remix(ctx):
     assert asset["params"]["image_model"] == "h3still" and asset["workflow"]["file"] == "h3_refmod_api.json"
     from app.worker import source_image_resources
     settings = c.app.state.deps.settings
-    assert c.portal.call(source_image_resources, c.app.state.deps.db, asset["id"], settings) == w.h3_resources(
-        w.available_loras(settings.loras_dir), "motiontie")
+    assert c.portal.call(source_image_resources, c.app.state.deps.db, asset["id"], settings) == w.h3_resources("motiontie")
     remix = c.post(f"/api/assets/{asset['id']}/remix", params={"reuse_prompt": True}).json()
     assert remix["kind"] == "image" and remix["image"]["model"] == "h3still"
     assert remix["h3"]["model"] == "motiontie" and remix["h3"]["steps"] == 10 and remix["reuse_enhanced_prompt"] == asset["enhanced_prompt"]
@@ -985,13 +986,13 @@ def test_h3_model_setting(tmp_path, monkeypatch):
         r = c.post("/api/jobs", json=body)
         assert r.status_code == 422 and "motiontie" in r.text  # the checkpoint is not installed
         unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
-        unet.parent.mkdir(parents=True)
+        unet.parent.mkdir(parents=True, exist_ok=True)
         unet.touch()
         r = c.post("/api/jobs", json=body)
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
         g = comfy.graphs[-1]
-        assert g["5509"]["inputs"]["unet_name"] == unet.name
+        assert g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
         assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (w.H3_VAES["video"], w.H3_VAES["audio"])
         video = c.get("/api/assets").json()[0]
         assert video["params"]["h3_model"] == "motiontie"
@@ -1053,8 +1054,9 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
     monkeypatch.setattr("app.worker._video_size", lambda data: (480, 704))
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     models = tmp_path / "models"
-    (models / "vae").mkdir()
-    (models / "vae" / "minimax_h3_video_vae_mt_fp16.safetensors").touch()
+    still_vae = models / "vae" / w.H3_STILL_VAES["video"]
+    still_vae.parent.mkdir(parents=True, exist_ok=True)
+    still_vae.touch()
     unet = models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
     comfy = FakeComfy()
     with TestClient(create_app(Settings(data_dir=tmp_path / "data", models_dir=models), comfy, FakeLlm())) as c:
@@ -1062,7 +1064,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert (caps["h3_model"], caps["h3_sampler"]) == ("motiontie", "default")
         assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False, "handtie": False}
         assert w.H3_VAES["video"] in caps["h3_models"][0]["reason"]  # no VAEs yet: no video can be made at all
-        assert caps["h3_models"][0]["reason"].startswith("motiontie_")  # the checkpoint is named first
+        assert "h3/motiontie_" in caps["h3_models"][0]["reason"]  # the checkpoint is named first
         assert not next(o for o in caps["image_models"] if o["id"] == "h3still")["available"]
 
         video = {"kind": "video", "prompt": "x"}
@@ -1075,7 +1077,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         r = c.post("/api/jobs", json={**video, "h3": {"model": "nope"}})
         assert r.status_code == 422 and "unknown choice" in r.text
 
-        unet.parent.mkdir(parents=True)
+        unet.parent.mkdir(parents=True, exist_ok=True)
         unet.touch()
         assert c.get("/api/capabilities").json()["h3_models"][0]["available"]
         for removed in ("default", "silktie"):
@@ -1086,12 +1088,12 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         r = c.post("/api/jobs", json={**video, "h3": {"model": "motiontie"}})
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"
-        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == unet.name
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
         first = c.get("/api/assets").json()[0]
         assert first["params"]["h3_model"] == "motiontie"
 
         wait(c, c.post("/api/jobs", json=video).json()["id"])  # no choice: the server default
-        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == unet.name
+        assert comfy.graphs[-1]["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
         assert c.get("/api/assets").json()[0]["params"]["h3_model"] == "motiontie"
 
         # a remix keeps what the video was made with; so does a post-processed copy
@@ -1121,7 +1123,7 @@ def test_models_are_chosen_per_job(tmp_path, monkeypatch):
         assert g[w.H_SCHEDULER]["inputs"]["steps"] == 6
         assert cond["class_type"] == "MiniMaxH3ReferenceToVideo" and cond["inputs"]["ref_images.ref_image_0"] == ["edit_scale", 0]
         assert g["5510:523"]["inputs"]["value"] == "<Picture 1> and red" and g["edit_scale"]["inputs"]["megapixels"] == 2.5
-        assert g["edit_load"]["inputs"]["image"] in comfy.uploads and g["5509"]["inputs"]["unet_name"] == unet.name
+        assert g["edit_load"]["inputs"]["image"] in comfy.uploads and g["5509"]["inputs"]["unet_name"] == w.H3_MODELS["motiontie"]["unet"]
         made = [a for a in c.get("/api/assets").json() if a["params"].get("edit_model") == "h3still"][0]
         assert made["params"]["op"] == "edit" and made["params"]["h3_model"] == "motiontie" and made["source_asset_id"] == src
         remix = c.post(f"/api/assets/{made['id']}/remix").json()
@@ -1159,7 +1161,7 @@ def test_h3_sampler_choice(tmp_path, monkeypatch):
     (tmp_path / "models" / "refmods").mkdir(parents=True)
     install_vaes(tmp_path / "models")
     unet = tmp_path / "models" / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
-    unet.parent.mkdir(parents=True)
+    unet.parent.mkdir(parents=True, exist_ok=True)
     unet.touch()
     comfy = FakeComfy()
     comfy.schedulers = ["simple", "beta"]  # ComfyUI has not been restarted since the node learned beta57
@@ -1226,8 +1228,9 @@ def test_character_reference_models(tmp_path, monkeypatch):
         assert r.status_code == 422 and "no H3 Still node" in r.text
         comfy.nodes = {"FizgigH3StillLatent": {}}
         assert c.post("/api/jobs", json={**still, "h3": {**still["h3"], "model": "nope"}}).status_code == 422
-        (models / "diffusion_models").mkdir(exist_ok=True)
-        (models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]).touch()
+        unet = models / "diffusion_models" / w.H3_MODELS["motiontie"]["unet"]
+        unet.parent.mkdir(parents=True, exist_ok=True)
+        unet.touch()
         r = c.post("/api/jobs", json=still)
         assert r.status_code == 202, r.text
         assert wait(c, r.json()["id"])["status"] == "done"

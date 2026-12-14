@@ -167,6 +167,26 @@ def node_tools() -> tuple[Path, Path]:
     raise RuntimeError("Node.js 20.19+ or 22.12+ is required for the frontend; install it and rerun")
 
 
+def ensure_model_layout() -> None:
+    """Create h3/moss folders and move known flat weights from older installs."""
+    backend = str(ROOT / "backend")
+    if backend not in sys.path:
+        sys.path.insert(0, backend)
+    try:
+        from app.models_layout import ensure_model_layout as migrate
+    except ImportError:
+        info("model layout helper missing; skipping family folder migration")
+        return
+    moved = migrate(MODELS_DIR)
+    if not moved:
+        info(f"model family folders ready under {MODELS_DIR}")
+        return
+    for source, destination in moved:
+        src = source.relative_to(MODELS_DIR).as_posix()
+        dst = destination.relative_to(MODELS_DIR).as_posix()
+        info(f"moved {src} -> {dst}")
+
+
 def write_model_paths() -> None:
     path = COMFY_DIR / "extra_model_paths.yaml"
     text = (
@@ -323,6 +343,7 @@ def setup_comfy(args: argparse.Namespace) -> None:
     install_spark(python, update=args.update)
     step("Model paths")
     write_model_paths()
+    ensure_model_layout()
 
 
 def download(url: str, destination: Path) -> None:
@@ -498,6 +519,9 @@ def main(argv: list[str] | None = None) -> int:
             run([sys.executable, ROOT / "scripts" / "install_demo.py"])
         if not args.skip_comfy:
             setup_comfy(args)
+        else:
+            step("Model layout")
+            ensure_model_layout()
         if not args.skip_llama:
             install_llama(args)
         if not args.skip_app:
