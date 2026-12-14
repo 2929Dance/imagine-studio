@@ -35,8 +35,15 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
+def _reject_refusal(text: str) -> None:
+    """LLMs sometimes answer with a policy refusal instead of a prompt; retry that."""
+    if re.search(r"i cannot fulfill", text, re.IGNORECASE):
+        raise EnhanceError("LLM refused the request")
+
+
 def finalize_image(text: str) -> str:
     text = _clean(text)
+    _reject_refusal(text)
     if len(text) < 10:
         raise EnhanceError("empty or too short image prompt")
     return text
@@ -56,8 +63,10 @@ def _mention_music(body: str, starts: list[int]) -> str:
 
 def finalize_h3(text: str, mode: H3Mode) -> str:
     """Best-effort cleanup: strip preamble and mention music when keys match. Never reject for format —
-    IQ2 models often typo field names, and a near-miss prompt still renders better than a failed job."""
+    IQ2 models often typo field names, and a near-miss prompt still renders better than a failed job.
+    Refusals ("I cannot fulfill…") still raise so enhance can retry."""
     text = _clean(text)
+    _reject_refusal(text)
     start = text.find(H3_KEYS[0])
     if start >= 0:
         body = text[start:]
@@ -327,7 +336,9 @@ async def enhance(
     last_error = "no attempts"
     for attempt in range(max_attempts):
         attempt_seed = seed + attempt
-        message = user_message if attempt == 0 else f"{user_message} prompt: "
+        # Trailing cue steers the model to emit the prompt body instead of a short refusal.
+        message = (f"{user_message}\n\nFull-length prompt:" if attempt == 0
+                   else f"{user_message} prompt: ")
         chunks: list[str] = []
         async for chunk in llm.stream(system, message, attempt_seed, temperature):
             chunks.append(chunk)

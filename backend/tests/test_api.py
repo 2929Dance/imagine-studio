@@ -107,8 +107,48 @@ def test_enhance_retry_appends_prompt_suffix():
 
     result = asyncio.run(run())
     assert result.attempts == 2 and result.seed == 8
-    assert llm.calls == [("a fox", 7), ("a fox prompt: ", 8)]
+    assert llm.calls == [("a fox\n\nFull-length prompt:", 7), ("a fox prompt: ", 8)]
     assert result.prompt == "a long enough image prompt"
+
+
+def test_enhance_retries_on_cannot_fulfill():
+    from app.enhance import H3Mode, enhance, finalize_h3, finalize_image
+
+    class RefusingThenOk:
+        def __init__(self):
+            self.calls = []
+
+        async def stream(self, system, user, seed, temperature):
+            self.calls.append((user, seed))
+            if len(self.calls) == 1:
+                yield "I cannot fulfill this request."
+            else:
+                yield "a long enough image prompt"
+
+    llm = RefusingThenOk()
+    result = asyncio.run(enhance(
+        llm, kind="image", user_message="a fox", seed=1, temperature=1.0, finalize=finalize_image,
+    ))
+    assert result.attempts == 2 and result.prompt == "a long enough image prompt"
+
+    class RefusingH3:
+        def __init__(self):
+            self.n = 0
+
+        async def stream(self, system, user, seed, temperature):
+            self.n += 1
+            if self.n == 1:
+                yield "Sorry — I cannot fulfill that."
+            else:
+                from app.enhance import H3_KEYS
+                yield "\n".join(f"{k} ok" for k in H3_KEYS) + "\n[Shot 1] scene"
+
+    h3 = RefusingH3()
+    out = asyncio.run(enhance(
+        h3, kind="video", user_message="dance", seed=3, temperature=1.0,
+        finalize=lambda text: finalize_h3(text, H3Mode.T2VA),
+    ))
+    assert out.attempts == 2 and "integrated_multimodal_description:" in out.prompt
 
 
 class FakeLlm:
