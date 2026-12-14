@@ -113,7 +113,7 @@ export const fr = {
   upscaleFps: 'Agrandissement / FPS', upscaleFpsHelp: 'Agrandir ou interpoler les images pour créer une nouvelle vidéo',
   resolution: 'Résolution', keep: 'Conserver', frameRate: 'Images par seconde', run: 'Exécuter',
   newVideoHelp: 'Crée une nouvelle vidéo ; l’original est conservé.',
-  noVideoFrame: 'Une vidéo ne peut pas servir de première image. Sélectionnez une image à animer.',
+  noVideoFrame: 'Sélectionnez une image ou une vidéo avec une affiche pour animer ou modifier.',
   deleteItemTitle: 'Supprimer cet élément ?', irreversible: 'Cette action est irréversible.',
   deleteDerived: { one: 'Son {count} élément dérivé sera également supprimé. Cette action est irréversible.', other: 'Ses {count} éléments dérivés seront également supprimés. Cette action est irréversible.' },
   upscaled: 'Agrandie', interpolated: 'Interpolée',

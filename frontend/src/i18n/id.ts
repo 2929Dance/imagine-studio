@@ -106,7 +106,7 @@ export const id = {
   upscaleFps: 'Perbesar / FPS', upscaleFpsHelp: 'Perbesar dan/atau interpolasi frame menjadi video baru',
   resolution: 'Resolusi', keep: 'Pertahankan', frameRate: 'Laju frame', run: 'Jalankan',
   newVideoHelp: 'Membuat video baru; video asli tetap disimpan.',
-  noVideoFrame: 'Video tidak dapat menjadi frame pertama. Pilih gambar untuk dianimasikan.',
+  noVideoFrame: 'Pilih gambar atau video berposter untuk dianimasikan atau diedit.',
   deleteItemTitle: 'Hapus item ini?', irreversible: 'Tindakan ini tidak dapat dibatalkan.',
   deleteDerived: { other: '{count} item turunannya juga akan dihapus. Tindakan ini tidak dapat dibatalkan.' },
   upscaled: 'Diperbesar', interpolated: 'Diinterpolasi',

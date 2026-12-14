@@ -125,7 +125,7 @@ export const de = {
   upscaleFps: 'Hochskalieren / FPS', upscaleFpsHelp: 'Frames in ein neues Video hochskalieren und/oder interpolieren',
   resolution: 'Auflösung', keep: 'Behalten', frameRate: 'Bildrate', run: 'Ausführen',
   newVideoHelp: 'Erstellt ein neues Video; das Original bleibt erhalten.',
-  noVideoFrame: 'Videos können kein erster Frame sein. Wähle ein Bild zur Animation.',
+  noVideoFrame: 'Wähle ein Bild oder ein Video mit Poster zum Animieren oder Bearbeiten.',
   deleteItemTitle: 'Dieses Element löschen?', irreversible: 'Dies kann nicht rückgängig gemacht werden.',
   deleteDerived: { one: 'Sein {count} abgeleitetes Element wird ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.', other: 'Seine {count} abgeleiteten Elemente werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.' },
   upscaled: 'Hochskaliert', interpolated: 'Interpoliert',

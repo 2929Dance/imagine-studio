@@ -106,7 +106,7 @@ export const zh_CN = {
   upscaleFps: '放大 / 帧率', upscaleFpsHelp: '通过放大和/或插帧创建新视频',
   resolution: '分辨率', keep: '保持不变', frameRate: '帧率', run: '运行',
   newVideoHelp: '将创建新视频，原视频会保留。',
-  noVideoFrame: '视频不能作为首帧。请选择要制作动画的图片。',
+  noVideoFrame: '请选择图片或带海报的视频以进行动画或编辑。',
   deleteItemTitle: '删除此项目？', irreversible: '此操作无法撤销。',
   deleteDerived: { other: '其 {count} 个派生项目也将被删除。此操作无法撤销。' },
   upscaled: '已放大', interpolated: '已插帧',

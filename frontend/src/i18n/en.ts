@@ -126,7 +126,7 @@ export const en = {
   upscaleFps: 'Upscale / FPS', upscaleFpsHelp: 'Upscale and/or interpolate frames into a new video',
   resolution: 'Resolution', keep: 'Keep', frameRate: 'Frame rate', run: 'Run',
   newVideoHelp: 'Creates a new video; the original is kept.',
-  noVideoFrame: "Videos can't be a first frame. Select an image to animate it.",
+  noVideoFrame: 'Select an image or a video with a poster to animate or edit.',
   deleteItemTitle: 'Delete this item?', irreversible: "This can't be undone.",
   deleteDerived: { one: 'Its {count} derived item will be deleted too. This can’t be undone.', other: 'Its {count} derived items will be deleted too. This can’t be undone.' },
   upscaled: 'Upscaled', interpolated: 'Interpolated',
