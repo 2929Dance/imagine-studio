@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 
 const KEY = 'imagine.generationChoices'
 
-/** The last sampler and refmod copies picked in the generation options. */
+/** The last model/sampler picks remembered across prompt bars. */
 export interface Choices {
-  h3_model?: string; h3_sampler?: string; ref_copies?: number
+  h3_model?: string; h3_sampler?: string
   image_model?: 'moss' | 'h3still'; moss_model?: string
 }
 

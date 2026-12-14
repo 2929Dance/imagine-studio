@@ -78,9 +78,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const activeImageModel = hasRef ? 'h3still' : imageModel
   const h3still = h3Edit || (isNewImage && activeImageModel === 'h3still')
   const updateRefmod = (name: string, patch: Partial<RefmodRef>) =>
-    setH3({ refmods: refmods.map((r) => ({
-      ...r, ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}), ...(r.name === name ? patch : {}),
-    })) })
+    setH3({ refmods: refmods.map((r) => (r.name === name ? { ...r, ...patch } : r)) })
   const withChoices = (r: JobCreate): JobCreate =>
     ({ ...r, image: {
       ...r.image,
@@ -147,8 +145,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   }
 
   const buildReq = (): JobCreate => {
-    const selected = refmods.map((r) => ({ ...r, ...(isNewImage ? { strength: 1 } : {}),
-      ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}) }))
+    const selected = refmods.map((r) => ({ ...r, ...(isNewImage ? { strength: 1 } : {}) }))
     // Motion LoRA is video-only; drop a leftover weight when submitting an image/edit.
     return { ...req, h3: { ...req.h3, refmods: selected, motion_lora: isVideo ? req.h3.motion_lora : 0 } }
   }
@@ -327,7 +324,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                 prompt: removed.length ? extractMentions(req.prompt, removed).prompt : req.prompt,
                 h3: { ...req.h3, refmods: !name ? [] : names.includes(name)
                   ? refmods.filter((r) => r.name !== name)
-                  : [...refmods, { name, strength: 1, ...(!isVideo ? { copies: choices.ref_copies ?? 1 } : {}) }] },
+                  : [...refmods, { name, strength: 1 }] },
               })
             }}
             options={[
@@ -405,20 +402,6 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                     onChange={(v) => { setH3({ sampler: v }); remember({ h3_sampler: v }) }} options={asOptions(caps.h3_samplers)} />
                 </>
               )}
-              {!isVideo && refmods.map((refmod) => {
-                const refCopies = refmod.copies ?? choices.ref_copies ?? 1
-                return <Menu key={refmod.name} label={refmods.length > 1 ? t('namedCopies', { name: refmodLabel(refmod.name) }) : t('copies')} display={number(refCopies)} value={refCopies} onChange={() => {}} options={[]}>
-                  <label className="strength solo" title={t('copiesHelp')}>
-                    {number(refCopies)}
-                    <input type="range" min={1} max={4} step={1} value={refCopies}
-                      onChange={(e) => {
-                        const v = +e.target.value
-                        remember({ ref_copies: v })
-                        updateRefmod(refmod.name, { copies: v })
-                      }} />
-                  </label>
-                </Menu>
-              })}
             </div>
           )}
         </Options>
