@@ -215,18 +215,57 @@ def refmod_hints(directory: Path, refmods: list[RefmodRef], *, missing_ok: bool 
     return hints
 
 
+def members_from_inventory(inventory: list | None) -> dict[str, list[tuple[str, str]]]:
+    """Build (concept_type, description) maps from render-info / capabilities RefmodInfo rows."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    if not inventory:
+        return out
+    for item in inventory:
+        name = getattr(item, "name", None) or (item.get("name") if isinstance(item, dict) else None)
+        if not name:
+            continue
+        raw_members = getattr(item, "members", None)
+        if raw_members is None and isinstance(item, dict):
+            raw_members = item.get("members") or []
+        parts = []
+        for m in raw_members or []:
+            if hasattr(m, "concept_type"):
+                ctype, desc = m.concept_type or "generic", m.description or ""
+            else:
+                ctype, desc = m.get("concept_type") or "generic", m.get("description") or ""
+            if desc:
+                parts.append((str(ctype), str(desc)))
+        if parts:
+            out[name] = parts
+    return out
+
+
 def prepare_refmod_prompt(directory: Path, prompt: str, refmods: list[RefmodRef], *,
                           missing_ok: bool = False, require_meta: bool = False,
+                          inventory: list | None = None,
                           ) -> tuple[str, dict[str, str], list[RefmodRef]]:
     """Expand mentions, fold pose_motion into the prompt, and return subject-only hints/refs for enhance.
 
-    require_meta=True fails on corrupt headers (enhancement with hints on). Otherwise stubs are
-    treated as legacy character RefMods with no description.
+    require_meta=True fails on corrupt local headers when inventory cannot supply the same ref.
+    inventory (render-host RefmodInfo list) fills in concept_type/description for web-only setups.
     """
     members = (
         refmod_members(directory, refmods, missing_ok=missing_ok, soft=not require_meta)
         if refmods else {}
     )
+    for name, parts in members_from_inventory(inventory).items():
+        members.setdefault(name, parts)
+    if require_meta:
+        for ref in refmods:
+            if ref.strength <= 0:
+                continue
+            if ref.name in members:
+                continue
+            path = directory / f"{ref.name}.safetensors"
+            if missing_ok and not path.is_file():
+                raise ValueError(f"Cannot read refmod hint for {ref.name}: missing from the rendering computer")
+            # Force the hard error path for a corrupt local file.
+            refmod_members(directory, [ref], missing_ok=False, soft=False)
     subject_hints = subject_refmod_hints(members)
     motions = motion_refmod_texts(members, refmods)
     motion_only = {

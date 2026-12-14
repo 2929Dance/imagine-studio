@@ -40,8 +40,8 @@ def test_build_render_info_lists_present_models(tmp_path):
     assert w.H3_VAES["video"] in info.vaes and w.H3_VAES["audio"] in info.vaes
     assert info.motion_lora is True
     assert [r.model_dump() for r in info.refmods] == [
-        {"name": "cast/hero", "has_thumbnail": True},
-        {"name": "solo", "has_thumbnail": False},
+        {"name": "cast/hero", "has_thumbnail": True, "members": []},
+        {"name": "solo", "has_thumbnail": False, "members": []},
     ]
 
 

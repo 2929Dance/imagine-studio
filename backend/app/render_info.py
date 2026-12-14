@@ -21,7 +21,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import workflows as wf
 from .config import Settings
-from .schemas import RefmodInfo
+from .schemas import RefmodInfo, RefmodMemberInfo
 
 log = logging.getLogger("imagine.render_info")
 
@@ -79,10 +79,24 @@ def _present(folder: Path, names: list[str]) -> list[str]:
 def list_refmods(refmod_dir: Path) -> list[RefmodInfo]:
     if not refmod_dir.is_dir():
         return []
+    from .enhance import _read_refmod_members
+
     out = []
     for path in sorted(refmod_dir.rglob("*.safetensors")):
         name = path.relative_to(refmod_dir).with_suffix("").as_posix()
-        out.append(RefmodInfo(name=name, has_thumbnail=(refmod_dir / f"{name}.png").is_file()))
+        members: list[RefmodMemberInfo] = []
+        try:
+            members = [
+                RefmodMemberInfo(concept_type=ctype, description=desc)
+                for ctype, desc in _read_refmod_members(path)
+            ]
+        except (OSError, ValueError, TypeError, UnicodeError):
+            pass
+        out.append(RefmodInfo(
+            name=name,
+            has_thumbnail=(refmod_dir / f"{name}.png").is_file(),
+            members=members,
+        ))
     return out
 
 

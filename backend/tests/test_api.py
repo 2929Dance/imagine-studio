@@ -1783,6 +1783,16 @@ def test_refmod_hint_metadata_formats_and_errors(tmp_path):
     assert [r.name for r in subjects] == ["mio_refMod"]
     assert prepare_refmod_prompt(tmp_path, "solo", [RefmodRef(name="pussyjob")])[0] == "solo rubbing motion"
 
+    # Web-only: no local file, but render inventory still classifies pose_motion.
+    remote = [{"name": "pussyjob", "has_thumbnail": False, "members": [
+        {"concept_type": "pose_motion", "description": "remote motion"},
+    ]}]
+    text, hints, subjects = prepare_refmod_prompt(
+        tmp_path / "empty", "@pussyjob now", [RefmodRef(name="pussyjob")],
+        missing_ok=True, inventory=remote,
+    )
+    assert text == "remote motion now" and hints == {} and subjects == []
+
 
 def test_remix_and_events_replay(ctx):
     c, *_ = ctx

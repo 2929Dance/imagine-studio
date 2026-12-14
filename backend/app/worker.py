@@ -362,9 +362,12 @@ class Worker:
         subject_refs: list = []
         if req.h3.refmods:
             # pose_motion → inline prompt text; identity/voice → subject hints / character framing.
+            # On web-only hosts, concept_type/description come from the render-info inventory.
             need_meta = s.h3_refmod_hints and req.enhance and req.kind is not JobKind.edit
+            inventory = (self.d.render_info.reported.refmods if self.d.render_info.reported else None)
             prompt, subject_hints, subject_refs = en.prepare_refmod_prompt(
                 s.refmod_dir, req.prompt, req.h3.refmods, missing_ok=s.web_only, require_meta=need_meta,
+                inventory=inventory,
             )
             if not s.h3_refmod_hints:
                 subject_hints = {}
@@ -575,6 +578,9 @@ class Worker:
                 self.d.settings.refmod_dir, req.h3.refmods,
                 missing_ok=self.d.settings.web_only, soft=len(active) <= 1,
             )
+            inventory = self.d.render_info.reported.refmods if self.d.render_info.reported else None
+            for name, parts in en.members_from_inventory(inventory).items():
+                members.setdefault(name, parts)
             parsed = en.subject_refmod_hints(members)
             motion_only = {
                 name for name, parts in members.items()
