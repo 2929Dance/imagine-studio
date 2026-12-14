@@ -649,8 +649,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         if model is None:
             model = settings.h3_model
         sampler = sampler
-        req.h3 = H3Params(model=model, sampler=sampler,
-                          steps=p.get("steps", 8), refmods=refs, motion_lora=p.get("motion_lora", 0))
+        req.h3 = H3Params(
+            model=model, sampler=sampler, steps=p.get("steps", 8), refmods=refs,
+            motion_lora=p.get("motion_lora", 0) if m.kind is JobKind.video else 0,
+        )
         return req
 
     @app.post("/api/assets/{asset_id}/postprocess", response_model=Job, status_code=202)

@@ -142,7 +142,8 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const buildReq = (): JobCreate => {
     const selected = refmods.map((r) => ({ ...r, ...(isNewImage ? { strength: 1 } : {}),
       ...(!isVideo ? { copies: r.copies ?? choices.ref_copies ?? 1 } : {}) }))
-    return { ...req, h3: { ...req.h3, refmods: selected } }
+    // Motion LoRA is video-only; drop a leftover weight when submitting an image/edit.
+    return { ...req, h3: { ...req.h3, refmods: selected, motion_lora: isVideo ? req.h3.motion_lora : 0 } }
   }
 
   // Queue N separate jobs one after another; each gets its own prompt enhancement and seed
