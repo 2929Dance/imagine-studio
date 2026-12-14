@@ -198,7 +198,7 @@ class FakeComfy:
     async def fetch(self, filename, subfolder="", type_="output"):
         return filename.encode()  # o.png = rendered image, p.png = video poster
 
-    async def run(self, graph):
+    async def run(self, graph, preview_method="auto", *, model_path_sep="/"):
         self.graphs.append(graph)
         await asyncio.sleep(self.delay)
         yield {"type": "preview", "mime": "image/jpeg", "data": b"jpg", "step": 1, "total": 2}
@@ -1491,9 +1491,9 @@ def test_auto_tag_runs_before_comfy_render(ctx):
     llm.complete = complete
     orig_run = comfy.run
 
-    async def run(graph):
+    async def run(graph, preview_method="auto", *, model_path_sep="/"):
         order.append("render")
-        async for ev in orig_run(graph):
+        async for ev in orig_run(graph, preview_method=preview_method, model_path_sep=model_path_sep):
             yield ev
 
     comfy.run = run

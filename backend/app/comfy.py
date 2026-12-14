@@ -144,6 +144,10 @@ class ComfyClient:
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return None
 
+    def _combo_choices(self, node: dict, field: str) -> list:
+        spec = node["input"]["required"][field]
+        return spec[0] if isinstance(spec[0], list) else spec[1]["options"]
+
     async def refmod_names(self) -> list[str]:
         """RefMods discovered by ComfyUI, including subfolders and extra model paths."""
         from .workflows import posix_comfy_path
@@ -151,8 +155,7 @@ class ComfyClient:
         try:
             r = await self.http.get("/object_info/H3RefModLoader", timeout=5)
             r.raise_for_status()
-            spec = r.json()["H3RefModLoader"]["input"]["required"]["mod"]
-            choices = spec[0] if isinstance(spec[0], list) else spec[1]["options"]
+            choices = self._combo_choices(r.json()["H3RefModLoader"], "mod")
             return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return []
@@ -164,8 +167,7 @@ class ComfyClient:
         try:
             r = await self.http.get("/object_info/LoraLoaderModelOnly", timeout=5)
             r.raise_for_status()
-            spec = r.json()["LoraLoaderModelOnly"]["input"]["required"]["lora_name"]
-            choices = spec[0] if isinstance(spec[0], list) else spec[1]["options"]
+            choices = self._combo_choices(r.json()["LoraLoaderModelOnly"], "lora_name")
             return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return []
@@ -175,11 +177,14 @@ class ComfyClient:
         r.raise_for_status()
         return r.content
 
-    async def run(self, graph: dict, preview_method: str = "auto") -> AsyncIterator[dict]:
-        """Yield events: queued / start / node / progress / preview / done. Raises ComfyError on failure."""
+    async def run(self, graph: dict, preview_method: str = "auto", *, model_path_sep: str = "/") -> AsyncIterator[dict]:
+        """Yield events: queued / start / node / progress / preview / done. Raises ComfyError on failure.
+
+        model_path_sep comes from the render-host capability report (ComfyUI nested combo separator).
+        """
         from .workflows import localize_graph_paths
 
-        graph = localize_graph_paths(graph)
+        graph = localize_graph_paths(graph, model_path_sep)
         ws_url = self.base.replace("http", "ws", 1) + f"/ws?clientId={self.client_id}"
         kwargs = {"max_size": None}
         if self.render_token:

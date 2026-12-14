@@ -63,15 +63,12 @@ async def test_comfy_happy_path_and_foreign_events_ignored():
     assert events[-1]["outputs"] == {"9": {}}
 
 
-async def test_comfy_run_localizes_nested_model_paths(monkeypatch):
-    import app.workflows as w
-
+async def test_comfy_run_localizes_nested_model_paths_from_capability_sep():
     prompts = []
 
     async def handler(ws):
         await ws.send(json.dumps({"type": "execution_success", "data": {"prompt_id": "p"}}))
 
-    monkeypatch.setattr(w.os, "sep", "\\")
     server, client = await comfy_with(
         handler, history={"p": {"outputs": {}}}, prompts=prompts,
     )
@@ -79,7 +76,7 @@ async def test_comfy_run_localizes_nested_model_paths(monkeypatch):
         "vae_name": "h3/minimax_h3_video_vae_mt_fp16.safetensors",
     }}}
     async with server:
-        events = [ev async for ev in client.run(graph)]
+        events = [ev async for ev in client.run(graph, model_path_sep="\\")]
     assert [e["type"] for e in events] == ["queued", "done"]
     assert prompts[0]["5489"]["inputs"]["vae_name"] == r"h3\minimax_h3_video_vae_mt_fp16.safetensors"
     assert graph["5489"]["inputs"]["vae_name"] == "h3/minimax_h3_video_vae_mt_fp16.safetensors"
