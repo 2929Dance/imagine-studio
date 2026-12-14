@@ -110,7 +110,7 @@ export const ja = {
   upscaleFps: 'アップスケール / FPS', upscaleFpsHelp: '解像度の向上やフレーム補間を行い、新しい動画を作成します',
   resolution: '解像度', keep: '変更しない', frameRate: 'フレームレート', run: '実行',
   newVideoHelp: '新しい動画を作成します。元の動画は保持されます。',
-  noVideoFrame: '動画を最初のフレームにはできません。動かす画像を選択してください。',
+  noVideoFrame: 'アニメーションまたは編集するには、画像かポスター付きの動画を選んでください。',
   deleteItemTitle: 'このアイテムを削除しますか？', irreversible: 'この操作は元に戻せません。',
   deleteDerived: { other: '派生した{count}件のアイテムも削除されます。この操作は元に戻せません。' },
   upscaled: '高解像度化済み', interpolated: 'フレーム補間済み',

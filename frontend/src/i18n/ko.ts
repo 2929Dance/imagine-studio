@@ -110,7 +110,7 @@ export const ko = {
   upscaleFps: '업스케일 / FPS', upscaleFpsHelp: '프레임을 업스케일하거나 보간해 새 비디오를 만듭니다',
   resolution: '해상도', keep: '유지', frameRate: '프레임 속도', run: '실행',
   newVideoHelp: '새 비디오를 만들며 원본은 유지합니다.',
-  noVideoFrame: '비디오를 첫 프레임으로 사용할 수 없습니다. 애니메이션할 이미지를 선택하세요.',
+  noVideoFrame: '애니메이션하거나 편집하려면 이미지 또는 포스터가 있는 비디오를 선택하세요.',
   deleteItemTitle: '이 항목을 삭제할까요?', irreversible: '되돌릴 수 없습니다.',
   deleteDerived: { other: '파생 항목 {count}개도 삭제됩니다. 되돌릴 수 없습니다.' },
   upscaled: '업스케일됨', interpolated: '보간됨',

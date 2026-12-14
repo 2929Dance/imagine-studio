@@ -125,7 +125,7 @@ export const es = {
   upscaleFps: 'Ampliar / FPS', upscaleFpsHelp: 'Ampliar o interpolar fotogramas para crear un vídeo nuevo',
   resolution: 'Resolución', keep: 'Mantener', frameRate: 'Fotogramas por segundo', run: 'Ejecutar',
   newVideoHelp: 'Crea un vídeo nuevo; se conserva el original.',
-  noVideoFrame: 'Un vídeo no puede ser el primer fotograma. Selecciona una imagen para animarla.',
+  noVideoFrame: 'Selecciona una imagen o un vídeo con póster para animar o editar.',
   deleteItemTitle: '¿Eliminar este elemento?', irreversible: 'Esta acción no se puede deshacer.',
   deleteDerived: { one: 'También se eliminará su {count} elemento derivado. Esta acción no se puede deshacer.', other: 'También se eliminarán sus {count} elementos derivados. Esta acción no se puede deshacer.' },
   upscaled: 'Ampliado', interpolated: 'Interpolado',

@@ -111,7 +111,7 @@ export const pt_BR = {
   upscaleFps: 'Ampliação / FPS', upscaleFpsHelp: 'Ampliar e/ou interpolar quadros para criar um novo vídeo',
   resolution: 'Resolução', keep: 'Manter', frameRate: 'Taxa de quadros', run: 'Executar',
   newVideoHelp: 'Cria um novo vídeo; o original é mantido.',
-  noVideoFrame: 'Um vídeo não pode ser o primeiro quadro. Selecione uma imagem para animar.',
+  noVideoFrame: 'Selecione uma imagem ou um vídeo com pôster para animar ou editar.',
   deleteItemTitle: 'Excluir este item?', irreversible: 'Esta ação não pode ser desfeita.',
   deleteDerived: { one: 'Seu {count} item derivado também será excluído. Esta ação não pode ser desfeita.', other: 'Seus {count} itens derivados também serão excluídos. Esta ação não pode ser desfeita.' },
   upscaled: 'Ampliado', interpolated: 'Interpolado',

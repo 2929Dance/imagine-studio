@@ -106,7 +106,7 @@ export const zh_TW = {
   upscaleFps: '放大 / 幀率', upscaleFpsHelp: '透過放大和／或影格插補建立新影片',
   resolution: '解析度', keep: '保持不變', frameRate: '影格率', run: '執行',
   newVideoHelp: '將建立新影片，原影片會保留。',
-  noVideoFrame: '影片不能作為第一影格。請選擇要製作動畫的圖片。',
+  noVideoFrame: '請選擇圖片或有海報的影片以進行動畫或編輯。',
   deleteItemTitle: '刪除此項目？', irreversible: '此操作無法復原。',
   deleteDerived: { other: '其 {count} 個衍生項目也將被刪除。此操作無法復原。' },
   upscaled: '已放大', interpolated: '已插補影格',
