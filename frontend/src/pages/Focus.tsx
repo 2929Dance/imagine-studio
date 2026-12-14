@@ -109,8 +109,8 @@ export function Focus({ rootId, initialJob, tick, caps, jobs, onBack, onJobsChan
     if (!frameAspect || !caps?.aspect_ratios.includes(frameAspect)) return
     setReq((r) => (r.video.aspect_ratio === frameAspect ? r : { ...r, video: { ...r.video, aspect_ratio: frameAspect } }))
   }, [frameAspect, caps])
-  // only images can be edited; anything else can only be animated
-  const canEdit = source?.kind === 'image'
+  // Images and root videos (poster as the frame) can be edited; derived videos still edit via their image ancestor.
+  const canEdit = source?.kind === 'image' || source?.kind === 'video'
   const mode: Kind = canEdit && req.kind === 'edit' ? 'edit' : 'video'
 
   // jobs that animate/derive from something in this tree; a finished one stays until its result is in the tree

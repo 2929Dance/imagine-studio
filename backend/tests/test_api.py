@@ -1828,6 +1828,30 @@ def test_edit_job(ctx):
     assert len(c.get("/api/gallery").json()[0]["children"]) == 2
 
 
+def test_edit_accepts_root_video_poster(ctx):
+    c, _, comfy = ctx
+    assert wait(c, c.post("/api/jobs", json={"kind": "video", "prompt": "solo take"}).json()["id"])["status"] == "done"
+    root = next(a for a in c.get("/api/assets").json() if a["kind"] == "video" and not a["source_asset_id"])
+    assert root["thumbnail"]
+    blocked = c.post("/api/jobs", json={"kind": "edit", "prompt": "make it blue", "source_asset_id": "missing"})
+    assert blocked.status_code == 422
+    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "make it blue", "source_asset_id": root["id"]})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert comfy.uploaded[-1] == b"p.png"  # poster of the root video
+    edit = next(a for a in c.get("/api/assets").json() if a["params"].get("op") == "edit")
+    assert edit["kind"] == "image" and edit["source_asset_id"] == root["id"]
+    # A derived video still rewrites to the original image, not the poster.
+    image = _asset(c, kind="image", prompt="base")
+    derived = _asset(c, kind="video", prompt="move", source_asset_id=image)
+    r = c.post("/api/jobs", json={"kind": "edit", "prompt": "tilt", "source_asset_id": derived})
+    assert r.status_code == 202, r.text
+    assert wait(c, r.json()["id"])["status"] == "done"
+    assert comfy.uploaded[-1] == b"o.png"
+    child = next(a for a in c.get("/api/assets").json()
+                 if a["params"].get("op") == "edit" and a["id"] != edit["id"])
+    assert child["source_asset_id"] == image
+
 
 def test_parse_tags_keeps_only_known():
     from app.tagging import parse_tags

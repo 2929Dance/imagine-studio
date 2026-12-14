@@ -266,8 +266,8 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             src = await d.db.get_asset(req.source_asset_id)
             if src is None or (src.kind is JobKind.video and not src.thumbnail):
                 raise HTTPException(422, "source_asset_id must reference an existing image or a video with a first frame")
-            if req.kind is JobKind.edit and src.kind is not JobKind.image:
-                raise HTTPException(422, "edit jobs need an image source")
+            # Edit and I2VA both accept a root video: its poster is the first frame. Derived videos
+            # still walk up to the original image when one exists.
             while src.kind is JobKind.video and src.source_asset_id:
                 parent = await d.db.get_asset(src.source_asset_id)
                 if parent is None:

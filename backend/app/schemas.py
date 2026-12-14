@@ -106,7 +106,7 @@ class JobCreate(BaseModel):
     image: ImageParams = Field(default_factory=ImageParams)
     video: VideoParams = Field(default_factory=VideoParams)
     h3: H3Params = Field(default_factory=H3Params)
-    source_asset_id: str | None = None  # I2VA first frame (image asset)
+    source_asset_id: str | None = None  # I2VA / edit first frame (image, or a video with a poster)
     use_source_context: bool = True  # pass the source's enhanced prompt to the LLM
     parent_id: str | None = None  # remix lineage
     reuse_enhanced_prompt: str | None = None  # remix: skip LLM, render this exact prompt
