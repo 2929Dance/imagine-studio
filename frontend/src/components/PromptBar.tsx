@@ -46,7 +46,14 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const tooBig = (mp: number) => isVideo && mp > maxMp + 1e-6
 
   const [choices, remember] = useChoices()
-  const h3Model = req.h3.model ?? choices.h3_model ?? caps?.h3_model
+  // Prefer an explicit request choice, then the server default (MotionTie), then a remembered pick.
+  const pickAvailable = (id: string | null | undefined, list?: ModelOption[]) =>
+    id && list?.some((o) => o.id === id && o.available) ? id : undefined
+  const h3Model = pickAvailable(req.h3.model, caps?.h3_models)
+    ?? pickAvailable(caps?.h3_model, caps?.h3_models)
+    ?? pickAvailable(choices.h3_model, caps?.h3_models)
+    ?? caps?.h3_model
+    ?? choices.h3_model
   const h3Sampler = req.h3.sampler ?? choices.h3_sampler ?? caps?.h3_sampler
   const mossModel = req.image.moss_model ?? choices.moss_model ?? caps?.moss_model ?? undefined
   // "@name" selects a refmod for video, editing, or a new H3 Still image.
