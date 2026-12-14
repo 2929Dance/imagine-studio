@@ -79,6 +79,24 @@ export function frameFor(root: AssetNode, selectedId: string | null): Asset | nu
   return [...path].reverse().find((n) => n.kind === 'image') ?? path[0]
 }
 
+/**
+ * Aspect ratio to seed the video (and image) prompt from a frame.
+ * Edits keep the source picture's shape but may have stored a stale request aspect — walk past them.
+ */
+export function aspectFromFrame(frame: Asset | null, lookup: (id: string) => Asset | null): string | undefined {
+  let cur: Asset | null = frame
+  const seen = new Set<string>()
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id)
+    if (cur.params?.op === 'edit' && cur.source_asset_id) {
+      cur = lookup(cur.source_asset_id)
+      continue
+    }
+    return typeof cur.params?.aspect_ratio === 'string' ? cur.params.aspect_ratio : undefined
+  }
+  return undefined
+}
+
 export function countDescendants(n: AssetNode): number {
   return n.children.reduce((s, c) => s + 1 + countDescendants(c), 0)
 }
