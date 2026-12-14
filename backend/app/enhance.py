@@ -272,7 +272,8 @@ def prepare_refmod_prompt(directory: Path, prompt: str, refmods: list[RefmodRef]
                 continue
             path = directory / f"{ref.name}.safetensors"
             if missing_ok and not path.is_file():
-                raise ValueError(f"Cannot read refmod hint for {ref.name}: missing from the rendering computer")
+                # Web-only with no inventory meta: skip hints; Comfy still loads the remote file.
+                continue
             # Force the hard error path for a corrupt local file.
             refmod_members(directory, [ref], missing_ok=False, soft=False)
     subject_hints = subject_refmod_hints(members)

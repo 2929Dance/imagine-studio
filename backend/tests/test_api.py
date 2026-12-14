@@ -385,7 +385,7 @@ def test_capabilities_follow_render_inventory_without_local_union(ctx, monkeypat
     caps = c.get("/api/capabilities").json()
     assert caps["low_vram"] is True
     assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False, "handtie": True}
-    assert caps["refmods"] == [{"name": "remote_hero", "has_thumbnail": True}]
+    assert caps["refmods"] == [{"name": "remote_hero", "has_thumbnail": True, "members": []}]
     assert "local_only" not in [r["name"] for r in caps["refmods"]]
     assert c.get("/api/refmods/remote_hero/thumbnail").content == b"render-thumb"
     assert c.get("/api/refmods/local_only/thumbnail").status_code == 404
@@ -638,6 +638,14 @@ def wait(c, job_id, timeout=10):
             return j
         time.sleep(0.05)
     raise AssertionError("timeout")
+
+
+def wait_comfy(comfy, timeout=5):
+    """Fail fast when a job never reaches FakeComfy (instead of hanging CI)."""
+    deadline = time.monotonic() + timeout
+    while not comfy.graphs:
+        assert time.monotonic() < deadline, "ComfyUI never received a graph"
+        time.sleep(0.02)
 
 
 def test_image_two_variants(ctx):
@@ -1418,8 +1426,7 @@ def test_next_job_is_enhanced_while_rendering(ctx):
     c, llm, comfy = ctx
     comfy.delay = 0.6
     a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
-    while not comfy.graphs:
-        time.sleep(0.02)
+    wait_comfy(comfy)
     b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
     time.sleep(0.3)
     assert len(llm.calls) == 2 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
@@ -1446,6 +1453,9 @@ class ReportedInfo:
     def low_vram(self, fallback: bool) -> bool:
         return fallback if self.info is None else self.info.low_vram
 
+    def model_path_sep(self, fallback: str = "/") -> str:
+        return fallback if self.info is None else self.info.model_path_sep
+
     async def refresh(self):
         return self.info
 
@@ -1470,8 +1480,7 @@ def test_render_host_low_vram_overrides_the_web_launch_flag(tmp_path, monkeypatc
         }).json()
         assert info.configured == (saved["comfy_url"], saved["render_token"])
         a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
-        while not comfy.graphs:
-            time.sleep(0.02)
+        wait_comfy(comfy)
         b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
         time.sleep(0.3)
         assert len(llm.calls) == 1 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
@@ -1488,8 +1497,7 @@ def test_render_host_can_leave_low_vram_off(tmp_path, monkeypatch):
     with TestClient(create_app(s, comfy, llm, render_info=ReportedInfo(False))) as c:
         assert c.get("/api/capabilities").json()["low_vram"] is False
         a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
-        while not comfy.graphs:
-            time.sleep(0.02)
+        wait_comfy(comfy)
         b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
         time.sleep(0.3)
         assert len(llm.calls) == 2 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
@@ -1505,8 +1513,7 @@ def test_low_vram_disables_enhance_while_rendering(tmp_path, monkeypatch):
     with TestClient(create_app(s, comfy, llm)) as c:
         assert c.get("/api/capabilities").json()["low_vram"] is True
         a = c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1}).json()["id"]
-        while not comfy.graphs:
-            time.sleep(0.02)
+        wait_comfy(comfy)
         b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
         time.sleep(0.3)
         assert len(llm.calls) == 1 and c.get(f"/api/jobs/{a}").json()["status"] == "running"
@@ -1546,8 +1553,7 @@ def test_cancel_prefetched_job(ctx):
     c, llm, comfy = ctx
     comfy.delay = 0.6
     c.post("/api/jobs", json={"kind": "image", "prompt": "one", "variants": 1})
-    while not comfy.graphs:
-        time.sleep(0.02)
+    wait_comfy(comfy)
     b = c.post("/api/jobs", json={"kind": "image", "prompt": "two", "variants": 1}).json()["id"]
     time.sleep(0.2)
     assert c.post(f"/api/jobs/{b}/cancel").status_code == 200
