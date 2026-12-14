@@ -5,10 +5,39 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import re
 from pathlib import Path
 
 from .schemas import RefmodRef
+
+# ComfyUI folder_paths uses os.sep in nested combo values (Windows: h3\foo.safetensors).
+_MODEL_PATH_KEYS = frozenset({
+    "unet_name", "clip_name", "vae_name", "tiny_vae", "lora_name", "ckpt_name", "model_name",
+})
+
+
+def posix_comfy_path(name: str) -> str:
+    """Canonical nested Comfy relative path (forward slashes)."""
+    return name.replace("\\", "/")
+
+
+def native_comfy_path(name: str) -> str:
+    """Path form ComfyUI expects in combo widgets on this host."""
+    return posix_comfy_path(name).replace("/", os.sep)
+
+
+def localize_graph_paths(graph: dict) -> dict:
+    """Rewrite nested model names to os.sep so Windows ComfyUI validation accepts them."""
+    if os.sep == "/":
+        return graph
+    out = copy.deepcopy(graph)
+    for node in out.values():
+        inputs = node.get("inputs") or {}
+        for key, value in list(inputs.items()):
+            if key in _MODEL_PATH_KEYS and isinstance(value, str) and ("/" in value or "\\" in value):
+                inputs[key] = native_comfy_path(value)
+    return out
 
 # Moss image
 M_SAVE, M_RES, M_PROMPT, M_LATENT, M_SAMPLER, M_ENHANCE_SWITCH = "9", "19", "18:17", "18:6", "18:7", "18:16"

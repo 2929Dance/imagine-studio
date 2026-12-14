@@ -146,23 +146,27 @@ class ComfyClient:
 
     async def refmod_names(self) -> list[str]:
         """RefMods discovered by ComfyUI, including subfolders and extra model paths."""
+        from .workflows import posix_comfy_path
+
         try:
             r = await self.http.get("/object_info/H3RefModLoader", timeout=5)
             r.raise_for_status()
             spec = r.json()["H3RefModLoader"]["input"]["required"]["mod"]
             choices = spec[0] if isinstance(spec[0], list) else spec[1]["options"]
-            return sorted({name for name in choices if isinstance(name, str)})
+            return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return []
 
     async def lora_names(self) -> list[str]:
         """LoRAs known to ComfyUI's model loader."""
+        from .workflows import posix_comfy_path
+
         try:
             r = await self.http.get("/object_info/LoraLoaderModelOnly", timeout=5)
             r.raise_for_status()
             spec = r.json()["LoraLoaderModelOnly"]["input"]["required"]["lora_name"]
             choices = spec[0] if isinstance(spec[0], list) else spec[1]["options"]
-            return sorted({name for name in choices if isinstance(name, str)})
+            return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
             return []
 
@@ -173,6 +177,9 @@ class ComfyClient:
 
     async def run(self, graph: dict, preview_method: str = "auto") -> AsyncIterator[dict]:
         """Yield events: queued / start / node / progress / preview / done. Raises ComfyError on failure."""
+        from .workflows import localize_graph_paths
+
+        graph = localize_graph_paths(graph)
         ws_url = self.base.replace("http", "ws", 1) + f"/ws?clientId={self.client_id}"
         kwargs = {"max_size": None}
         if self.render_token:

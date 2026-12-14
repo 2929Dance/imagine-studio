@@ -422,7 +422,7 @@ def test_comfy_discovers_loras(monkeypatch):
     async def get(path, timeout):
         return httpx.Response(200, request=httpx.Request("GET", path), json={
             "LoraLoaderModelOnly": {"input": {"required": {
-                "lora_name": [["speed.safetensors", "nested/other.safetensors"], {}],
+                "lora_name": [["speed.safetensors", "nested/other.safetensors", r"h3\motion.safetensors"], {}],
             }}},
         })
 
@@ -430,7 +430,9 @@ def test_comfy_discovers_loras(monkeypatch):
 
     async def run():
         try:
-            assert await client.lora_names() == ["nested/other.safetensors", "speed.safetensors"]
+            assert await client.lora_names() == [
+                "h3/motion.safetensors", "nested/other.safetensors", "speed.safetensors",
+            ]
         finally:
             await client.aclose()
 
