@@ -250,3 +250,17 @@ def test_moss_model_fallback(tmp_path):
 def test_video_variants_limit():
     with pytest.raises(ValueError):
         JobCreate(kind="video", prompt="x", variants=2)
+
+
+def test_localize_graph_paths_uses_render_host_sep():
+    g = {
+        "a": {"class_type": "VAELoader", "inputs": {"vae_name": "h3/minimax_h3_video_vae_mt_fp16.safetensors"}},
+        "b": {"class_type": "UNETLoader", "inputs": {"unet_name": r"moss\drop.safetensors", "weight_dtype": "default"}},
+        "c": {"class_type": "Other", "inputs": {"prompt": "h3/keep literal"}},
+    }
+    out = w.localize_graph_paths(g, "\\")
+    assert out["a"]["inputs"]["vae_name"] == r"h3\minimax_h3_video_vae_mt_fp16.safetensors"
+    assert out["b"]["inputs"]["unet_name"] == r"moss\drop.safetensors"
+    assert out["c"]["inputs"]["prompt"] == "h3/keep literal"
+    assert g["a"]["inputs"]["vae_name"] == "h3/minimax_h3_video_vae_mt_fp16.safetensors"
+    assert w.localize_graph_paths(g, "/") is g

@@ -8,7 +8,7 @@ from app.comfy import ComfyClient, ComfyError
 from app.llm import LlmClient
 
 
-async def comfy_with(handler, history=None):
+async def comfy_with(handler, history=None, prompts=None):
     """A ComfyClient whose websocket is a local server running `handler` and whose HTTP side is canned."""
     server = await serve(handler, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
@@ -16,6 +16,8 @@ async def comfy_with(handler, history=None):
 
     def http(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/prompt":
+            if prompts is not None:
+                prompts.append(json.loads(req.content.decode())["prompt"])
             return httpx.Response(200, json={"prompt_id": "p"})
         return httpx.Response(200, json=history or {})
 
@@ -59,6 +61,25 @@ async def test_comfy_happy_path_and_foreign_events_ignored():
         events = await drain(client)
     assert [e["type"] for e in events] == ["queued", "progress", "done"]
     assert events[-1]["outputs"] == {"9": {}}
+
+
+async def test_comfy_run_localizes_nested_model_paths_from_capability_sep():
+    prompts = []
+
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "execution_success", "data": {"prompt_id": "p"}}))
+
+    server, client = await comfy_with(
+        handler, history={"p": {"outputs": {}}}, prompts=prompts,
+    )
+    graph = {"5489": {"class_type": "VAELoader", "inputs": {
+        "vae_name": "h3/minimax_h3_video_vae_mt_fp16.safetensors",
+    }}}
+    async with server:
+        events = [ev async for ev in client.run(graph, model_path_sep="\\")]
+    assert [e["type"] for e in events] == ["queued", "done"]
+    assert prompts[0]["5489"]["inputs"]["vae_name"] == r"h3\minimax_h3_video_vae_mt_fp16.safetensors"
+    assert graph["5489"]["inputs"]["vae_name"] == "h3/minimax_h3_video_vae_mt_fp16.safetensors"
 
 
 async def test_comfy_scheduler_names_in_both_object_info_formats():

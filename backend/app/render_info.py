@@ -33,8 +33,10 @@ _RUNPOD_COMFY = re.compile(r"(https?)://([A-Za-z0-9_-]+)-8188\.proxy\.runpod\.ne
 class RenderInfo(BaseModel):
     """Launch options and model inventory on the rendering computer."""
 
-    version: int = 2
+    version: int = 3
     low_vram: bool = False
+    # ComfyUI nested combo values use the render host's os.sep (Windows `\`, POSIX `/`).
+    model_path_sep: str = "/"
     h3_unets: list[str] = []
     vaes: list[str] = []
     moss_unets: list[str] = []
@@ -88,8 +90,9 @@ def build_render_info(settings: Settings) -> RenderInfo:
     models = settings.models_dir
     vae_names = sorted({*wf.H3_VAES.values(), *wf.H3_STILL_VAES.values()})
     return RenderInfo(
-        version=2,
+        version=3,
         low_vram=settings.low_vram,
+        model_path_sep=os.sep,
         h3_unets=wf.list_family_unets(models, "h3"),
         vaes=_present(models / "vae", vae_names),
         moss_unets=wf.list_family_unets(models, "moss"),
@@ -166,6 +169,10 @@ class RenderInfoClient:
 
     def low_vram(self, fallback: bool) -> bool:
         return fallback if self.info is None else self.info.low_vram
+
+    def model_path_sep(self, fallback: str = "/") -> str:
+        """Separator ComfyUI uses for nested model names on the render host."""
+        return fallback if self.info is None else self.info.model_path_sep
 
     async def refresh(self) -> RenderInfo | None:
         return await refresh_render_info(self)

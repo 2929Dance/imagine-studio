@@ -6,6 +6,7 @@ import asyncio
 import base64
 import hashlib
 import logging
+import os
 import secrets
 import time
 import uuid
@@ -509,10 +510,15 @@ class Worker:
         finally:
             await self._release_comfy_for_llm()
 
+    def _model_path_sep(self) -> str:
+        """Render-host separator for nested Comfy model names; local os.sep when the report is missing."""
+        fallback = "/" if self.d.settings.web_only else os.sep
+        return self.d.render_info.model_path_sep(fallback)
+
     async def _exec(self, job, r: Render, graph: dict, base, share, sample, lo, hi, weights, previews: bool = True) -> dict:
         """Run one ComfyUI graph, mapping its sampler progress onto [lo, hi] of the render's sampling share."""
         outputs: dict = {}
-        async for ev in self.d.comfy.run(graph):
+        async for ev in self.d.comfy.run(graph, model_path_sep=self._model_path_sep()):
             kind = ev["type"]
             if kind == "progress":
                 if weights is None:

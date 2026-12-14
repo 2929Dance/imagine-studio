@@ -34,7 +34,8 @@ def test_build_render_info_lists_present_models(tmp_path):
     (models / "refmods" / "cast" / "hero.png").write_bytes(b"png")
 
     info = build_render_info(Settings(models_dir=models, low_vram=True))
-    assert info.version == 2 and info.low_vram is True
+    assert info.version == 3 and info.low_vram is True
+    assert info.model_path_sep in ("/", "\\")
     assert info.h3_unets == [w.H3_MODELS["handtie"]["unet"]]
     assert w.H3_VAES["video"] in info.vaes and w.H3_VAES["audio"] in info.vaes
     assert info.motion_lora is True
@@ -52,7 +53,8 @@ def test_render_info_reports_inventory_and_serves_thumbnails(tmp_path, monkeypat
     with TestClient(create_render_info_app(settings)) as client:
         assert client.get("/health").json() == {"ok": True}
         body = client.get("/api/render/info").json()
-        assert body["version"] == 2 and body["low_vram"] is True
+        assert body["version"] == 3 and body["low_vram"] is True
+        assert body["model_path_sep"] in ("/", "\\")
         assert body["h3_unets"] == [] and body["refmods"] == []
         assert client.get("/api/render/refmods/mio_refMod/thumbnail").content == b"thumb-bytes"
         assert client.get("/api/render/refmods/../../escape/thumbnail").status_code == 404
@@ -72,7 +74,7 @@ def test_client_caches_a_successful_report_and_keeps_it_when_the_host_drops():
         client = RenderInfoClient("http://192.0.2.10:8188", "t" * 32)
         calls = {"n": 0}
         payload = {
-            "version": 2, "low_vram": True,
+            "version": 3, "low_vram": True, "model_path_sep": "\\",
             "h3_unets": [w.H3_MODELS["handtie"]["unet"]],
             "vaes": [w.H3_VAES["video"]], "moss_unets": [], "motion_lora": False,
             "refmods": [{"name": "mio_refMod", "has_thumbnail": True}],
@@ -94,6 +96,7 @@ def test_client_caches_a_successful_report_and_keeps_it_when_the_host_drops():
         info = await refresh_render_info(client)
         assert info is not None and info.low_vram is True
         assert client.low_vram(False) is True
+        assert client.model_path_sep("/") == "\\"
         assert client.reported.h3_unets == [w.H3_MODELS["handtie"]["unet"]]
         assert await refresh_render_info(client) is info  # fresh cache, no second request
         assert calls["n"] == 1

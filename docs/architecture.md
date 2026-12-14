@@ -19,7 +19,7 @@ FastAPI + SQLite
 
 The FastAPI application in `backend/app` owns job persistence, the FIFO queue, prompt enhancement and asset lineage. ComfyUI progress and previews are relayed through SSE.
 
-A rendering computer also runs a small subset of that API, `app.render_info`. It reports launch options (Low VRAM) and model inventory (H3/Moss checkpoints, VAEs, motion LoRA, RefMods and whether each has a thumbnail). The Studio API asks it on port 8190 (derived from the ComfyUI host). When the report is reachable, that inventory is the only source for capabilities and job refusal—local files on the website computer are not unioned in. `IMAGINE_LOW_VRAM` and local `models/` scans are the fallback when the report cannot be reached. RefMod thumbnails are proxied from the same host.
+A rendering computer also runs a small subset of that API, `app.render_info`. It reports launch options (Low VRAM), the host path separator ComfyUI uses for nested model names (`model_path_sep`), and model inventory (H3/Moss checkpoints, VAEs, motion LoRA, RefMods and whether each has a thumbnail). The Studio API asks it on port 8190 (derived from the ComfyUI host). When the report is reachable, that inventory is the only source for capabilities and job refusal—local files on the website computer are not unioned in. `IMAGINE_LOW_VRAM` and local `models/` scans are the fallback when the report cannot be reached. RefMod thumbnails are proxied from the same host.
 
 ## ComfyUI
 
