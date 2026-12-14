@@ -174,7 +174,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             h3_models=await choices.options(settings, d.comfy, "h3_model", inventory=inventory),
             h3_samplers=await choices.options(settings, d.comfy, "h3_sampler", inventory=inventory),
             image_models=await choices.options(settings, d.comfy, "image_model", inventory=inventory),
+            moss_models=await choices.options(settings, d.comfy, "moss_model", inventory=inventory),
             h3_model=settings.h3_model, h3_sampler=settings.h3_sampler, image_model=settings.image_model,
+            moss_model=choices.default_moss_model(settings, inventory, inst.profile()),
             setup_profile=inst.profile(), motion_loras=[motion_lora],
             low_vram=d.render_info.low_vram(settings.low_vram),
         )
@@ -244,7 +246,10 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             if unknown:
                 raise HTTPException(422, f"unknown refmod(s): {', '.join(unknown)}")
             if req.kind is JobKind.image:
-                wanted.append(("image_model", "h3still" if req.h3.refmods else req.image.model))
+                image_choice = "h3still" if req.h3.refmods else req.image.model
+                wanted.append(("image_model", image_choice))
+                if (image_choice or settings.image_model) == "moss" and not req.h3.refmods:
+                    wanted.append(("moss_model", req.image.moss_model))
             if req.kind is JobKind.edit:
                 wanted.append(("image_model", "h3still"))
             if req.kind is not JobKind.image or req.h3.refmods or (req.image.model or settings.image_model) == "h3still":
@@ -509,9 +514,9 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             meta.params.get("image_model") == "h3still"
             or meta.params.get("edit_model") == "h3still"
         ):
-            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", settings.h3_model))
+            resources = wf.h3_resources(meta.params.get("h3_model", settings.h3_model))
         if meta.kind is JobKind.video:
-            resources = wf.h3_resources(wf.available_loras(settings.loras_dir), meta.params.get("h3_model", settings.h3_model))
+            resources = wf.h3_resources(meta.params.get("h3_model", settings.h3_model))
             source_resources = await source_image_resources(deps(request).db, meta.source_asset_id, settings)
             resources = source_resources + [resource for resource in resources if resource not in source_resources]
             resources = wf.with_motion_lora_resources(resources, meta.params.get("motion_lora", 0))
@@ -596,11 +601,12 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
         edit_model = p.get("edit_model")
         if ref or (is_edit and edit_model != "h3still") or p.get("hq") is not None or p.get("snapref") is not None:
             raise HTTPException(409, "This asset has unsupported legacy edit or reference parameters and cannot be remixed.")
-        if m.kind is JobKind.video:
-            if p.get("h3_model") not in wf.H3_MODELS:
+        h3_id = p.get("h3_model")
+        if m.kind is JobKind.video or h3_id is not None:
+            try:
+                wf.h3_spec(h3_id or "")
+            except ValueError:
                 raise HTTPException(409, "This asset has unknown H3 model metadata and cannot be remixed.")
-        elif p.get("h3_model") is not None and p.get("h3_model") not in wf.H3_MODELS:
-            raise HTTPException(409, "This asset uses an unsupported H3 model and cannot be remixed.")
         sampler = p.get("h3_sampler")
         if sampler is not None and sampler not in wf.H3_SAMPLERS:
             raise HTTPException(409, "This asset uses unsupported sampler metadata and cannot be remixed.")
@@ -629,7 +635,13 @@ def create_app(settings: Settings | None = None, comfy=None, llm=None, installer
             image_model = p.get("image_model")
             if image_model not in (None, "moss", "h3still"):
                 raise HTTPException(409, "This asset uses an unsupported image model and cannot be remixed.")
-            req.image = ImageParams(**common, model=image_model or "moss")
+            moss_checkpoint = p.get("moss_model")
+            if moss_checkpoint is not None:
+                try:
+                    wf.moss_spec(moss_checkpoint)
+                except ValueError:
+                    raise HTTPException(409, "This asset uses an unsupported Moss checkpoint and cannot be remixed.")
+            req.image = ImageParams(**common, model=image_model or "moss", moss_model=moss_checkpoint)
         else:
             # assets from before the model choice existed were made with the defaults
             req.video = VideoParams(**common, duration=p.get("duration", 6.0))

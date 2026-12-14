@@ -42,21 +42,12 @@ def pod_local_model_paths(profile: str) -> list[Path]:
     if legacy_text_encoder is not None:
         value = legacy_text_encoder.strip()
         return parse([str(Path("text_encoders") / value)]) if value else []
-    paths = [
-        Path("text_encoders/qwen3vl_32b_minimax_h3_int4_convrot.safetensors"),
-        Path("text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"),
-        Path("diffusion_models/motiontie_v2Sing_hybrid_turbo_int8_minmaxxed.safetensors"),
-        Path("vae/minimax_h3_sol_vae_int8_convrot.safetensors"),
-        Path("vae/minimax_h3_video_vae_mt_fp16.safetensors"),
-        Path("vae/minimax_h3_audio_vae_mt_fp32.safetensors"),
-        Path("vae_approx/taeh3.safetensors"),
-        Path("vae/flux2-vae_small.safetensors"),
-    ]
-    if profile == "nsfw":
-        paths.append(Path("diffusion_models/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors"))
-    else:
-        paths.append(Path("diffusion_models/moss_image_sft_int8_convrot.safetensors"))
-    return parse([str(path) for path in paths])
+    try:
+        from app.workflows import pod_bundle_paths
+    except ImportError:
+        sys.path.insert(0, str(ROOT / "backend"))
+        from app.workflows import pod_bundle_paths
+    return parse(pod_bundle_paths(profile))
 
 
 def stage_file_on_pod_disk(source: Path, destination: Path) -> None:
@@ -89,6 +80,13 @@ def stage_models_on_pod_disk(profile: str) -> None:
     models = Path(os.environ["IMAGINE_MODELS_DIR"])
     engines = Path(os.environ.get("IMAGINE_ENGINES_DIR", "/opt/imagine-engines"))
     comfy_models = engines / "ComfyUI" / "models"
+    sys.path.insert(0, str(ROOT / "backend"))
+    from app.models_layout import ensure_model_layout
+    for source, destination in ensure_model_layout(models):
+        print(
+            f"Moved model {source.relative_to(models)} -> {destination.relative_to(models)}",
+            flush=True,
+        )
     pending: list[tuple[Path, Path]] = []
     for relative in pod_local_model_paths(profile):
         source = models / relative

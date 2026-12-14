@@ -85,7 +85,7 @@
   },
   "18:1": {
     "inputs": {
-      "unet_name": "Moody-Moss-Mix-V6_00001__clean-fp8.safetensors",
+      "unet_name": "moss/Moody-Moss-Mix-V6_00001__clean-fp8.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -115,7 +115,7 @@
   },
   "18:2": {
     "inputs": {
-      "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
+      "clip_name": "moss/qwen3.5_9b_w4a8_gptq.safetensors",
       "type": "moss_image",
       "device": "default"
     },
@@ -160,7 +160,7 @@
   },
   "18:3": {
     "inputs": {
-      "vae_name": "flux2-vae_small.safetensors"
+      "vae_name": "moss/flux2-vae_small.safetensors"
     },
     "class_type": "VAELoader",
     "_meta": {

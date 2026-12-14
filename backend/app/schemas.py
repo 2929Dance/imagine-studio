@@ -60,6 +60,7 @@ class ImageParams(BaseModel):
     megapixels: float = Field(1.0, gt=0, le=8)
     seed: int | None = None  # None = random per variant
     model: Literal["moss", "h3still"] | None = None  # text-to-image model; None = server default
+    moss_model: str | None = None  # diffusion_models-relative path; None = server default
 
 
 class VideoParams(BaseModel):
@@ -232,9 +233,11 @@ class Capabilities(BaseModel):
     h3_models: list[ModelOption] = []
     h3_samplers: list[ModelOption] = []
     image_models: list[ModelOption] = []
+    moss_models: list[ModelOption] = []
     h3_model: str = "motiontie"
     h3_sampler: str = "default"
     image_model: str = "moss"
+    moss_model: str | None = None  # default Moss checkpoint when image_model is moss
     setup_profile: Literal["sfw", "nsfw"] = "sfw"
     motion_loras: list[ModelOption] = []
     low_vram: bool = False  # from the render host when it can be asked; otherwise this process's launch option

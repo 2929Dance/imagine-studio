@@ -5,6 +5,7 @@ export interface RefmodRef { name: string; strength: number; copies?: number }
 export interface ImageParams {
   aspect_ratio: string; megapixels: number; seed: number | null
   model?: 'moss' | 'h3still' | null
+  moss_model?: string | null
 }
 export interface VideoParams extends Omit<ImageParams, 'model'> {
   duration: number; upscale: number; interpolate: number
@@ -73,10 +74,12 @@ export interface Capabilities {
   h3_models: ModelOption[]
   h3_samplers: ModelOption[]
   image_models: ModelOption[]
+  moss_models: ModelOption[]
   /** The server's default for each, used when a request does not choose */
   h3_model: string
   h3_sampler: string
   image_model: 'moss' | 'h3still'
+  moss_model: string | null
   setup_profile: SetupProfile
   /** True when the rendering computer reported Low VRAM, or the local fallback when it could not be asked. */
   low_vram?: boolean

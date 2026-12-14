@@ -59,7 +59,7 @@ async def source_image_resources(db, anchor_id: str | None, settings: Settings) 
     if asset is None or asset.kind is JobKind.video:
         return []
     if asset.params.get("image_model") == "h3still" or asset.params.get("edit_model") == "h3still":
-        resources = wf.h3_resources(wf.available_loras(settings.loras_dir), asset.params.get("h3_model", settings.h3_model))
+        resources = wf.h3_resources(asset.params.get("h3_model", settings.h3_model))
         names = [ref["name"] for ref in asset.params.get("refmods", []) if isinstance(ref, dict) and isinstance(ref.get("name"), str)]
         return wf.with_refmod_resources(resources, names)
     return list(md.IMAGE_RESOURCES)
@@ -415,11 +415,18 @@ class Worker:
         info["h3_model"], info["h3_sampler"] = h3.model or self.d.settings.h3_model, h3.sampler or self.d.settings.h3_sampler
         info["h3_still"] = job.request.kind is JobKind.edit or (
             job.request.kind is JobKind.image and (bool(h3.refmods) or (job.request.image.model or self.d.settings.image_model) == "h3still"))
-        if (job.request.kind is JobKind.video or info["h3_still"]) and info["h3_model"] not in wf.H3_MODELS:
-            raise ValueError(
-                f"H3 model {info['h3_model']} is no longer available; "
-                f"resubmit with one of: {', '.join(wf.H3_MODELS)}"
-            )
+        if job.request.kind is JobKind.video or info["h3_still"]:
+            try:
+                wf.h3_spec(info["h3_model"])
+            except ValueError as exc:
+                known = list(wf.H3_MODELS)
+                inventory = self.d.render_info.reported
+                if inventory is not None:
+                    known = list(dict.fromkeys([*known, *inventory.h3_unets]))
+                raise ValueError(
+                    f"H3 model {info['h3_model']} is no longer available; "
+                    f"resubmit with one of: {', '.join(known)}"
+                ) from exc
         graph = await self._graph(job, r, first_frame, info)
         t = time.monotonic()
         outputs = await self._exec(job, r, graph, base, share, sample, 0.0, 0.35 if post else 1.0, None)
@@ -541,6 +548,7 @@ class Worker:
         unet = wf.moss_model(
             self.d.settings.models_dir, profile, remote=self.d.settings.web_only,
             present=None if inventory is None else inventory.moss_unets,
+            preferred=req.image.moss_model if req.kind is JobKind.image else None,
         )
         hints = (en.refmod_hints(self.d.settings.refmod_dir, req.h3.refmods, missing_ok=self.d.settings.web_only)
                  if len(req.h3.refmods) > 1 and self.d.settings.h3_refmod_hints else None)
@@ -559,6 +567,7 @@ class Worker:
                                   model=info["h3_model"], sampler=info["h3_sampler"],
                                   evict_text_encoder=self.d.settings.h3_evict_text_encoder, spark=spark)
         elif req.kind is JobKind.image:
+            info["moss_unet"] = unet
             g = wf.build_moss(self._flows[JobKind.image][0], prompt=r.enhanced_prompt, seed=r.seed, prefix=prefix,
                               aspect_ratio=req.image.aspect_ratio, megapixels=req.image.megapixels, unet=unet)
         else:
@@ -624,14 +633,14 @@ class Worker:
         # Tags are computed in _prepare / _process_post before ComfyUI. Never wake the LLM here.
         auto_tags = list(info.get("auto_tags") or [])
         h3_model = info.get("h3_model", s.h3_model)  # a post-processed copy keeps its source's checkpoint
-        video_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model)
+        video_resources = wf.h3_resources(h3_model)
         video_resources = wf.with_motion_lora_resources(video_resources, motion_lora)
         video_resources = wf.with_refmod_resources(video_resources, names)
         if is_video:
             source_resources = await source_image_resources(self.d.db, anchor_id, s)
             video_resources = source_resources + [resource for resource in video_resources if resource not in source_resources]
         # an H3 Still image was made by the H3 checkpoint, not by Moss
-        image_resources = wf.h3_resources(wf.available_loras(self.d.settings.loras_dir), h3_model) if info.get("h3_still") else md.IMAGE_RESOURCES
+        image_resources = wf.h3_resources(h3_model) if info.get("h3_still") else md.IMAGE_RESOURCES
         if info.get("h3_still"):
             image_resources = wf.with_refmod_resources(image_resources, names)
         for main, thumb in files:
@@ -674,6 +683,9 @@ class Worker:
             params = {"seed": r.seed, "aspect_ratio": p.aspect_ratio, "megapixels": p.megapixels}
             if not is_video and req.kind is not JobKind.edit:
                 params["image_model"] = "h3still" if info.get("h3_still") else "moss"
+                if params["image_model"] == "moss":
+                    if moss_unet := info.get("moss_unet"):
+                        params["moss_model"] = moss_unet
             if is_video:
                 params.update(
                     duration=p.duration, fps=base_fps * p.interpolate, frames=wf.h3_frame_count(p.duration, H3_FPS), mode=mode.value,

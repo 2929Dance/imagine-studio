@@ -20,17 +20,18 @@ def test_capability_url_follows_the_comfy_host():
 
 def test_build_render_info_lists_present_models(tmp_path):
     models = tmp_path / "models"
-    (models / "diffusion_models").mkdir(parents=True)
-    (models / "vae").mkdir()
-    (models / "loras").mkdir()
-    (models / "refmods" / "cast").mkdir(parents=True)
-    (models / "diffusion_models" / w.H3_MODELS["handtie"]["unet"]).touch()
-    (models / "vae" / w.H3_VAES["video"]).touch()
-    (models / "vae" / w.H3_VAES["audio"]).touch()
-    (models / "loras" / w.MOTION_LORA_FILE).touch()
-    (models / "refmods" / "cast" / "hero.safetensors").touch()
+    for relative in (
+        f"diffusion_models/{w.H3_MODELS['handtie']['unet']}",
+        f"vae/{w.H3_VAES['video']}",
+        f"vae/{w.H3_VAES['audio']}",
+        f"loras/{w.MOTION_LORA_FILE}",
+        "refmods/cast/hero.safetensors",
+        "refmods/solo.safetensors",
+    ):
+        path = models / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
     (models / "refmods" / "cast" / "hero.png").write_bytes(b"png")
-    (models / "refmods" / "solo.safetensors").touch()
 
     info = build_render_info(Settings(models_dir=models, low_vram=True))
     assert info.version == 2 and info.low_vram is True

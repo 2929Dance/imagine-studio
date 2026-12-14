@@ -68,7 +68,7 @@ def test_h3_checkpoint_without_loras(ff, refmod, model):
     assert not [n for n in g.values() if n["class_type"] == "LoraLoaderModelOnly"]
     assert g["5525"]["inputs"]["model"] == ["5509", 0]  # the model feeds the rest of the graph directly
     assert (g["5489"]["inputs"]["vae_name"], g["5490"]["inputs"]["vae_name"]) == (
-        "minimax_h3_sol_vae_int8_convrot.safetensors", "minimax_h3_audio_vae_mt_fp32.safetensors")
+        w.H3_VAES["video"], w.H3_VAES["audio"])
     assert g["5496"]["inputs"]["sampler_name"] == "euler" and g["5501"]["inputs"]["scheduler"] == "simple"  # sampler settings are untouched
     from app import metadata as md
 
@@ -103,7 +103,7 @@ def test_h3_sampler_pairs():
 
 
 def test_h3_workflow_uses_int4_text_encoder():
-    assert H3["5488"]["inputs"]["clip_name"] == "qwen3vl_32b_minimax_h3_int4_convrot.safetensors"
+    assert H3["5488"]["inputs"]["clip_name"] == w.H3_CLIP
 
 
 @pytest.mark.parametrize("with_refmod", [False, True])
@@ -155,7 +155,7 @@ def test_h3_still_graph():
     assert g["5504"]["inputs"]["latent_image"] == ["still_latent", 0] and g["still_latent"]["inputs"]["width"] == ["5510:380", 0]
     assert g[w.H_RES]["inputs"]["multiple"] == 32
     assert g["still_decode"]["inputs"] == {"samples": ["5504", 0], "vae": ["5489", 0]}
-    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_video_vae_mt_fp16.safetensors"
+    assert g["5489"]["inputs"]["vae_name"] == w.H3_STILL_VAES["video"]
     assert g["9"]["inputs"]["images"] == ["still_decode", 0] and g["9"]["inputs"]["filename_prefix"] == "t/x"
     assert g["5645"]["inputs"]["prompt"] == ["refmod_prompt", 0]
     assert not {"5640", "5641", "5643", "5596", "5648", "5649", "5497"} & set(g)  # the video and audio outputs are gone
@@ -170,7 +170,7 @@ def test_h3_edit_prompt_hint(with_refmod, include_hint):
                         refmods=refs, include_refmod_hint=include_hint)
     w.assert_valid(g)
     assert g["5510:523"]["inputs"]["value"] == "<Picture 1> and change her hair"
-    assert g["5489"]["inputs"]["vae_name"] == "minimax_h3_video_vae_mt_fp16.safetensors"
+    assert g["5489"]["inputs"]["vae_name"] == w.H3_STILL_VAES["video"]
     assert g["5645"]["inputs"]["prompt"] == (["refmod_prompt", 0] if with_refmod and include_hint else ["5510:523", 0])
     assert ("refmod_prompt" in g) == (with_refmod and include_hint)
 
@@ -231,9 +231,10 @@ def test_refmod_guard_rejects_empty_bundle(monkeypatch):
 
 def test_moss_model_fallback(tmp_path):
     d = tmp_path / "diffusion_models"
-    d.mkdir()
     assert w.moss_model(tmp_path) is None
-    (d / w.MOSS_MODELS[1]).touch()
+    sft = d / w.MOSS_MODELS[1]
+    sft.parent.mkdir(parents=True)
+    sft.touch()
     assert w.moss_model(tmp_path) == w.MOSS_MODELS[1]
     assert w.moss_model(tmp_path, "nsfw", remote=True) == w.MOSS_MODELS[0]
     assert w.moss_model(tmp_path, "sfw", remote=True) == w.MOSS_MODELS[1]
@@ -242,6 +243,8 @@ def test_moss_model_fallback(tmp_path):
     assert w.moss_model(tmp_path, "nsfw") == w.MOSS_MODELS[0]
     g = w.build_moss(MOSS, prompt="x", unet=w.MOSS_MODELS[1], **COMMON)
     assert g["18:1"]["inputs"]["unet_name"] == w.MOSS_MODELS[1]
+    assert g["18:2"]["inputs"]["clip_name"] == w.MOSS_CLIP
+    assert g["18:3"]["inputs"]["vae_name"] == w.MOSS_VAE
 
 
 def test_video_variants_limit():

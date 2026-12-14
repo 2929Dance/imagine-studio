@@ -14,7 +14,14 @@ function modelsUsed(a: Asset, caps: Capabilities | null): string | null {
     return [h3Label(caps, p.h3_model ?? 'unknown'), labelOf(caps?.h3_samplers, p.h3_sampler ?? 'unknown')].join(' · ')
   }
   if (p.image_model) {
-    return labelOf(caps?.image_models, p.image_model)
+    const image = labelOf(caps?.image_models, p.image_model)
+    if (p.image_model === 'moss' && p.moss_model) {
+      return [image, labelOf(caps?.moss_models, p.moss_model)].join(' · ')
+    }
+    if (p.image_model === 'h3still' && p.h3_model) {
+      return [image, h3Label(caps, p.h3_model)].join(' · ')
+    }
+    return image
   }
   return null
 }
