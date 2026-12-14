@@ -385,7 +385,7 @@ def test_capabilities_follow_render_inventory_without_local_union(ctx, monkeypat
     caps = c.get("/api/capabilities").json()
     assert caps["low_vram"] is True
     assert {o["id"]: o["available"] for o in caps["h3_models"]} == {"motiontie": False, "handtie": True}
-    assert caps["refmods"] == [{"name": "remote_hero", "has_thumbnail": True}]
+    assert caps["refmods"] == [{"name": "remote_hero", "has_thumbnail": True, "members": []}]
     assert "local_only" not in [r["name"] for r in caps["refmods"]]
     assert c.get("/api/refmods/remote_hero/thumbnail").content == b"render-thumb"
     assert c.get("/api/refmods/local_only/thumbnail").status_code == 404
