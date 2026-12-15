@@ -3,7 +3,7 @@ import { Check, X } from 'lucide-react'
 import { refmodThumb, thumbUrl } from '../lib/api'
 import type { Asset, Capabilities, H3Params, JobCreate, Kind, ModelOption, RefmodRef } from '../lib/api'
 import { useChoices } from '../hooks/useChoices'
-import { aspectLabel, dimensions, extractMentions, IMAGE_RES, refmodLabel, refmodMentions, shortAspect, VIDEO_RES } from '../lib/presets'
+import { aspectLabel, dimensions, extractMentions, IMAGE_RES, isMotionRefmod, refmodLabel, refmodMentions, shortAspect, VIDEO_RES } from '../lib/presets'
 import { Menu, Options, Toggle } from './PromptMenus'
 import { useI18n } from '../i18n/I18nProvider'
 const asOptions = (list: ModelOption[]) => list.map((o) => ({ value: o.id, label: o.label, disabled: !o.available, title: o.available ? o.note : o.reason ?? undefined }))
@@ -59,10 +59,17 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   // "@name" selects a refmod for video, editing, or a new H3 Still image.
   const isNewImage = req.kind === 'image'
   const h3Edit = isEdit
-  const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? []) : null
+  const catalog = caps?.refmods ?? []
+  const characterCatalog = catalog.filter((m) => !isMotionRefmod(m))
+  const motionCatalog = catalog.filter((m) => isMotionRefmod(m))
+  const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, catalog.map((m) => m.name)) : null
   const names = [...new Set([...req.h3.refmods.map((r) => r.name), ...(mentions?.refmods ?? [])])]
   const refmods: RefmodRef[] = names.map((name) =>
     req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
+  const characterNames = names.filter((n) => characterCatalog.some((m) => m.name === n))
+  const motionNames = names.filter((n) => motionCatalog.some((m) => m.name === n))
+  const characterRefs = refmods.filter((r) => characterNames.includes(r.name))
+  const motionRefs = refmods.filter((r) => motionNames.includes(r.name))
   const maxRefmods = caps?.max_refmods ?? 8
   const motionLora = caps?.motion_loras.find((item) => item.id === 'pornmaster-fast-motion')
   const motionWeight = req.h3.motion_lora ?? 0
@@ -79,6 +86,31 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const h3still = h3Edit || (isNewImage && activeImageModel === 'h3still')
   const updateRefmod = (name: string, patch: Partial<RefmodRef>) =>
     setH3({ refmods: refmods.map((r) => (r.name === name ? { ...r, ...patch } : r)) })
+  const toggleRefmod = (groupNames: string[], name: string) => {
+    const removed = !name ? groupNames : groupNames.includes(name) ? [name] : []
+    const next = !name
+      ? refmods.filter((r) => !groupNames.includes(r.name))
+      : names.includes(name)
+        ? refmods.filter((r) => r.name !== name)
+        : [...refmods, { name, strength: 1 }]
+    setReq({
+      ...req,
+      prompt: removed.length ? extractMentions(req.prompt, removed).prompt : req.prompt,
+      h3: { ...req.h3, refmods: next },
+    })
+  }
+  const refmodOption = (m: (typeof catalog)[number], selected: string[]) => ({
+    value: m.name,
+    disabled: !selected.includes(m.name) && refmods.length >= maxRefmods,
+    label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{selected.includes(m.name) && <Check aria-hidden="true" />} {refmodLabel(m.name)}</span>,
+  })
+  const strengthSliders = (selected: RefmodRef[]) => isVideo && selected.map((refmod) => (
+    <label className="strength" key={refmod.name}>
+      {selected.length > 1 ? t('namedStrength', { name: refmodLabel(refmod.name) }) : t('strength')} {number(refmod.strength)}
+      <input type="range" min={0} max={1} step={0.1} value={refmod.strength}
+        onChange={(e) => updateRefmod(refmod.name, { strength: +e.target.value })} />
+    </label>
+  ))
   const withChoices = (r: JobCreate): JobCreate =>
     ({ ...r, image: {
       ...r.image,
@@ -314,34 +346,26 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             </Menu>
           </>
         ) : null}
-        {(caps?.refmods.length ?? 0) > 0 && (
-          <Menu label={t('character')} value={refmods.length ? null : ''}
-            display={refmods.length ? refmods.map((r) => refmodLabel(r.name)).join(', ') : t('none')}
-            onChange={(name) => {
-              const removed = !name ? names : names.includes(name) ? [name] : []
-              setReq({
-                ...req,
-                prompt: removed.length ? extractMentions(req.prompt, removed).prompt : req.prompt,
-                h3: { ...req.h3, refmods: !name ? [] : names.includes(name)
-                  ? refmods.filter((r) => r.name !== name)
-                  : [...refmods, { name, strength: 1 }] },
-              })
-            }}
+        {characterCatalog.length > 0 && (
+          <Menu label={t('character')} value={characterNames.length ? null : ''}
+            display={characterNames.length ? characterNames.map(refmodLabel).join(', ') : t('none')}
+            onChange={(name) => toggleRefmod(characterNames, name)}
             options={[
               { value: '', label: t('none') },
-              ...caps!.refmods.map((m) => ({
-                value: m.name,
-                disabled: !names.includes(m.name) && refmods.length >= maxRefmods,
-                label: <span className="ref">{m.has_thumbnail && <><img src={refmodThumb(m.name)} alt="" /><img className="big" src={refmodThumb(m.name)} alt="" /></>}{names.includes(m.name) && <Check aria-hidden="true" />} {refmodLabel(m.name)}</span>,
-              })),
+              ...characterCatalog.map((m) => refmodOption(m, characterNames)),
             ]}>
-            {isVideo && refmods.map((refmod) => (
-              <label className="strength" key={refmod.name}>
-                {refmods.length > 1 ? t('namedStrength', { name: refmodLabel(refmod.name) }) : t('strength')} {number(refmod.strength)}
-                <input type="range" min={0} max={1} step={0.1} value={refmod.strength}
-                  onChange={(e) => updateRefmod(refmod.name, { strength: +e.target.value })} />
-              </label>
-            ))}
+            {strengthSliders(characterRefs)}
+          </Menu>
+        )}
+        {motionCatalog.length > 0 && (
+          <Menu label={t('motionRef')} value={motionNames.length ? null : ''}
+            display={motionNames.length ? motionNames.map(refmodLabel).join(', ') : t('none')}
+            onChange={(name) => toggleRefmod(motionNames, name)}
+            options={[
+              { value: '', label: t('none') },
+              ...motionCatalog.map((m) => refmodOption(m, motionNames)),
+            ]}>
+            {strengthSliders(motionRefs)}
           </Menu>
         )}
         <Options>

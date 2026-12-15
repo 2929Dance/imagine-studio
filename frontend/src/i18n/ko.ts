@@ -54,7 +54,7 @@ export const ko = {
   retryFiles: { other: '파일 {count}개 다시 다운로드' },
   skip: '나중에',
   filter: '필터', clearFilters: '필터 지우기', rating: '평가', type: '유형', date: '날짜',
-  character: '캐릭터', tag: '태그', all: '전체', liked: '좋아요', disliked: '싫어요',
+  character: '캐릭터', motionRef: '모션', tag: '태그', all: '전체', liked: '좋아요', disliked: '싫어요',
   unrated: '미평가', images: '이미지', videos: '비디오', anyTime: '전체 기간',
   today: '오늘', yesterday: '어제', last7Days: '최근 7일', last30Days: '최근 30일',
   chooseDates: '날짜 선택', from: '시작', to: '끝', allCharacters: '모든 캐릭터', allTags: '모든 태그',

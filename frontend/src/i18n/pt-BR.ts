@@ -52,7 +52,7 @@ export const pt_BR = {
   downloadFiles: { zero: 'Baixar {count} arquivos', one: 'Baixar {count} arquivo', other: 'Baixar {count} arquivos' },
   retryFiles: { zero: 'Tentar novamente {count} arquivos', one: 'Tentar novamente {count} arquivo', other: 'Tentar novamente {count} arquivos' }, skip: 'Pular por enquanto',
   filter: 'Filtrar', clearFilters: 'Limpar filtros', rating: 'Avaliação', type: 'Tipo', date: 'Data',
-  character: 'Personagem', tag: 'Etiqueta', all: 'Todos', liked: 'Curtidos', disliked: 'Não curtidos',
+  character: 'Personagem', motionRef: 'Movimento', tag: 'Etiqueta', all: 'Todos', liked: 'Curtidos', disliked: 'Não curtidos',
   unrated: 'Sem avaliação', images: 'Imagens', videos: 'Vídeos', anyTime: 'Qualquer data',
   today: 'Hoje', yesterday: 'Ontem', last7Days: 'Últimos 7 dias', last30Days: 'Últimos 30 dias',
   chooseDates: 'Escolher datas', from: 'De', to: 'Até', allCharacters: 'Todos os personagens', allTags: 'Todas as etiquetas',

@@ -51,7 +51,7 @@ export const zh_CN = {
   restartHelp: '请停止并重新启动 Imagine Studio，以加载新模型。',
   downloadFiles: { other: '下载 {count} 个文件' }, retryFiles: { other: '重试 {count} 个文件' }, skip: '暂时跳过',
   filter: '筛选', clearFilters: '清除筛选', rating: '评价', type: '类型', date: '日期',
-  character: '角色', tag: '标签', all: '全部', liked: '喜欢', disliked: '不喜欢',
+  character: '角色', motionRef: '动作', tag: '标签', all: '全部', liked: '喜欢', disliked: '不喜欢',
   unrated: '未评价', images: '图片', videos: '视频', anyTime: '不限时间',
   today: '今天', yesterday: '昨天', last7Days: '最近 7 天', last30Days: '最近 30 天',
   chooseDates: '选择日期', from: '从', to: '至', allCharacters: '所有角色', allTags: '所有标签',

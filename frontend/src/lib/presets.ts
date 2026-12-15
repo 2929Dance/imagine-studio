@@ -122,6 +122,12 @@ export const newest = (n: AssetNode): AssetNode =>
 
 export const refmodLabel = (name: string) => name.replace(/_?refmod$/i, '')
 
+/** Pure pose_motion RefMods belong in the Motion menu; everything else stays under Character. */
+export function isMotionRefmod(ref: { members?: { concept_type: string }[] } | null | undefined): boolean {
+  const members = ref?.members ?? []
+  return members.length > 0 && members.every((m) => m.concept_type === 'pose_motion')
+}
+
 /** Preserve typed mentions; show selected characters for prompts without mentions. */
 export function promptWithMentions(prompt: string, refmods?: { name: string }[]): string {
   if (extractMentions(prompt, (refmods ?? []).map((r) => r.name)).refmods.length) return prompt

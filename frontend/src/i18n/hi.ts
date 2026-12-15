@@ -52,7 +52,7 @@ export const hi = {
   downloadFiles: { zero: '{count} फ़ाइलें डाउनलोड करें', one: '{count} फ़ाइल डाउनलोड करें', other: '{count} फ़ाइलें डाउनलोड करें' },
   retryFiles: { zero: '{count} फ़ाइलें फिर आज़माएँ', one: '{count} फ़ाइल फिर आज़माएँ', other: '{count} फ़ाइलें फिर आज़माएँ' }, skip: 'अभी छोड़ें',
   filter: 'फ़िल्टर', clearFilters: 'फ़िल्टर हटाएँ', rating: 'पसंद', type: 'प्रकार', date: 'तारीख',
-  character: 'पात्र', tag: 'टैग', all: 'सभी', liked: 'पसंद किए गए', disliked: 'नापसंद किए गए',
+  character: 'पात्र', motionRef: 'मोशन', tag: 'टैग', all: 'सभी', liked: 'पसंद किए गए', disliked: 'नापसंद किए गए',
   unrated: 'बिना रेटिंग', images: 'तस्वीरें', videos: 'वीडियो', anyTime: 'कभी भी',
   today: 'आज', yesterday: 'कल', last7Days: 'पिछले 7 दिन', last30Days: 'पिछले 30 दिन',
   chooseDates: 'तारीखें चुनें', from: 'से', to: 'तक', allCharacters: 'सभी पात्र', allTags: 'सभी टैग',

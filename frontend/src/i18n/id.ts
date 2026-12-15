@@ -51,7 +51,7 @@ export const id = {
   restartHelp: 'Hentikan dan mulai ulang Imagine Studio agar model baru dimuat.',
   downloadFiles: { other: 'Unduh {count} berkas' }, retryFiles: { other: 'Coba lagi {count} berkas' }, skip: 'Lewati untuk saat ini',
   filter: 'Filter', clearFilters: 'Hapus filter', rating: 'Penilaian', type: 'Jenis', date: 'Tanggal',
-  character: 'Karakter', tag: 'Tag', all: 'Semua', liked: 'Disukai', disliked: 'Tidak disukai',
+  character: 'Karakter', motionRef: 'Gerakan', tag: 'Tag', all: 'Semua', liked: 'Disukai', disliked: 'Tidak disukai',
   unrated: 'Belum dinilai', images: 'Gambar', videos: 'Video', anyTime: 'Kapan saja',
   today: 'Hari ini', yesterday: 'Kemarin', last7Days: '7 hari terakhir', last30Days: '30 hari terakhir',
   chooseDates: 'Pilih tanggal', from: 'Dari', to: 'Sampai', allCharacters: 'Semua karakter', allTags: 'Semua tag',

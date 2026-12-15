@@ -51,7 +51,7 @@ export const zh_TW = {
   restartHelp: '請停止並重新啟動 Imagine Studio，以載入新模型。',
   downloadFiles: { other: '下載 {count} 個檔案' }, retryFiles: { other: '重試 {count} 個檔案' }, skip: '暫時略過',
   filter: '篩選', clearFilters: '清除篩選', rating: '評價', type: '類型', date: '日期',
-  character: '角色', tag: '標籤', all: '全部', liked: '喜歡', disliked: '不喜歡',
+  character: '角色', motionRef: '動作', tag: '標籤', all: '全部', liked: '喜歡', disliked: '不喜歡',
   unrated: '未評價', images: '圖片', videos: '影片', anyTime: '不限時間',
   today: '今天', yesterday: '昨天', last7Days: '最近 7 天', last30Days: '最近 30 天',
   chooseDates: '選擇日期', from: '從', to: '至', allCharacters: '所有角色', allTags: '所有標籤',

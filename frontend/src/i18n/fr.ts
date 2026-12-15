@@ -55,7 +55,7 @@ export const fr = {
   downloadFiles: { one: 'Télécharger {count} fichier', other: 'Télécharger {count} fichiers' },
   retryFiles: { one: 'Réessayer {count} fichier', other: 'Réessayer {count} fichiers' }, skip: 'Plus tard',
   filter: 'Filtrer', clearFilters: 'Effacer les filtres', rating: 'Appréciation', type: 'Type', date: 'Date',
-  character: 'Personnage', tag: 'Étiquette', all: 'Tous', liked: 'Aimés', disliked: 'Non aimés',
+  character: 'Personnage', motionRef: 'Mouvement', tag: 'Étiquette', all: 'Tous', liked: 'Aimés', disliked: 'Non aimés',
   unrated: 'Sans avis', images: 'Images', videos: 'Vidéos', anyTime: 'Toutes les dates',
   today: 'Aujourd’hui', yesterday: 'Hier', last7Days: 'Les 7 derniers jours', last30Days: 'Les 30 derniers jours',
   chooseDates: 'Choisir les dates', from: 'Du', to: 'Au', allCharacters: 'Tous les personnages', allTags: 'Toutes les étiquettes',

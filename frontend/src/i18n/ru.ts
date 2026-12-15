@@ -52,7 +52,7 @@ export const ru = {
   downloadFiles: { one: 'Скачать {count} файл', few: 'Скачать {count} файла', many: 'Скачать {count} файлов', other: 'Скачать {count} файла' },
   retryFiles: { one: 'Повторить загрузку {count} файла', few: 'Повторить загрузку {count} файлов', many: 'Повторить загрузку {count} файлов', other: 'Повторить загрузку {count} файла' }, skip: 'Пропустить пока',
   filter: 'Фильтр', clearFilters: 'Сбросить фильтры', rating: 'Оценка', type: 'Тип', date: 'Дата',
-  character: 'Персонаж', tag: 'Тег', all: 'Все', liked: 'Понравилось', disliked: 'Не понравилось',
+  character: 'Персонаж', motionRef: 'Движение', tag: 'Тег', all: 'Все', liked: 'Понравилось', disliked: 'Не понравилось',
   unrated: 'Без оценки', images: 'Изображения', videos: 'Видео', anyTime: 'За всё время',
   today: 'Сегодня', yesterday: 'Вчера', last7Days: 'Последние 7 дней', last30Days: 'Последние 30 дней',
   chooseDates: 'Выбрать даты', from: 'С', to: 'По', allCharacters: 'Все персонажи', allTags: 'Все теги',

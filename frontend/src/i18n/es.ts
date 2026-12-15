@@ -63,7 +63,7 @@ export const es = {
   retryFiles: { one: 'Reintentar {count} archivo', other: 'Reintentar {count} archivos' },
   skip: 'Omitir por ahora',
   filter: 'Filtrar', clearFilters: 'Borrar filtros', rating: 'Valoración', type: 'Tipo', date: 'Fecha',
-  character: 'Personaje', tag: 'Etiqueta', all: 'Todos', liked: 'Me gusta', disliked: 'No me gusta',
+  character: 'Personaje', motionRef: 'Movimiento', tag: 'Etiqueta', all: 'Todos', liked: 'Me gusta', disliked: 'No me gusta',
   unrated: 'Sin valorar', images: 'Imágenes', videos: 'Vídeos', anyTime: 'Cualquier fecha',
   today: 'Hoy', yesterday: 'Ayer', last7Days: 'Últimos 7 días', last30Days: 'Últimos 30 días',
   chooseDates: 'Elegir fechas', from: 'Desde', to: 'Hasta', allCharacters: 'Todos los personajes', allTags: 'Todas las etiquetas',
