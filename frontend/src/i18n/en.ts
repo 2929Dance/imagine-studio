@@ -64,7 +64,7 @@ export const en = {
   retryFiles: { one: 'Retry {count} file', other: 'Retry {count} files' },
   skip: 'Skip for now',
   filter: 'Filter', clearFilters: 'Clear filters', rating: 'Rating', type: 'Type', date: 'Date',
-  character: 'Character', tag: 'Tag', all: 'All', liked: 'Liked', disliked: 'Disliked',
+  character: 'Character', motionRef: 'Motion', tag: 'Tag', all: 'All', liked: 'Liked', disliked: 'Disliked',
   unrated: 'Unrated', images: 'Images', videos: 'Videos', anyTime: 'Any time',
   today: 'Today', yesterday: 'Yesterday', last7Days: 'The last 7 days', last30Days: 'The last 30 days',
   chooseDates: 'Choose dates', from: 'From', to: 'To', allCharacters: 'All characters', allTags: 'All tags',

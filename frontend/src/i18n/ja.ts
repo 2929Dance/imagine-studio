@@ -54,7 +54,7 @@ export const ja = {
   retryFiles: { other: '{count}件のファイルを再試行' },
   skip: '後で行う',
   filter: 'フィルター', clearFilters: 'フィルターを解除', rating: '評価', type: '種類', date: '日付',
-  character: 'キャラクター', tag: 'タグ', all: 'すべて', liked: '高評価', disliked: '低評価',
+  character: 'キャラクター', motionRef: 'モーション', tag: 'タグ', all: 'すべて', liked: '高評価', disliked: '低評価',
   unrated: '未評価', images: '画像', videos: '動画', anyTime: '全期間',
   today: '今日', yesterday: '昨日', last7Days: '過去7日間', last30Days: '過去30日間',
   chooseDates: '日付を選択', from: '開始日', to: '終了日', allCharacters: 'すべてのキャラクター', allTags: 'すべてのタグ',

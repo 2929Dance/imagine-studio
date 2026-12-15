@@ -1,4 +1,4 @@
-import type { Asset, AssetNode, Job } from './api'
+import type { Asset, AssetNode, Capabilities, Job } from './api'
 import { formatMessage } from '../i18n/messages'
 import type { Locale, MessageKey } from '../i18n/messages'
 
@@ -121,6 +121,12 @@ export const newest = (n: AssetNode): AssetNode =>
   n.children.map(newest).reduce((best, c) => (Date.parse(c.created_at) > Date.parse(best.created_at) ? c : best), n)
 
 export const refmodLabel = (name: string) => name.replace(/_?refmod$/i, '')
+
+/** Pure pose_motion RefMods belong in the Motion menu; everything else stays under Character. */
+export function isMotionRefmod(ref: Capabilities['refmods'][number]): boolean {
+  const members = ref.members ?? []
+  return members.length > 0 && members.every((m) => m.concept_type === 'pose_motion')
+}
 
 /** Preserve typed mentions; show selected characters for prompts without mentions. */
 export function promptWithMentions(prompt: string, refmods?: { name: string }[]): string {

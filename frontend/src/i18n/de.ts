@@ -63,7 +63,7 @@ export const de = {
   retryFiles: { one: 'Download von {count} Datei wiederholen', other: 'Downloads von {count} Dateien wiederholen' },
   skip: 'Vorerst überspringen',
   filter: 'Filter', clearFilters: 'Filter löschen', rating: 'Bewertung', type: 'Typ', date: 'Datum',
-  character: 'Charakter', tag: 'Tag', all: 'Alle', liked: 'Mit „Gefällt mir“', disliked: 'Abgelehnt',
+  character: 'Charakter', motionRef: 'Bewegung', tag: 'Tag', all: 'Alle', liked: 'Mit „Gefällt mir“', disliked: 'Abgelehnt',
   unrated: 'Unbewertet', images: 'Bilder', videos: 'Videos', anyTime: 'Jederzeit',
   today: 'Heute', yesterday: 'Gestern', last7Days: 'Die letzten 7 Tage', last30Days: 'Die letzten 30 Tage',
   chooseDates: 'Daten wählen', from: 'Von', to: 'Bis', allCharacters: 'Alle Charaktere', allTags: 'Alle Tags',
