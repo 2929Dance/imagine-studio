@@ -60,16 +60,16 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const isNewImage = req.kind === 'image'
   const h3Edit = isEdit
   const catalog = caps?.refmods ?? []
-  const characterCatalog = catalog.filter((m) => !isMotionRefmod(m))
-  const motionCatalog = catalog.filter((m) => isMotionRefmod(m))
-  const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, catalog.map((m) => m.name)) : null
+  const catalogNames = catalog.map((m) => m.name)
+  const motionNameSet = new Set(catalog.filter(isMotionRefmod).map((m) => m.name))
+  const refmodGroups = ([
+    { key: 'character' as const, items: catalog.filter((m) => !motionNameSet.has(m.name)) },
+    { key: 'motionRef' as const, items: catalog.filter((m) => motionNameSet.has(m.name)) },
+  ]).filter((g) => g.items.length)
+  const mentions = isVideo || isNewImage || h3Edit ? extractMentions(req.prompt, catalogNames) : null
   const names = [...new Set([...req.h3.refmods.map((r) => r.name), ...(mentions?.refmods ?? [])])]
   const refmods: RefmodRef[] = names.map((name) =>
     req.h3.refmods.find((r) => r.name === name) ?? { name, strength: 1 })
-  const characterNames = names.filter((n) => characterCatalog.some((m) => m.name === n))
-  const motionNames = names.filter((n) => motionCatalog.some((m) => m.name === n))
-  const characterRefs = refmods.filter((r) => characterNames.includes(r.name))
-  const motionRefs = refmods.filter((r) => motionNames.includes(r.name))
   const maxRefmods = caps?.max_refmods ?? 8
   const motionLora = caps?.motion_loras.find((item) => item.id === 'pornmaster-fast-motion')
   const motionWeight = req.h3.motion_lora ?? 0
@@ -138,7 +138,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
     observer.observe(ta)
     return () => observer.disconnect()
   }, [req.prompt, taHeight])
-  const mentionRanges = refmodMentions(req.prompt, caps?.refmods.map((m) => m.name) ?? [])
+  const mentionRanges = refmodMentions(req.prompt, catalogNames)
   const highlighted = mentionRanges.map((range, i) => (
     <span key={range.start}>{req.prompt.slice(i ? mentionRanges[i - 1].end : 0, range.start)}
       <mark data-refmod={range.name}>{req.prompt.slice(range.start, range.end)}</mark>
@@ -157,7 +157,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
   const [hi, setHi] = useState(0)
   const matches = mention && (isVideo || isNewImage || h3Edit)
-    ? (caps?.refmods ?? []).filter((m) => refmodLabel(m.name).toLowerCase().startsWith(mention.query.toLowerCase()))
+    ? catalog.filter((m) => refmodLabel(m.name).toLowerCase().startsWith(mention.query.toLowerCase()))
     : []
   const picking = matches.length > 0
 
@@ -256,7 +256,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             onChange={(e) => {
               setHoveredRef(null)
               const prompt = e.target.value
-              const nextMentions = extractMentions(prompt, caps?.refmods.map((m) => m.name) ?? []).refmods
+              const nextMentions = extractMentions(prompt, catalogNames).refmods
               const removed = (mentions?.refmods ?? []).filter((name) => !nextMentions.includes(name))
               setReq({ ...req, prompt, h3: { ...req.h3, refmods: req.h3.refmods.filter((r) => !removed.includes(r.name)) } })
               detect(prompt, e.target.selectionStart)
@@ -265,7 +265,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
               const area = e.currentTarget.getBoundingClientRect()
               for (const mark of highlightsRef.current?.querySelectorAll('mark[data-refmod]') ?? []) {
                 const name = mark.getAttribute('data-refmod')
-                if (!name || !caps?.refmods.some((r) => r.name === name && r.has_thumbnail)) continue
+                if (!name || !catalog.some((r) => r.name === name && r.has_thumbnail)) continue
                 for (const rect of mark.getClientRects()) {
                   if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
                     const left = Math.max(0, Math.min(rect.left - area.left, area.width - 168))
@@ -346,28 +346,22 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             </Menu>
           </>
         ) : null}
-        {characterCatalog.length > 0 && (
-          <Menu label={t('character')} value={characterNames.length ? null : ''}
-            display={characterNames.length ? characterNames.map(refmodLabel).join(', ') : t('none')}
-            onChange={(name) => toggleRefmod(characterNames, name)}
-            options={[
-              { value: '', label: t('none') },
-              ...characterCatalog.map((m) => refmodOption(m, characterNames)),
-            ]}>
-            {strengthSliders(characterRefs)}
-          </Menu>
-        )}
-        {motionCatalog.length > 0 && (
-          <Menu label={t('motionRef')} value={motionNames.length ? null : ''}
-            display={motionNames.length ? motionNames.map(refmodLabel).join(', ') : t('none')}
-            onChange={(name) => toggleRefmod(motionNames, name)}
-            options={[
-              { value: '', label: t('none') },
-              ...motionCatalog.map((m) => refmodOption(m, motionNames)),
-            ]}>
-            {strengthSliders(motionRefs)}
-          </Menu>
-        )}
+        {refmodGroups.map(({ key, items }) => {
+          const groupNames = new Set(items.map((m) => m.name))
+          const selected = names.filter((n) => groupNames.has(n))
+          const selectedRefs = refmods.filter((r) => groupNames.has(r.name))
+          return (
+            <Menu key={key} label={t(key)} value={selected.length ? null : ''}
+              display={selected.length ? selected.map(refmodLabel).join(', ') : t('none')}
+              onChange={(name) => toggleRefmod(selected, name)}
+              options={[
+                { value: '', label: t('none') },
+                ...items.map((m) => refmodOption(m, selected)),
+              ]}>
+              {strengthSliders(selectedRefs)}
+            </Menu>
+          )
+        })}
         <Options>
           <div className="chips">
             <span className="hint">{t('detail')}</span>
