@@ -354,6 +354,7 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
             <Menu key={key} label={t(key)} value={selected.length ? null : ''}
               display={selected.length ? selected.map(refmodLabel).join(', ') : t('none')}
               onChange={(name) => toggleRefmod(selected, name ?? '')}
+              closeOnSelect={false}
               options={[
                 { value: '', label: t('none') },
                 ...items.map((m) => refmodOption(m, selected)),

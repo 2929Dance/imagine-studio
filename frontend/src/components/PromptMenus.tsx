@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/I18nProvider'
 interface Opt<T> { value: T; label: React.ReactNode; title?: string; disabled?: boolean }
 
 /** A compact button showing the current value; clicking opens a list above it. */
-export function Menu<T>({ label, display, options, value, onChange, children, direction = 'up', showLabel = true, className = '', floating = false }: {
+export function Menu<T>({ label, display, options, value, onChange, children, direction = 'up', showLabel = true, className = '', floating = false, closeOnSelect = true }: {
   label: string
   display: React.ReactNode
   options: Opt<T>[]
@@ -17,6 +17,7 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
   showLabel?: boolean
   className?: string
   floating?: boolean
+  closeOnSelect?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -116,7 +117,10 @@ export function Menu<T>({ label, display, options, value, onChange, children, di
           {options.map((o, i) => (
             <button type="button" key={i} className={o.value === value ? 'on' : ''} title={o.title} disabled={o.disabled}
               aria-pressed={showLabel ? undefined : o.value === value}
-              onClick={() => { onChange(o.value); setOpen(false); trigger.current?.focus() }}>{o.label}</button>
+              onClick={() => {
+                onChange(o.value)
+                if (closeOnSelect) { setOpen(false); trigger.current?.focus() }
+              }}>{o.label}</button>
           ))}
           {children}
         </div>
