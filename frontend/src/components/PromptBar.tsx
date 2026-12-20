@@ -404,9 +404,9 @@ export function PromptBar({ req, setReq, caps, source, frameId, kinds, onClearSo
                 onChange={(v) => set({ enhance: v })} title={t('enhanceHelp')}>{t('enhance')}</Toggle>
               {req.enhance && !req.reuse_enhanced_prompt && (
                 <Menu label={t('variation')} value={req.llm_temperature ?? null}
-                  display={t(req.llm_temperature === 0.6 ? 'consistent' : req.llm_temperature === 1.3 ? 'creative' : 'balanced')}
+                  display={t(req.llm_temperature === 0.4 ? 'precise' : req.llm_temperature === 0.6 ? 'consistent' : req.llm_temperature === 1.3 ? 'creative' : 'balanced')}
                   onChange={(v) => set({ llm_temperature: v })}
-                  options={[{ value: 0.6, label: t('variationOption', { name: t('consistent'), value: number(0.6) }) }, { value: null, label: t('variationOption', { name: t('balanced'), value: new Intl.NumberFormat(locale, { minimumFractionDigits: 1 }).format(1) }) }, { value: 1.3, label: t('variationOption', { name: t('creative'), value: number(1.3) }) }]} />
+                  options={[{ value: 0.4, label: t('variationOption', { name: t('precise'), value: number(0.4) }) }, { value: 0.6, label: t('variationOption', { name: t('consistent'), value: number(0.6) }) }, { value: null, label: t('variationOption', { name: t('balanced'), value: new Intl.NumberFormat(locale, { minimumFractionDigits: 1 }).format(1) }) }, { value: 1.3, label: t('variationOption', { name: t('creative'), value: number(1.3) }) }]} />
               )}
             </div>
           )}
