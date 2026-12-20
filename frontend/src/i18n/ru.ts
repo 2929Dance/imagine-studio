@@ -97,7 +97,7 @@ export const ru = {
   enhancement: 'Улучшение промпта', imageContext: 'Контекст изображения',
   contextHelp: 'Передать промпт изображения в LLM для согласованности видео. Если промпт пуст, промпт изображения используется напрямую, без LLM',
   enhance: 'Улучшить', enhanceHelp: 'Переписать промпт с помощью локальной LLM', variation: 'Вариативность',
-  consistent: 'Стабильно', creative: 'Творчески', variationOption: '{name} ({value})',
+  precise: 'Точно', consistent: 'Стабильно', creative: 'Творчески', variationOption: '{name} ({value})',
   advanced: 'Дополнительно', model: 'Модель', sampler: 'Сэмплер', copies: 'Копии', namedCopies: 'Копии: {name}',
   copiesHelp: 'Число внедрений персонажа. Больше копий лучше сохраняют лицо (обычно достаточно 2–3), но требуют больше времени и видеопамяти. Максимальная сила — 1',
   options: 'Параметры', notFound: 'Не найдено.', selectAll: 'Выбрать все', original: 'Оригинал',

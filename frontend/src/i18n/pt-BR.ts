@@ -100,7 +100,7 @@ export const pt_BR = {
   enhancement: 'Aprimoramento', imageContext: 'Contexto da imagem',
   contextHelp: 'Envia o prompt da imagem ao LLM para manter a consistência do vídeo. Se o prompt estiver vazio, o da imagem é usado diretamente, sem o LLM',
   enhance: 'Aprimorar', enhanceHelp: 'Reescrever o prompt com o LLM local', variation: 'Variação',
-  consistent: 'Consistente', creative: 'Criativa', variationOption: '{name} ({value})',
+  precise: 'Precisa', consistent: 'Consistente', creative: 'Criativa', variationOption: '{name} ({value})',
   advanced: 'Avançado', model: 'Modelo', sampler: 'Amostrador', copies: 'Cópias', namedCopies: 'Cópias de {name}',
   copiesHelp: 'Número de vezes que o personagem é injetado. Mais cópias preservam melhor o rosto (2–3 é o ideal), mas exigem mais tempo e VRAM. A intensidade máxima é 1',
   options: 'Opções', notFound: 'Não encontrado.', selectAll: 'Selecionar tudo', original: 'Original',

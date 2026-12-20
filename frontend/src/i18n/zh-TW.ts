@@ -95,7 +95,7 @@ export const zh_TW = {
   enhancement: '提示詞優化', imageContext: '圖片上下文',
   contextHelp: '將圖片的提示詞傳給 LLM，讓影片保持一致。若提示詞為空，則直接使用圖片提示詞，不經過 LLM',
   enhance: '優化', enhanceHelp: '使用本機 LLM 改寫提示詞', variation: '變化程度',
-  consistent: '穩定', creative: '創意', variationOption: '{name}（{value}）',
+  precise: '精確', consistent: '穩定', creative: '創意', variationOption: '{name}（{value}）',
   advanced: '進階', model: '模型', sampler: '採樣器', copies: '副本數', namedCopies: '{name}的副本數',
   copiesHelp: '注入角色的次數。增加副本有助於維持臉部特徵（建議 2–3 次），但會消耗更多時間和顯示記憶體。強度上限為 1',
   options: '選項', notFound: '找不到項目。', selectAll: '全選', original: '原始項目',

@@ -114,7 +114,7 @@ export const es = {
   enhancement: 'Mejora del prompt', imageContext: 'Contexto de la imagen',
   contextHelp: 'Envía el prompt de la imagen al LLM para mantener la coherencia del vídeo. Si el prompt está vacío, se usa directamente sin el LLM',
   enhance: 'Mejorar', enhanceHelp: 'Reescribir el prompt con el LLM local', variation: 'Variación',
-  consistent: 'Consistente', creative: 'Creativa', variationOption: '{name} ({value})',
+  precise: 'Precisa', consistent: 'Consistente', creative: 'Creativa', variationOption: '{name} ({value})',
   advanced: 'Avanzado', model: 'Modelo', sampler: 'Muestreador', copies: 'Copias', namedCopies: 'Copias de {name}',
   copiesHelp: 'Número de veces que se incorpora el personaje. Más copias fijan mejor la cara (2–3 suele funcionar bien), pero requieren más tiempo y VRAM. La intensidad máxima es 1',
   options: 'Opciones', notFound: 'No se encontró el elemento.', selectAll: 'Seleccionar todo', original: 'Original',

@@ -102,7 +102,7 @@ export const fr = {
   enhancement: 'Amélioration', imageContext: 'Contexte de l’image',
   contextHelp: 'Transmet le prompt de l’image au LLM pour préserver la cohérence de la vidéo. Si le prompt est vide, celui de l’image est utilisé directement, sans LLM',
   enhance: 'Améliorer', enhanceHelp: 'Réécrire le prompt avec le LLM local', variation: 'Variation',
-  consistent: 'Stable', creative: 'Créative', variationOption: '{name} ({value})',
+  precise: 'Précise', consistent: 'Stable', creative: 'Créative', variationOption: '{name} ({value})',
   advanced: 'Avancé', model: 'Modèle', sampler: 'Échantillonneur', copies: 'Copies', namedCopies: 'Copies de {name}',
   copiesHelp: 'Nombre d’injections du personnage. Plus de copies stabilisent le visage (2 à 3 conseillées), mais demandent plus de temps et de mémoire vidéo. L’intensité maximale est de 1',
   options: 'Options', notFound: 'Introuvable.', selectAll: 'Tout sélectionner', original: 'Original',

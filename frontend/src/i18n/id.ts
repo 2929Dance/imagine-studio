@@ -95,7 +95,7 @@ export const id = {
   enhancement: 'Penyempurnaan', imageContext: 'Konteks gambar',
   contextHelp: 'Kirim prompt gambar ke LLM agar video tetap konsisten. Jika prompt kosong, prompt gambar digunakan langsung tanpa LLM',
   enhance: 'Sempurnakan', enhanceHelp: 'Tulis ulang prompt dengan LLM lokal', variation: 'Variasi',
-  consistent: 'Konsisten', creative: 'Kreatif', variationOption: '{name} ({value})',
+  precise: 'Presisi', consistent: 'Konsisten', creative: 'Kreatif', variationOption: '{name} ({value})',
   advanced: 'Lanjutan', model: 'Model', sampler: 'Sampler', copies: 'Salinan', namedCopies: 'Salinan {name}',
   copiesHelp: 'Jumlah injeksi karakter. Lebih banyak salinan menjaga wajah lebih baik (2–3 biasanya ideal), tetapi memerlukan lebih banyak waktu dan VRAM. Kekuatan maksimum adalah 1',
   options: 'Opsi', notFound: 'Tidak ditemukan.', selectAll: 'Pilih semua', original: 'Asli',
