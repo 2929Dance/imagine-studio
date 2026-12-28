@@ -386,9 +386,27 @@ class Manager:
             command = [str(engines_dir / "llama.cpp" / ("llama-server.exe" if windows else "llama-server")),
                        "-m", str(model), "-ngl", str(config["llm_gpu_layers"]), "-fa", "on", "-c", str(context_size), "-np", "1",
                        "-b", str(batch_size), "-ub", str(ubatch_size), "-ctk", "q8_0", "-ctv", "q8_0", "-t", str(threads), "-tb", str(threads),
-                       "--jinja", "--reasoning", "off", "--temp", "1.0", "--top-k", "64", "--top-p", "0.95",
+                       "--jinja", "--temp", "1.0", "--top-k", "64", "--top-p", "0.95",
                        "--min-p", "0", "--repeat-penalty", "1.0", "-n", "2800", "--no-context-shift",
                        "--slots", "--host", config["render_host"], "--port", str(PORTS[name])]
+            # Muse has no reasoning-off mode; --reasoning off leaves the answer in reasoning_content.
+            if "muse-glimmer" in config["model"].lower():
+                command.extend(["--reasoning", "on", "--reasoning-effort", "low"])
+            else:
+                command.extend(["--reasoning", "off"])
+            # Runtime refusal projection for the UD IQ2_XXS trial; stock llama.cpp only adds control vectors.
+            cvec = models_dir / "Muse-Glimmer-1.5-30B-refusal-direction.gguf"
+            if (
+                "muse-glimmer" in config["model"].lower()
+                and "ud-iq2_xxs" in config["model"].lower()
+                and cvec.is_file()
+            ):
+                # --control-vector-scaled splits on ':', which breaks Windows drive letters.
+                command.extend([
+                    "--control-vector", str(cvec),
+                    "--cvec-mode", "project",
+                    "--control-vector-layer-range", "1", "51",
+                ])
             if not config["llm_kv_offload"]:
                 command.append("--no-kv-offload")
             # Unload GGUF (+ KV) after a short idle so ComfyUI can take the GPU; the next enhance reloads it.

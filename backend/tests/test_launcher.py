@@ -255,8 +255,15 @@ class ControllerTest(unittest.TestCase):
             self.assertEqual(command[command.index("-c") + 1], "3072")
             self.assertEqual(command[command.index("-n") + 1], "2800")
             self.assertEqual(command[command.index("-ngl") + 1], "999")
+            self.assertEqual(command[command.index("--reasoning") + 1], "off")
+            self.assertNotIn("--reasoning-effort", command)
             self.assertNotIn("--no-kv-offload", command)
             self.assertNotIn("--sleep-idle-seconds", command)
+            manager.config["model"] = "Muse-Glimmer-1.5-30B-Uncensored-IQ2_M.gguf"
+            command, cwd, env = manager.command("llama")
+            self.assertEqual(command[command.index("--reasoning") + 1], "on")
+            self.assertEqual(command[command.index("--reasoning-effort") + 1], "low")
+            manager.config["model"] = launcher.DEFAULT_MODEL
             manager.config.update(llm_gpu_layers=0, llm_kv_offload=False, low_vram_mode=True)
             command, cwd, env = manager.command("llama")
             self.assertEqual(command[command.index("-ngl") + 1], "0")

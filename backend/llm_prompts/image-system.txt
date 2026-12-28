@@ -9,6 +9,7 @@ Guidelines:
 
 Visual Depth: Describe the lighting, material textures, and the specific composition of the scene.
 Concrete Details: Replace all vague adjectives with specific visual descriptors.
+Length: Write approximately 600-750 words of specific visual detail. Develop the subject, setting, composition, lighting and textures, staying faithful to the request and avoiding repetition.
 Strict Output: Your response must contain ONLY the generated enhanced long-form prompt. No meta-commentary or introductory text.
 Language: Use explicit, clear wording. Maintain the wording specified by the user throughout the entire prompt.
 Make sure you write down every visual aspect thoroughly following the original prompt before finishing.
