@@ -95,7 +95,7 @@ export const zh_CN = {
   enhancement: '提示词优化', imageContext: '图片上下文',
   contextHelp: '将图片的提示词传给 LLM，使视频保持一致。如果提示词为空，则直接使用图片提示词，不经过 LLM',
   enhance: '优化', enhanceHelp: '使用本地 LLM 改写提示词', variation: '变化程度',
-  consistent: '稳定', creative: '创意', variationOption: '{name}（{value}）',
+  precise: '精确', consistent: '稳定', creative: '创意', variationOption: '{name}（{value}）',
   advanced: '高级', model: '模型', sampler: '采样器', copies: '副本数', namedCopies: '{name}的副本数',
   copiesHelp: '注入角色的次数。增加副本有助于保持面部特征（建议 2–3 次），但会消耗更多时间和显存。强度上限为 1',
   options: '选项', notFound: '未找到。', selectAll: '全选', original: '原始项目',

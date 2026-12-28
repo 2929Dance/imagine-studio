@@ -114,7 +114,7 @@ export const de = {
   enhancement: 'Verbesserung', imageContext: 'Bildkontext',
   contextHelp: 'Den Bild-Prompt an das LLM übergeben, damit das Video konsistent bleibt. Bei leerem Prompt wird der Bild-Prompt direkt und ohne LLM verwendet.',
   enhance: 'Verbessern', enhanceHelp: 'Den Prompt mit dem lokalen LLM umschreiben', variation: 'Variation',
-  consistent: 'Konsistent', creative: 'Kreativ', variationOption: '{name} ({value})',
+  precise: 'Präzise', consistent: 'Konsistent', creative: 'Kreativ', variationOption: '{name} ({value})',
   advanced: 'Erweitert', model: 'Modell', sampler: 'Sampler', copies: 'Kopien', namedCopies: 'Kopien von {name}',
   copiesHelp: 'Wie oft der Charakter eingebracht wird. Mehr Kopien bewahren das Gesicht besser (2–3 ist ideal), kosten aber Zeit und VRAM. Die Stärke selbst ist auf 1 begrenzt.',
   options: 'Optionen', notFound: 'Nicht gefunden.', selectAll: 'Alle auswählen', original: 'Original',

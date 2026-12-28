@@ -115,7 +115,7 @@ export const en = {
   enhancement: 'Enhancement', imageContext: 'Image context',
   contextHelp: "Pass the image's prompt to the LLM so the video stays consistent. With an empty prompt it is used directly, without the LLM",
   enhance: 'Enhance', enhanceHelp: 'Rewrite the prompt with the local LLM', variation: 'Variation',
-  consistent: 'Consistent', creative: 'Creative', variationOption: '{name} ({value})',
+  precise: 'Precise', consistent: 'Consistent', creative: 'Creative', variationOption: '{name} ({value})',
   advanced: 'Advanced', model: 'Model', sampler: 'Sampler', copies: 'Copies', namedCopies: '{name} copies',
   copiesHelp: 'How many times the character is injected. More copies hold the face tighter (2–3 is the sweet spot) but cost time and VRAM. Strength itself tops out at 1',
   options: 'Options', notFound: 'Not found.', selectAll: 'Select all', original: 'Original',

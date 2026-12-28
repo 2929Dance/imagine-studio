@@ -99,7 +99,7 @@ export const ja = {
   enhancement: 'プロンプト拡張', imageContext: '画像のコンテキスト',
   contextHelp: '画像のプロンプトを LLM に渡し、動画との一貫性を保ちます。プロンプトが空の場合は、LLM を使わずに直接使用します',
   enhance: '拡張', enhanceHelp: 'ローカル LLM でプロンプトを書き直します', variation: '変化の幅',
-  consistent: '安定', creative: '創造的', variationOption: '{name}（{value}）',
+  precise: '厳密', consistent: '安定', creative: '創造的', variationOption: '{name}（{value}）',
   advanced: '詳細設定', model: 'モデル', sampler: 'サンプラー', copies: 'コピー数', namedCopies: '{name} のコピー数',
   copiesHelp: 'キャラクターを注入する回数です。増やすと顔が安定しますが（目安は2～3回）、時間と VRAM を消費します。強度の上限は1です',
   options: 'オプション', notFound: '見つかりませんでした。', selectAll: 'すべて選択', original: '元のアイテム',

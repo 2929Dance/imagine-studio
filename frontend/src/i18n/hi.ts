@@ -96,7 +96,7 @@ export const hi = {
   enhancement: 'प्रॉम्प्ट सुधार', imageContext: 'तस्वीर का संदर्भ',
   contextHelp: 'वीडियो की संगति बनाए रखने के लिए तस्वीर का प्रॉम्प्ट LLM को भेजें। प्रॉम्प्ट खाली होने पर तस्वीर का प्रॉम्प्ट सीधे, बिना LLM के उपयोग होता है',
   enhance: 'बेहतर करें', enhanceHelp: 'स्थानीय LLM से प्रॉम्प्ट दोबारा लिखें', variation: 'विविधता',
-  consistent: 'स्थिर', creative: 'रचनात्मक', variationOption: '{name} ({value})',
+  precise: 'सटीक', consistent: 'स्थिर', creative: 'रचनात्मक', variationOption: '{name} ({value})',
   advanced: 'उन्नत', model: 'मॉडल', sampler: 'सैंपलर', copies: 'प्रतियाँ', namedCopies: '{name} की प्रतियाँ',
   copiesHelp: 'पात्र को इंजेक्ट करने की संख्या। अधिक प्रतियाँ चेहरे को बेहतर बनाए रखती हैं (2–3 उपयुक्त हैं), लेकिन अधिक समय और VRAM लगता है। तीव्रता की अधिकतम सीमा 1 है',
   options: 'विकल्प', notFound: 'नहीं मिला।', selectAll: 'सभी चुनें', original: 'मूल',

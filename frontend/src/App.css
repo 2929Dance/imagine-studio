@@ -195,8 +195,20 @@ main::-webkit-scrollbar { display: none; }
 .popover button:hover:not(:disabled) { background: #222733; }
 .popover button.on { background: var(--accent); }
 .popover small { opacity: .7; }
-.popover .ref { display: flex; align-items: center; gap: 6px; }
-.popover .ref img { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; }
+.ref-menu > .popover { width: min(360px, calc(100vw - 16px)); }
+.popover .ref { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.popover .ref-name { overflow: hidden; text-overflow: ellipsis; }
+.popover .ref-row { display: flex; align-items: center; gap: 8px; border-radius: 6px; }
+.popover .ref-row:has(.ref-toggle:not(:disabled)):hover { background: #222733; }
+.popover .ref-row .ref-toggle { flex: 1; min-width: 0; justify-content: flex-start; align-items: center; gap: 8px; }
+.popover .ref-row .ref-toggle:hover:not(:disabled) { background: none; }
+.popover .ref-check { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--dim); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.popover .ref-check.on { background: var(--accent); border-color: var(--accent); color: #0b0d14; }
+.popover .ref-check .lucide { width: 11px; height: 11px; stroke-width: 3; vertical-align: 0; }
+.popover .ref-strength { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; flex: none; font-size: 12px; color: var(--dim); }
+.popover .ref-strength input[type="range"] { width: 88px; min-width: 0; accent-color: var(--accent); }
+.popover .ref-strength span { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.popover .ref img { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; flex: none; }
 .popover .ref img.big { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; height: auto;
   max-width: min(420px, 80vw); max-height: 70vh; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 8px 32px #000a; pointer-events: none; z-index: 30; }
 .popover button:hover .ref img.big { display: block; }

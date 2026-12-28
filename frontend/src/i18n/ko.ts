@@ -99,7 +99,7 @@ export const ko = {
   enhancement: '개선', imageContext: '이미지 컨텍스트',
   contextHelp: '비디오 일관성을 위해 이미지 프롬프트를 LLM에 전달합니다. 프롬프트가 비어 있으면 LLM 없이 직접 사용합니다.',
   enhance: '개선', enhanceHelp: '로컬 LLM으로 프롬프트 다시 작성', variation: '변형',
-  consistent: '일관성', creative: '창의성', variationOption: '{name} ({value})',
+  precise: '정밀', consistent: '일관성', creative: '창의성', variationOption: '{name} ({value})',
   advanced: '고급', model: '모델', sampler: '샘플러', copies: '복사본', namedCopies: '{name} 복사본',
   copiesHelp: '캐릭터를 주입할 횟수입니다. 복사본이 많을수록 얼굴 유지력이 높아지지만(2~3개 권장) 시간과 VRAM이 더 필요합니다. 강도는 최대 1입니다.',
   options: '옵션', notFound: '찾을 수 없습니다.', selectAll: '모두 선택', original: '원본',
