@@ -269,8 +269,8 @@ class Worker:
         try:
             ok = await self.d.comfy.free_memory(wait=True)
             if not ok:
-                # One retry — the first /free can be ignored if the prompt worker was busy.
-                log.warning("ComfyUI unload did not free VRAM; retrying /free")
+                # One retry — the first /api/free can be ignored if the prompt worker was busy.
+                log.warning("ComfyUI unload did not free VRAM; retrying /api/free")
                 await self.d.comfy.free_memory(wait=True)
         except Exception:
             log.warning("ComfyUI free_memory failed", exc_info=True)

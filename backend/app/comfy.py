@@ -41,24 +41,24 @@ class ComfyClient:
 
     async def upload_image(self, name: str, data: bytes, mime: str = "image/png") -> str:
         """Upload into ComfyUI's input folder (also used for videos); returns the name to reference in a graph."""
-        r = await self.http.post("/upload/image", files={"image": (name, data, mime)}, data={"overwrite": "true"})
+        r = await self.http.post("/api/upload/image", files={"image": (name, data, mime)}, data={"overwrite": "true"})
         r.raise_for_status()
         j = r.json()
         return f"{j['subfolder']}/{j['name']}" if j.get("subfolder") else j["name"]
 
     async def ok(self) -> bool:
         try:
-            return (await self.http.get("/system_stats", timeout=2)).status_code == 200
+            return (await self.http.get("/api/system_stats", timeout=2)).status_code == 200
         except httpx.HTTPError:
             return False
 
     async def interrupt(self) -> None:
-        await self.http.post("/interrupt")
+        await self.http.post("/api/interrupt")
 
     async def cuda_vram(self) -> tuple[int | None, int | None]:
-        """(vram_free, vram_total) bytes from /system_stats, or (None, None) when unavailable."""
+        """(vram_free, vram_total) bytes from /api/system_stats, or (None, None) when unavailable."""
         try:
-            r = await self.http.get("/system_stats", timeout=5)
+            r = await self.http.get("/api/system_stats", timeout=5)
             r.raise_for_status()
             devices = r.json().get("devices") or []
             if not devices:
@@ -69,7 +69,7 @@ class ComfyClient:
             return None, None
 
     async def cuda_vram_free(self) -> int | None:
-        """Bytes of free CUDA VRAM from /system_stats, or None when unavailable."""
+        """Bytes of free CUDA VRAM from /api/system_stats, or None when unavailable."""
         free, _ = await self.cuda_vram()
         return free
 
@@ -82,7 +82,7 @@ class ComfyClient:
         timeout: float = 60.0,
         min_gain: int = 256 * 1024 * 1024,
     ) -> bool:
-        """Ask ComfyUI to drop loaded models and empty the CUDA cache (POST /free).
+        """Ask ComfyUI to drop loaded models and empty the CUDA cache (POST /api/free).
 
         ComfyUI only sets queue flags; unload runs asynchronously on the prompt worker.
         When wait=True, poll until free VRAM rises by min_gain, or settles (already empty).
@@ -90,14 +90,14 @@ class ComfyClient:
         """
         before, total = await self.cuda_vram() if wait else (None, None)
         r = await self.http.post(
-            "/free",
+            "/api/free",
             json={"unload_models": unload_models, "free_memory": free_memory},
             timeout=120,
         )
         r.raise_for_status()
         if not wait:
             return True
-        # Already mostly free — /free was still sent; no need to wait for a gain.
+        # Already mostly free — /api/free was still sent; no need to wait for a gain.
         if before is not None and total and before >= int(total * 0.85):
             return True
         deadline = asyncio.get_running_loop().time() + timeout
@@ -118,7 +118,7 @@ class ComfyClient:
                 last = free
             await asyncio.sleep(0.2)
         log.warning(
-            "ComfyUI /free returned but VRAM did not settle within %.1fs (before=%s total=%s)",
+            "ComfyUI /api/free returned but VRAM did not settle within %.1fs (before=%s total=%s)",
             timeout,
             before,
             total,
@@ -128,7 +128,7 @@ class ComfyClient:
     async def has_node(self, name: str) -> bool | None:
         """Whether ComfyUI has loaded a node class, or None when it cannot be asked."""
         try:
-            r = await self.http.get(f"/object_info/{name}", timeout=5)
+            r = await self.http.get(f"/api/object_info/{name}", timeout=5)
             r.raise_for_status()
             return name in r.json()
         except (httpx.HTTPError, TypeError, ValueError):
@@ -137,7 +137,7 @@ class ComfyClient:
     async def scheduler_names(self) -> list[str] | None:
         """The schedulers BasicScheduler accepts, or None when ComfyUI cannot be asked."""
         try:
-            r = await self.http.get("/object_info/BasicScheduler", timeout=5)
+            r = await self.http.get("/api/object_info/BasicScheduler", timeout=5)
             r.raise_for_status()
             spec = r.json()["BasicScheduler"]["input"]["required"]["scheduler"]
             return spec[0] if isinstance(spec[0], list) else spec[1]["options"]  # old and new object_info formats
@@ -153,7 +153,7 @@ class ComfyClient:
         from .workflows import posix_comfy_path
 
         try:
-            r = await self.http.get("/object_info/H3RefModLoader", timeout=5)
+            r = await self.http.get("/api/object_info/H3RefModLoader", timeout=5)
             r.raise_for_status()
             choices = self._combo_choices(r.json()["H3RefModLoader"], "mod")
             return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
@@ -165,7 +165,7 @@ class ComfyClient:
         from .workflows import posix_comfy_path
 
         try:
-            r = await self.http.get("/object_info/LoraLoaderModelOnly", timeout=5)
+            r = await self.http.get("/api/object_info/LoraLoaderModelOnly", timeout=5)
             r.raise_for_status()
             choices = self._combo_choices(r.json()["LoraLoaderModelOnly"], "lora_name")
             return sorted({posix_comfy_path(name) for name in choices if isinstance(name, str)})
@@ -173,7 +173,7 @@ class ComfyClient:
             return []
 
     async def fetch(self, filename: str, subfolder: str = "", type_: str = "output") -> bytes:
-        r = await self.http.get("/view", params={"filename": filename, "subfolder": subfolder, "type": type_})
+        r = await self.http.get("/api/view", params={"filename": filename, "subfolder": subfolder, "type": type_})
         r.raise_for_status()
         return r.content
 
@@ -191,11 +191,11 @@ class ComfyClient:
             kwargs["additional_headers"] = {"Authorization": f"Bearer {self.render_token}"}
         async with websockets.connect(ws_url, **kwargs) as ws:
             r = await self.http.post(
-                "/prompt",
+                "/api/prompt",
                 json={"prompt": graph, "client_id": self.client_id, "extra_data": {"preview_method": preview_method}},
             )
             if r.status_code != 200:
-                raise ComfyError(f"/prompt rejected: {r.text}")
+                raise ComfyError(f"/api/prompt rejected: {r.text}")
             pid = r.json()["prompt_id"]
             yield {"type": "queued", "prompt_id": pid}
 
@@ -237,7 +237,7 @@ class ComfyClient:
                 raise ComfyError(f"lost the connection to ComfyUI: {e}") from e
             if not finished:
                 raise ComfyError("ComfyUI closed the connection before the job finished")
-            history = (await self.http.get(f"/history/{pid}")).json()
+            history = (await self.http.get(f"/api/history/{pid}")).json()
             if pid not in history:
                 raise ComfyError("ComfyUI has no record of the finished job")
             yield {"type": "done", "outputs": history[pid]["outputs"]}

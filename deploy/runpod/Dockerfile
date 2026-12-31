@@ -46,7 +46,7 @@ RUN IMAGINE_ENGINES_DIR=/opt/imagine-engines \
 EXPOSE 8080 8188 8190
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
-    CMD python -c "import os,ssl,urllib.request; h={'Authorization':'Bearer '+os.environ.get('IMAGINE_RENDER_TOKEN','')}; scheme='https' if os.environ.get('IMAGINE_RENDER_TLS_CERT') else 'http'; ctx=ssl._create_unverified_context(); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8080/health',headers=h),timeout=3,context=ctx); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8188/system_stats',headers=h),timeout=3,context=ctx); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8190/health',headers=h),timeout=3,context=ctx)"
+    CMD python -c "import os,ssl,urllib.request; h={'Authorization':'Bearer '+os.environ.get('IMAGINE_RENDER_TOKEN','')}; scheme='https' if os.environ.get('IMAGINE_RENDER_TLS_CERT') else 'http'; ctx=ssl._create_unverified_context(); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8080/health',headers=h),timeout=3,context=ctx); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8188/api/system_stats',headers=h),timeout=3,context=ctx); urllib.request.urlopen(urllib.request.Request(scheme+'://127.0.0.1:8190/health',headers=h),timeout=3,context=ctx)"
 
 COPY deploy/runpod/entrypoint.py /entrypoint.py
 ENTRYPOINT ["python", "/entrypoint.py"]

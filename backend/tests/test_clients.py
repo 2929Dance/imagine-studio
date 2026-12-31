@@ -15,7 +15,7 @@ async def comfy_with(handler, history=None, prompts=None):
     client = ComfyClient(f"http://127.0.0.1:{port}")
 
     def http(req: httpx.Request) -> httpx.Response:
-        if req.url.path == "/prompt":
+        if req.url.path == "/api/prompt":
             if prompts is not None:
                 prompts.append(json.loads(req.content.decode())["prompt"])
             return httpx.Response(200, json={"prompt_id": "p"})
@@ -128,7 +128,7 @@ async def test_comfy_free_memory_posts_unload_and_waits_for_vram():
     seen = {"stats": 0}
 
     def handler(req: httpx.Request) -> httpx.Response:
-        if req.url.path == "/system_stats":
+        if req.url.path == "/api/system_stats":
             seen["stats"] += 1
             free = 1_000_000_000 if seen["stats"] == 1 else 2_000_000_000
             return httpx.Response(200, json={"devices": [{"vram_free": free, "vram_total": 32_000_000_000}]})
@@ -139,7 +139,7 @@ async def test_comfy_free_memory_posts_unload_and_waits_for_vram():
     client = ComfyClient()
     client.http = httpx.AsyncClient(base_url=client.base, transport=httpx.MockTransport(handler))
     assert await client.free_memory(min_gain=256 * 1024 * 1024) is True
-    assert seen["path"] == "/free"
+    assert seen["path"] == "/api/free"
     assert seen["body"] == {"unload_models": True, "free_memory": True}
     assert seen["stats"] >= 2
 
@@ -149,14 +149,14 @@ async def test_comfy_free_memory_skips_wait_when_already_free():
 
     def handler(req: httpx.Request) -> httpx.Response:
         paths.append(req.url.path)
-        if req.url.path == "/system_stats":
+        if req.url.path == "/api/system_stats":
             return httpx.Response(200, json={"devices": [{"vram_free": 30_000_000_000, "vram_total": 32_000_000_000}]})
         return httpx.Response(200)
 
     client = ComfyClient()
     client.http = httpx.AsyncClient(base_url=client.base, transport=httpx.MockTransport(handler))
     assert await client.free_memory() is True
-    assert paths == ["/system_stats", "/free"]
+    assert paths == ["/api/system_stats", "/api/free"]
 
 
 async def test_comfy_free_memory_can_skip_wait():
@@ -169,7 +169,7 @@ async def test_comfy_free_memory_can_skip_wait():
     client = ComfyClient()
     client.http = httpx.AsyncClient(base_url=client.base, transport=httpx.MockTransport(handler))
     assert await client.free_memory(wait=False) is True
-    assert paths == ["/free"]
+    assert paths == ["/api/free"]
 
 
 async def test_llm_stream_skips_noise():

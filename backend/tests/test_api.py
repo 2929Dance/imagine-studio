@@ -408,7 +408,7 @@ def test_comfy_discovers_refmods_from_object_info(monkeypatch, spec):
     client = ComfyClient("http://comfy.invalid")
 
     async def get(path, timeout):
-        assert path == "/object_info/H3RefModLoader"
+        assert path == "/api/object_info/H3RefModLoader"
         return httpx.Response(200, request=httpx.Request("GET", path), json={
             "H3RefModLoader": {"input": {"required": {"mod": spec}}},
         })
@@ -522,7 +522,7 @@ def test_render_servers_apply_persist_and_route_requests(tmp_path):
                 assert await client.ok()
 
         c.portal.call(probe)
-        assert calls == ["http://render-box:8188/system_stats", "https://llm-box:8080/health"]
+        assert calls == ["http://render-box:8188/api/system_stats", "https://llm-box:8080/health"]
 
     fresh = Settings(data_dir=settings.data_dir, web_only=True, comfy_url="http://env-box:8188")
     with TestClient(create_app(fresh)) as c:

@@ -37,7 +37,7 @@ PORTS = dict(zip(NAMES, (
     int(os.environ.get("IMAGINE_FRONTEND_PORT", "5173")),
 )))
 LABELS = dict(zip(NAMES, ("llama.cpp", "ComfyUI", "Render info", "Studio API", "Studio website")))
-HEALTH = dict(zip(NAMES, ("/health", "/system_stats", "/health", "/api/jobs?limit=1", "/")))
+HEALTH = dict(zip(NAMES, ("/health", "/api/system_stats", "/health", "/api/jobs?limit=1", "/")))
 RESTART_KEYS = {
     "llama": ("render_host", "model", "llm_gpu_layers", "llm_kv_offload", "low_vram_mode"),
     "comfy": ("render_host",),
@@ -501,7 +501,7 @@ class Manager:
             checks.append(("backend", "/api/jobs?limit=200", lambda data: any(
                 job["status"] in ("queued", "running") for job in data)))
         if any(name in names for name in ("llama", "comfy", "backend")) and self._owned("comfy"):
-            checks.append(("comfy", "/queue", lambda data: bool(data["queue_running"] or data["queue_pending"])))
+            checks.append(("comfy", "/api/queue", lambda data: bool(data["queue_running"] or data["queue_pending"])))
         if any(name in names for name in ("llama", "comfy", "backend")) and self._owned("llama"):
             checks.append(("llama", "/slots", lambda data: any(slot["is_processing"] for slot in data)))
         for name, path, busy in checks:
