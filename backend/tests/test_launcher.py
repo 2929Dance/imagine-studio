@@ -33,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         state = json.loads((root / "work.json").read_text())
         busy = state.get(name, False)
-        if self.path == "/queue":
+        if self.path == "/api/queue":
             body = {"queue_running": [1] if busy else [], "queue_pending": []}
         elif self.path == "/slots":
             body = [{"is_processing": busy}]

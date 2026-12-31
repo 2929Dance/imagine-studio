@@ -312,7 +312,7 @@ def install_spark(python: Path | None, *, update: bool = False) -> None:
 
 def setup_comfy(args: argparse.Namespace) -> None:
     step("ComfyUI")
-    ensure_repo("https://github.com/comfyanonymous/ComfyUI", COMFY_DIR, "comfyanonymous/ComfyUI", args.update)
+    ensure_repo("https://github.com/Comfy-Org/ComfyUI", COMFY_DIR, "Comfy-Org/ComfyUI", args.update)
     if args.skip_python_deps:
         python = None
     else:
@@ -448,7 +448,7 @@ def verify_comfy() -> None:
             if process.poll() is not None:
                 raise RuntimeError("ComfyUI exited during startup; run it manually to see the error")
             try:
-                with urllib.request.urlopen("http://127.0.0.1:8199/object_info", timeout=5) as response:
+                with urllib.request.urlopen("http://127.0.0.1:8199/api/object_info", timeout=5) as response:
                     data = json.load(response)
                 break
             except Exception:

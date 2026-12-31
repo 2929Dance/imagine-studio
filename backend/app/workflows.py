@@ -7,8 +7,10 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from .schemas import RefmodRef
+if TYPE_CHECKING:
+    from .schemas import RefmodRef
 
 # ComfyUI folder_paths uses the *render host* os.sep in nested combo values (Windows: h3\foo.safetensors).
 _MODEL_PATH_KEYS = frozenset({
